@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/enphase/cron", "schedule": "0 4 * * *" }]
+}
