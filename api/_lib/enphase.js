@@ -99,7 +99,15 @@ async function enphaseGet(path, retry = true) {
     return enphaseGet(path, false);
   }
   if (res.status === 429) throw new HttpError(429, 'Enphase-limiet bereikt (Watt-plan)');
-  if (!res.ok) throw new HttpError(502, `Enphase gaf status ${res.status}`);
+  if (!res.ok) {
+    // Enphase' foutmelding (bv. "Invalid API key") meegeven; bevat geen geheimen.
+    const detail = (await res.text().catch(() => '')).slice(0, 300);
+    const hint =
+      res.status === 401
+        ? ' Token is net ververst, dus waarschijnlijk klopt ENPHASE_API_KEY niet (moet de key van dezelfde Enphase-app zijn als CLIENT_ID).'
+        : '';
+    throw new HttpError(502, `Enphase gaf status ${res.status}: ${detail}${hint}`);
+  }
   return res.json();
 }
 
