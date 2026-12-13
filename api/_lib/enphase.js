@@ -131,6 +131,71 @@ export async function getSummary() {
   return { ...summary, cached: false };
 }
 
+// --- Dagproductie-historie ---
+// Hash enphase:daily met per NL-datum (YYYY-MM-DD) de productie in Wh.
+// Bron: /energy_lifetime (1 call geeft alle dagen vanaf start_date).
+// Normaal 1 call per dag: alleen ophalen als gisteren nog ontbreekt,
+// en hooguit eens per 3 uur proberen (ook als Enphase achterloopt).
+const DAILY_KEY = 'enphase:daily';
+const DAILY_ATTEMPT_KEY = 'enphase:daily:attempt_at';
+const DAILY_SYNCED_KEY = 'enphase:daily:synced_at';
+const DAILY_RETRY_MS = 3 * 60 * 60 * 1000;
+// Laatste dagen telkens opnieuw ophalen, voor late Envoy-rapportages.
+const DAILY_OVERLAP_DAYS = 7;
+
+export function nlDate(ts = Date.now()) {
+  // en-CA geeft YYYY-MM-DD
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(ts);
+}
+
+export function addDays(isoDate, n) {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function syncDaily({ force = false } = {}) {
+  const dates = (await redis(['HKEYS', DAILY_KEY])) || [];
+  const latest = dates.sort().at(-1) || null;
+  const today = nlDate();
+  const yesterday = addDays(today, -1);
+  const lastAttempt = Number(await redis(['GET', DAILY_ATTEMPT_KEY])) || 0;
+
+  if (!force) {
+    if (latest && latest >= yesterday) return { synced: false, reason: 'actueel' };
+    if (Date.now() - lastAttempt < DAILY_RETRY_MS) return { synced: false, reason: 'recent geprobeerd' };
+  }
+  // Voorkom dat twee gelijktijdige requests allebei Enphase aanroepen.
+  const lock = await redis(['SET', 'enphase:daily:lock', '1', 'NX', 'EX', '120']);
+  if (!lock) return { synced: false, reason: 'al bezig' };
+  await redis(['SET', DAILY_ATTEMPT_KEY, String(Date.now())]);
+
+  const systemId = env('ENPHASE_SYSTEM_ID');
+  const qs = latest ? `?start_date=${addDays(latest, -DAILY_OVERLAP_DAYS)}` : '';
+  const r = await enphaseGet(`/systems/${encodeURIComponent(systemId)}/energy_lifetime${qs}`);
+  const start = r.start_date;
+  const prod = Array.isArray(r.production) ? r.production : [];
+  const fields = [];
+  prod.forEach((wh, i) => {
+    const date = addDays(start, i);
+    // Vandaag is nog niet af; die komt uit de summary.
+    if (date < today && Number.isFinite(Number(wh))) fields.push(date, String(Number(wh)));
+  });
+  if (fields.length) await redis(['HSET', DAILY_KEY, ...fields]);
+  await redis(['SET', DAILY_SYNCED_KEY, String(Date.now())]);
+  await redis(['DEL', 'enphase:daily:lock']);
+  return { synced: true, days: fields.length / 2, start_date: start };
+}
+
+export async function getDaily() {
+  const flat = (await redis(['HGETALL', DAILY_KEY])) || [];
+  const days = [];
+  for (let i = 0; i < flat.length; i += 2) days.push({ date: flat[i], wh: Number(flat[i + 1]) });
+  days.sort((a, b) => (a.date < b.date ? -1 : 1));
+  const syncedAt = Number(await redis(['GET', DAILY_SYNCED_KEY])) || null;
+  return { days, synced_at: syncedAt };
+}
+
 export function sendError(res, err) {
   const status = err instanceof HttpError ? err.status : 500;
   const message = err instanceof HttpError ? err.message : 'Onbekende fout';

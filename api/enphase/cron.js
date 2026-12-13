@@ -1,7 +1,7 @@
 // GET /api/enphase/cron — dagelijks aangeroepen door Vercel Cron (zie vercel.json).
-// Ververst de tokens, zodat de refresh token (1 maand geldig) nooit verloopt,
-// ook als niemand de app opent.
-import { getAccessToken, sendError } from '../_lib/enphase.js';
+// 1. Ververst de tokens, zodat de refresh token (1 maand geldig) nooit verloopt.
+// 2. Slaat de dagproductie van gisteren (en eerdere dagen) op in Redis.
+import { getAccessToken, syncDaily, sendError } from '../_lib/enphase.js';
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -10,9 +10,17 @@ export default async function handler(req, res) {
   }
   try {
     const tokens = await getAccessToken({ force: true });
+    let daily;
+    try {
+      daily = await syncDaily();
+    } catch (err) {
+      // Tokens zijn wel ververst; historie probeert het later opnieuw.
+      daily = { synced: false, error: err.message };
+    }
     return res.status(200).json({
       ok: true,
       access_token_expires_at: new Date(tokens.expires_at).toISOString(),
+      daily,
     });
   } catch (err) {
     return sendError(res, err);
