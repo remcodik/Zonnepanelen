@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { checkDay, yearOverYear } from "../api/_lib/anomaly.js";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 const TZ = "Europe/Amsterdam";
 const nlDate = (ts = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(ts);
 const kwh = (wh, d = 1) =>
   wh == null ? "–" : (wh / 1000).toLocaleString("nl-NL", { minimumFractionDigits: d, maximumFractionDigits: d });
+const addDays = (iso, n) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 const time = (ts) =>
   ts ? new Date(ts).toLocaleTimeString("nl-NL", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) : "–";
 const dayLabel = (iso) =>
@@ -71,7 +77,7 @@ export default function App() {
   const today = nlDate();
   const month = today.slice(0, 7);
 
-  const { days, monthWh, chart, months, best } = useMemo(() => {
+  const { days, monthWh, chart, months, best, yoy, alert } = useMemo(() => {
     const days = (history?.days || []).filter((d) => d.date < today);
     const todayWh = summary?.energy_today_wh ?? null;
     const all = todayWh != null ? [...days, { date: today, wh: todayWh }] : days;
@@ -81,7 +87,9 @@ export default function App() {
     for (const d of all) byMonth[d.date.slice(0, 7)] = (byMonth[d.date.slice(0, 7)] || 0) + d.wh;
     const months = Object.entries(byMonth).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 12);
     const best = days.reduce((b, d) => (!b || d.wh > b.wh ? d : b), null);
-    return { days, monthWh, chart, months, best };
+    const yoy = yearOverYear(all, today);
+    const alert = days.length ? checkDay(days, addDays(today, -1)) : null;
+    return { days, monthWh, chart, months, best, yoy, alert };
   }, [history, summary, today, month]);
 
   const offline = summary && summary.status && summary.status !== "normal";
@@ -105,6 +113,14 @@ export default function App() {
           {e}
         </div>
       ))}
+      {alert && (
+        <div className="card" style={{ padding: 12, marginBottom: 10, borderColor: "var(--warn)", fontSize: 13 }}>
+          <strong style={{ color: "var(--warn)" }}>Let op:</strong>{" "}
+          {alert.reason === "geen data"
+            ? `geen productiedata van gisteren (${dayLabel(alert.date)}).`
+            : `gisteren maar ${kwh(alert.wh)} kWh, normaal rond ${kwh(alert.median_wh)} kWh. Envoy offline, storing of sneeuw?`}
+        </div>
+      )}
       {offline && (
         <div className="card" style={{ padding: 12, marginBottom: 10, color: "var(--warn)", fontSize: 13 }}>
           Systeemstatus: {summary.status}
@@ -138,6 +154,46 @@ export default function App() {
           <div style={{ padding: 16, fontSize: 13, color: "var(--txt-4)" }}>{loading ? "Laden…" : "Nog geen historie."}</div>
         )}
       </div>
+
+
+      {yoy.length > 1 && (
+        <div className="card" style={{ padding: 14, marginTop: 12 }}>
+          <div className="section-title">{monthLabel(month).split(" ")[0].replace(/^./, (c) => c.toUpperCase())} per jaar</div>
+          <div style={{ fontSize: 12, color: "var(--txt-4)", margin: "2px 0 8px" }}>
+            t/m {Number(today.slice(8))} {monthLabel(month).split(" ")[0]} en hele maand
+          </div>
+          {(() => {
+            const max = Math.max(...yoy.map((r) => r.to_date_wh), 1);
+            const cur = yoy[0];
+            return yoy.map((r) => {
+              const diff = r === cur || !r.to_date_wh ? null : Math.round(((cur.to_date_wh - r.to_date_wh) / r.to_date_wh) * 100);
+              return (
+                <div key={r.year} style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                    <span style={{ fontWeight: r === cur ? 700 : 400 }}>{r.year}</span>
+                    <span>
+                      <strong>{kwh(r.to_date_wh, 0)} kWh</strong>
+                      <span style={{ color: "var(--txt-4)", fontSize: 12 }}>
+                        {r === cur ? " tot nu" : ` · hele maand ${kwh(r.total_wh, 0)}`}
+                      </span>
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+                    <div style={{ flex: 1, height: 6, background: "var(--surface-2)", borderRadius: 3 }}>
+                      <div style={{ width: `${(r.to_date_wh / max) * 100}%`, height: "100%", background: r === cur ? "var(--accent)" : "var(--txt-4)", borderRadius: 3 }} />
+                    </div>
+                    {diff != null && (
+                      <span style={{ fontSize: 11, width: 92, textAlign: "right", color: diff >= 0 ? "var(--ok)" : "var(--err)" }}>
+                        {diff >= 0 ? "+" : ""}{diff}% dit jaar
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            });
+          })()}
+        </div>
+      )}
 
       {months.length > 0 && (
         <div className="card" style={{ padding: 14, marginTop: 12 }}>
