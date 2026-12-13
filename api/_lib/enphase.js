@@ -188,7 +188,7 @@ export async function syncDaily({ force = false } = {}) {
 }
 
 // Exporteer redis-helpers voor andere modules (alerts).
-export { redis };
+export { redis, getJson, setJson };
 
 export async function getDaily() {
   const flat = (await redis(['HGETALL', DAILY_KEY])) || [];

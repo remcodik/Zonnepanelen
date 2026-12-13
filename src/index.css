@@ -125,3 +125,7 @@ body {
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+/* Enphase-logo is wit; in licht thema donker maken. */
+.enphase-logo { filter: invert(1); opacity: 0.6; }
+.dark .enphase-logo { filter: none; }
