@@ -1,0 +1,51 @@
+# Thuis-app (`/thuis/`)
+
+Nieuwe app naast het bestaande dashboard (`/` blijft zoals het is). Gebouwd naar
+het designconcept "Thuis": tabs Nu, Lampen, Inzicht, Laden, Huis, plus een
+iPad-wandscherm (liggend ≥ 1100 px breed, of `/thuis/#wand`).
+
+## Op het beginscherm zetten (iPhone)
+Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".
+Heb je `APP_ACCESS_KEY` gezet: open één keer `/thuis/?key=...`.
+
+## Wat is echt, wat is voorbeeld
+| Onderdeel | Bron | Nu |
+|---|---|---|
+| Zon nu, vandaag, historie, heatmap, jaar-tegen-jaar | Enphase (bestaande API) | echt |
+| Stroomprijs per uur, goedkoopste uren | EPEX via EnergyZero | echt |
+| Zonverwachting per dag en per uur | Open-Meteo, geijkt op eigen opbrengst | echt |
+| Regen komende 2 uur | Buienradar (`/api/rain`) | echt |
+| Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
+| Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
+| Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, agenda, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
+| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik) | HA-historie | voorbeeld |
+
+## Home Assistant koppelen
+1. HA draait op de Pi, met Nabu Casa (of Tailscale Funnel) zodat HA van buitenaf bereikbaar is.
+2. In HA: profiel > Beveiliging > Long-lived access token maken.
+3. In Vercel (alleen Production): `HA_URL`, `HA_TOKEN` en `APP_ACCESS_KEY`.
+4. Entity-namen controleren in `api/_lib/thuis-config.js`. Dat is het enige
+   bestand met HA-namen; de server leest en schakelt alleen wat daar staat.
+
+`GET /api/ha/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
+`POST /api/ha/service` schakelt alleen als `APP_ACCESS_KEY` gezet is, en alleen
+toegestane acties op entiteiten uit de config.
+
+## Skoda
+Officiële HA-integratie "Škoda" (HA 2026.11+, API-sleutel uit de MyŠkoda-app
+> Profiel > Smart Home). De HACS-integratie MySkoda werkt niet meer.
+Kan: accu, bereik, km, laadstatus, slot/deuren/ramen, locatie lezen;
+airco/voorverwarmen, laden start/stop, laadlimiet. Kan niet: slot bedienen,
+laden inplannen, standkachel. Limiet ~20 opvragingen per uur.
+
+## Slim laden
+Vol (tot laadlimiet) vóór vertrek, zoveel mogelijk zon:
+1. Per uur tot vertrek: zonverwachting (uur-instraling × eigen ijkfactor) min huisverbruik.
+2. "Zon eerst": laden in uren met ≥ 2,5 kW overschot. De Alfen laadt 3-fase,
+   minimaal 4,1 kW; het net vult aan.
+3. Rest in de goedkoopste EPEX-uren vóór vertrek. "Nu vol" laadt direct.
+Vertrek komt uit de agenda (start − reistijd − 5 min) of handmatig.
+Geld: werkgever vergoedt elke kWh (laadtarief); zon kost alleen de gemiste
+terugleververgoeding, net het stroomtarief.
+De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
+Accucapaciteit staat op 77 kWh (gok) in `src/thuis/derive.js` (`CAR`).
