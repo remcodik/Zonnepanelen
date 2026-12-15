@@ -78,3 +78,12 @@ Geld: werkgever vergoedt elke kWh (laadtarief); zon kost alleen de gemiste
 terugleververgoeding, net het stroomtarief.
 De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
 Accucapaciteit staat op 77 kWh (gok) in `src/thuis/derive.js` (`CAR`).
+
+## Aansluiten (checklist per bron)
+
+Huis > Aansluiten (`#huis/koppelen`) laat per bron zien wat al werkt: inloggen, Home Assistant,
+Google, zon/prijzen, meldingen, en per groep (energie, lampen, Škoda, laadpaal, apparaten, regels)
+elke entity die de app verwacht. De entity-namen in `api/_lib/thuis-config.js` zijn geraden. Vindt
+HA een naam niet, kies dan in het scherm de juiste uit de voorgestelde HA-entities. De koppeling
+staat in Redis (`thuis:entitymap`); de app blijft intern de vaste namen gebruiken en vertaalt bij
+lezen (`/api/thuis/state`) en bedienen (`/api/thuis/service`). Koppelen kan alleen ingelogd.

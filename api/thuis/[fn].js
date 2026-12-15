@@ -5,6 +5,7 @@
 //   /api/thuis/travel  rijtijd per werkdag (Google Routes)
 //   /api/thuis/places  bestemming-suggesties (Google Places)
 //   /api/thuis/scenes  eigen lichtscènes (opslaan alleen ingelogd)
+//   /api/thuis/check   aansluit-checklist + entity-namen koppelen
 import { sendError, HttpError } from '../_lib/enphase.js';
 import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
 import state from '../_lib/thuis/state.js';
@@ -12,6 +13,7 @@ import service from '../_lib/thuis/service.js';
 import travel from '../_lib/thuis/travel.js';
 import places from '../_lib/thuis/places.js';
 import scenes from '../_lib/thuis/scenes.js';
+import check from '../_lib/thuis/check.js';
 
 async function auth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -32,7 +34,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes };
+const ROUTES = { auth, state, service, travel, places, scenes, check };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];

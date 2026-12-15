@@ -9,6 +9,7 @@ import Inzicht from "./screens/Inzicht.jsx";
 import Laden from "./screens/Laden.jsx";
 import Huis from "./screens/Huis.jsx";
 import Wand from "./screens/Wand.jsx";
+import Koppelen from "./screens/Koppelen.jsx";
 
 const TABS = [
   ["nu", "Nu"],
@@ -58,7 +59,7 @@ export default function App({ auth }) {
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
-  const title = TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
@@ -80,13 +81,13 @@ export default function App({ auth }) {
       {route.screen === "lampen" && <Lampen d={d} ipad={ipad} />}
       {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
       {route.screen === "laden" && <Laden d={d} ipad={ipad} />}
-      {route.screen === "huis" && <Huis d={d} auth={auth} />}
+      {route.screen === "huis" && (route.sub === "koppelen" ? <Koppelen d={d} go={go} /> : <Huis d={d} auth={auth} go={go} />)}
     </>
   );
 
   // iPad: menu links, inhoud in kolommen. Geen opgerekte iPhone-weergave.
   if (ipad) {
-    const cols = route.screen === "inzicht" || route.screen === "huis";
+    const cols = route.screen === "inzicht" || (route.screen === "huis" && route.sub !== "koppelen");
     return (
       <div className="ipad">
         <aside className="side">
