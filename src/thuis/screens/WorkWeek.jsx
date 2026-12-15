@@ -1,0 +1,165 @@
+// Vaste werkweek: herhaalt elke week, rekent terug vanaf "op werk om 07:30".
+import { useEffect, useState } from "react";
+import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin } from "../werkweek.js";
+import DestPicker from "./DestPicker.jsx";
+import { time, nf } from "../format.js";
+
+const DAYNAMES = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
+const ORDER = [1, 2, 3, 4, 5, 6, 0];
+const A_MIN = 6 * 60, A_MAX = 10 * 60;
+
+function dayName(date, offset) {
+  if (offset === 0) return "Vandaag";
+  if (offset === 1) return "Morgen";
+  const t = new Date(`${date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function Pick({ label, value, options, onChange, unit = "min" }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <span className="mute" style={{ fontSize: 12 }}>{label}</span>
+      <div className="seg" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length},minmax(0,1fr))` }}>
+        {options.map((o) => <button key={o} aria-pressed={value === o} onClick={() => onChange(o)}>{o} {unit}</button>)}
+      </div>
+    </div>
+  );
+}
+
+// Tijdlijn: laden klaar → voorverwarmen → vertrek → op werk.
+function Timeline({ p }) {
+  const steps = [
+    { k: "Laden klaar", v: p.ready, c: "var(--car)" },
+    { k: "Verwarmen", v: p.preheat, c: "#E5484D" },
+    { k: "Vertrek", v: p.depart, c: "var(--ink)" },
+    { k: "Op werk", v: p.arrive, c: "var(--good)" },
+  ];
+  return (
+    <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 4 }}>
+      <span style={{ position: "absolute", left: "12.5%", right: "12.5%", top: 6, height: 2, background: "var(--line)" }} />
+      {steps.map((s) => (
+        <div key={s.k} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, position: "relative" }}>
+          <span style={{ width: 14, height: 14, borderRadius: 7, background: s.c, boxShadow: "0 0 0 4px var(--card)" }} />
+          <span className="num" style={{ fontSize: 19, fontWeight: 500, letterSpacing: "-.03em" }}>{s.v}</span>
+          <span className="mute" style={{ fontSize: 11, textAlign: "center" }}>{s.k}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function WorkWeek({ d }) {
+  const week = useWerkweek();
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(null);
+  const tr = useTravel(week);
+  const [arr, setArr] = useState(toMin(week.arrive));
+  useEffect(() => setArr(toMin(week.arrive)), [week.arrive]);
+  const r = d.daily.reistijd || {};
+  const travel = r.min ?? 30;
+  const next = upcoming(week, tr.map, travel, 5, toMin(time(Date.now())));
+  const first = next[0];
+  const pct = ((arr - A_MIN) / (A_MAX - A_MIN)) * 100;
+  const toggleSkip = (date) => setWeek((w) => ({ skip: w.skip.includes(date) ? w.skip.filter((x) => x !== date) : [...w.skip, date] }));
+
+  return (
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span className="mute" style={{ fontSize: 12 }}>Werkweek · herhaalt elke week</span>
+          <span style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-.02em" }}>
+            {!week.on ? "Uit" : first ? `${dayName(first.date, first.dayOffset)}: vertrek ${first.depart}` : "Geen werkdagen gepland"}
+          </span>
+        </div>
+        <button className="switch" aria-label="Werkweek aan" aria-pressed={week.on} onClick={() => setWeek({ on: !week.on })}><span /></button>
+      </div>
+
+      {week.on && first && (
+        <>
+          <Timeline p={first} />
+          <p className="note" style={{ fontSize: 13 }}>
+            {first.google
+              ? `${first.travel} min rijden naar ${first.dest.name} met het verwachte verkeer om ${first.depart} (Google, ${nf(first.km, 1)} km)`
+              : first.dest
+                ? `${first.travel} min reistijd naar ${first.dest.name} (schatting; Google-rijtijd volgt zodra de sleutel en je thuisadres zijn ingesteld)`
+                : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (voorbeeld)"}`}{" "}+ {week.buffer} min marge. De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
+          </p>
+        </>
+      )}
+
+      {week.on && (
+        <>
+          <div className="seg" role="group" aria-label="Werkdagen" style={{ gridTemplateColumns: "repeat(7,minmax(0,1fr))" }}>
+            {ORDER.map((i) => (
+              <button key={i} aria-pressed={week.days[i]} onClick={() => setWeek((w) => ({ days: w.days.map((v, j) => (j === i ? !v : v)) }))}>{DAYNAMES[i]}</button>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <span style={{ fontSize: 15, fontWeight: 500 }}>Op werk om</span>
+              <span className="num" style={{ fontSize: 30, fontWeight: 500, letterSpacing: "-.04em" }}>{fromMin(arr)}</span>
+            </div>
+            <input className="rng" type="range" min={A_MIN} max={A_MAX} step={15} value={arr} aria-label="Aankomsttijd werk"
+              style={{ "--p": `${pct}%`, "--fill": "var(--good)" }}
+              onChange={(e) => setArr(+e.target.value)}
+              onPointerUp={() => setWeek({ arrive: fromMin(arr) })}
+              onKeyUp={() => setWeek({ arrive: fromMin(arr) })}
+              onTouchEnd={() => setWeek({ arrive: fromMin(arr) })} />
+            <div className="ticks"><span>06</span><span>07</span><span>08</span><span>09</span><span>10</span></div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--line)" }}>
+            {next.map((n) => (
+              <div key={n.date} style={{ borderBottom: "1px solid var(--line)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0 4px" }}>
+                  <span style={{ fontSize: 14, fontWeight: 500 }}>{dayName(n.date, n.dayOffset)}</span>
+                  <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <span className="num" style={{ fontSize: 14 }}>{n.depart}</span>
+                    <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "center" }} onClick={() => toggleSkip(n.date)}>Vrij nemen</button>
+                  </span>
+                </div>
+                {picking === n.date ? (
+                  <DestPicker date={n.date} week={week} onClose={() => setPicking(null)} />
+                ) : (
+                  <button onClick={() => setPicking(n.date)} style={{ display: "flex", gap: 6, alignItems: "center", width: "100%", textAlign: "left", background: "transparent", border: 0, padding: "2px 0 12px", cursor: "pointer", color: n.dest ? "var(--mute)" : "var(--grid)", fontSize: 13 }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flex: "none" }}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {n.dest ? `${n.dest.name}${n.google ? ` · ${n.travel} min · ${nf(n.km, 1)} km` : ""}` : "Kies bestemming"}
+                    </span>
+                    {n.dest && week.destOn?.[n.date] && <span className="badge" style={{ marginLeft: "auto", flex: "none" }}>alleen deze dag</span>}
+                  </button>
+                )}
+              </div>
+            ))}
+            {week.skip.map((s) => (
+              <div key={s} className="row" style={{ justifyContent: "space-between" }}>
+                <span className="mute" style={{ fontSize: 14 }}>{dayName(s, -1)} · vrij</span>
+                <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "center" }} onClick={() => toggleSkip(s)}>Toch werken</button>
+              </div>
+            ))}
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <span style={{ fontSize: 14 }}>Vakantie t/m</span>
+              <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input type="date" value={week.offUntil || ""} onChange={(e) => setWeek({ offUntil: e.target.value || null })}
+                  style={{ font: "inherit", fontSize: 14, color: "var(--ink)", background: "var(--chip)", border: 0, borderRadius: 10, padding: "6px 10px" }} />
+                {week.offUntil && <button className="badge" style={{ border: 0, cursor: "pointer" }} onClick={() => setWeek({ offUntil: null })}>Wis</button>}
+              </span>
+            </div>
+          </div>
+
+          <button className="badge" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(!open)}>{open ? "Minder" : "Marges aanpassen"}</button>
+          {open && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <Pick label="Marge op reistijd" value={week.buffer} options={[5, 10, 15, 20]} onChange={(v) => setWeek({ buffer: v })} />
+              <Pick label="Voorverwarmen" value={week.preheat} options={[10, 15, 20, 30]} onChange={(v) => setWeek({ preheat: v })} />
+              <Pick label="Laden klaar vóór verwarmen" value={week.readyBefore} options={[0, 15, 30, 60]} onChange={(v) => setWeek({ readyBefore: v })} />
+              <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Advies: 10 min marge, 15 min verwarmen rond 0–5 °C en 20–30 min bij vorst of ijs op de ruiten. Laden 15 min eerder klaar geeft de paal speling als het plan uitloopt.</span>
+            </div>
+          )}
+          <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>De laadplanner hierboven volgt dit rooster. Automatisch voorverwarmen en de paal aansturen gebeurt zodra Home Assistant draait; tot dan rekent de app alleen.</span>
+        </>
+      )}
+    </div>
+  );
+}

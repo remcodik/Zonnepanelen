@@ -1,6 +1,7 @@
 import { euro, nf } from "../format.js";
 import { usePlanCtx, PlanCard } from "./Planner.jsx";
 import { DEMO_SESSIONS } from "../demo.js";
+import WorkWeek from "./WorkWeek.jsx";
 
 const STATE_NL = {
   charging: "Laadt",
@@ -49,16 +50,7 @@ export default function Laden({ d }) {
 
       <PlanCard d={d} ctx={ctx} />
 
-      <div className="grid2">
-        <button className={`pill${car.climate ? " on" : ""}`} style={{ height: 48, borderRadius: 16 }} onClick={() => d.carAction("climate")}>
-          {car.climate ? "Stop voorverwarmen" : "Voorverwarmen"}
-        </button>
-        <div className="card" style={{ padding: "0 10px", borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "space-between", height: 48 }}>
-          <button className="round" style={{ width: 32, height: 32, border: 0 }} onClick={() => d.carAction("limit", Math.max(50, car.target - 10))} aria-label="Laadlimiet lager">−</button>
-          <span style={{ fontSize: 13 }}>tot <span className="num" style={{ fontSize: 16 }}>{car.target}%</span></span>
-          <button className="round" style={{ width: 32, height: 32, border: 0 }} onClick={() => d.carAction("limit", Math.min(100, car.target + 10))} aria-label="Laadlimiet hoger">+</button>
-        </div>
-      </div>
+      <WorkWeek d={d} />
 
       <div className="grid2">
         <div className="tile"><span className="k">Laadpaal</span><span style={{ fontSize: 15, fontWeight: 600 }}>Alfen Eve Pro-line</span><span className="s">11 kW · 3-fase · MID</span></div>

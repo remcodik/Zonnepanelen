@@ -44,7 +44,27 @@ Vol (tot laadlimiet) vóór vertrek, zoveel mogelijk zon:
 2. "Zon eerst": laden in uren met ≥ 2,5 kW overschot. De Alfen laadt 3-fase,
    minimaal 4,1 kW; het net vult aan.
 3. Rest in de goedkoopste EPEX-uren vóór vertrek. "Nu vol" laadt direct.
-Vertrek komt uit de agenda (start − reistijd − 5 min) of handmatig.
+Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 min) of handmatig.
+
+## Werkweek en rijtijd
+- Rooster per weekdag (aan/uit, "op werk om", marges, vrij nemen, vakantie t/m) staat
+  lokaal op het toestel (`localStorage` `thuis:werkweek`). Logica: `api/_lib/week.js`.
+- Terugrekenen: vertrek = aankomst − rijtijd − marge; voorverwarmen en "laden klaar" daarvoor.
+  De laadplanner plant laden klaar vóór het voorverwarmen.
+- Bestemming per dag (of elke week op die weekdag): typ een bedrijfsnaam, kies een suggestie
+  (`/api/places`, Google Places Autocomplete New). Gekozen plekken worden favorieten.
+- Rijtijd: `/api/travel` (Google Routes API, `TRAFFIC_AWARE`, vertrektijd = die dag op dat tijdstip).
+  Thuisadres staat alleen op de server (Redis `settings:route`, invullen op `/#instellingen`),
+  een GET geeft het nooit terug. Cache per dag: 12 u (later), 3 u (komende 30 u), 15 min (laatste 2 u).
+  Harde limiet 3.000 calls/maand per soort (gratis: 5.000 Routes Pro, 10.000 Autocomplete).
+
+### Google-sleutel (eenmalig)
+1. console.cloud.google.com → nieuw project "Thuis".
+2. Facturering koppelen (verplicht, ook binnen de gratis aantallen).
+3. API's inschakelen: **Routes API** en **Places API (New)**.
+4. Inloggegevens → API-sleutel maken → Sleutel beperken: API-beperking op alleen die twee API's.
+5. In Vercel (Production): `GOOGLE_MAPS_API_KEY`. Daarna opnieuw deployen.
+6. Optioneel: budgetmelding van €1 in Facturering.
 Geld: werkgever vergoedt elke kWh (laadtarief); zon kost alleen de gemiste
 terugleververgoeding, net het stroomtarief.
 De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
