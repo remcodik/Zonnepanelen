@@ -1,8 +1,9 @@
 // GET /api/settings  — woonplaats + tarieven (openbaar leesbaar).
 // POST /api/settings — opslaan, met pincode (env SETTINGS_PIN).
-//   body: { pin, place: "Utrecht" | null, tariffs: [{from, stroom, terug, laad}] }
+//   body: { pin, place: "Utrecht" | null, tariffs: [{from, stroom, terug, laad, gas}] }
+// GET geeft ook `current`: het tarief dat vandaag geldt (voor Home Assistant).
 import { sendError, HttpError } from './_lib/enphase.js';
-import { getSettings, saveSettings, cleanTariffs, geocode, checkPin } from './_lib/settings.js';
+import { getSettings, saveSettings, cleanTariffs, geocode, checkPin, currentTariff } from './_lib/settings.js';
 import { checkAccess } from './_lib/access.js';
 
 export default async function handler(req, res) {
@@ -10,7 +11,8 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ ...(await getSettings()), pin_set: Boolean(process.env.SETTINGS_PIN) });
+      const s = await getSettings();
+      return res.status(200).json({ ...s, current: currentTariff(s.tariffs), pin_set: Boolean(process.env.SETTINGS_PIN) });
     }
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'GET, POST');

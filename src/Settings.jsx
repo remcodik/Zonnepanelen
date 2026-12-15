@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const emptyRow = () => ({ from: new Date().toISOString().slice(0, 10), stroom: "", terug: "", laad: "" });
+const emptyRow = () => ({ from: new Date().toISOString().slice(0, 10), stroom: "", terug: "", laad: "", gas: "" });
 const show = (v) => (v == null ? "" : String(v).replace(".", ","));
 
 export default function Settings({ headers, onSaved }) {
@@ -16,7 +16,7 @@ export default function Settings({ headers, onSaved }) {
       .then((r) => r.json())
       .then((s) => {
         setPlace(s.place?.name || "");
-        setRows((s.tariffs || []).map((t) => ({ from: t.from, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad) })));
+        setRows((s.tariffs || []).map((t) => ({ from: t.from, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
         setPinSet(s.pin_set);
       })
       .catch(() => setMsg({ err: true, text: "Instellingen laden mislukt" }));
@@ -53,7 +53,7 @@ export default function Settings({ headers, onSaved }) {
       <div className="card" style={{ padding: 14, marginTop: 12 }}>
         <div className="section-title">Tarieven</div>
         <div style={{ fontSize: 12, color: "var(--txt-4)", margin: "2px 0 10px", lineHeight: 1.5 }}>
-          Per kWh, inclusief belastingen en btw. Bij een nieuw tarief: voeg een regel toe met de ingangsdatum.
+          Stroom per kWh, gas per m³, inclusief belastingen en btw. Home Assistant leest deze tarieven ook uit. Bij een nieuw tarief: voeg een regel toe met de ingangsdatum.
           Oude dagen blijven dan met het oude tarief rekenen. Leeg laten mag.
         </div>
         {rows.map((r, i) => (
@@ -63,11 +63,12 @@ export default function Settings({ headers, onSaved }) {
               <input type="date" className="input-base" style={{ padding: "8px 10px" }} value={r.from} onChange={(e) => set(i, "from", e.target.value)} />
               <button className="btn-ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Verwijder">✕</button>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               {[
                 ["stroom", "Stroom (UC)"],
                 ["terug", "Teruglevering"],
                 ["laad", "Laadvergoeding"],
+                ["gas", "Gas per m³ (UC)"],
               ].map(([k, label]) => (
                 <label key={k} style={{ fontSize: 11, color: "var(--txt-4)" }}>
                   {label} €
