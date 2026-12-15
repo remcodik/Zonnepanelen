@@ -9,10 +9,11 @@ export async function getSettings() {
   return raw ? { ...EMPTY, ...JSON.parse(raw) } : EMPTY;
 }
 
-const num = (v) => {
+// min = -1 voor teruglevering: na de saldering (2027) kan terugleveren geld kosten.
+const num = (v, min = 0) => {
   if (v === '' || v == null) return null;
   const n = Number(String(v).replace(',', '.'));
-  if (!Number.isFinite(n) || n < 0 || n > 5) throw new HttpError(400, `Ongeldig bedrag: ${v}`);
+  if (!Number.isFinite(n) || n < min || n > 5) throw new HttpError(400, `Ongeldig bedrag: ${v}`);
   return Math.round(n * 100000) / 100000;
 };
 
@@ -20,11 +21,18 @@ export function cleanTariffs(list) {
   if (!Array.isArray(list)) throw new HttpError(400, 'tariffs moet een lijst zijn');
   const out = list.map((t) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(t.from || '')) throw new HttpError(400, 'Elke regel heeft een geldige "geldig vanaf"-datum nodig');
-    return { from: t.from, stroom: num(t.stroom), terug: num(t.terug), laad: num(t.laad) };
+    return { from: t.from, stroom: num(t.stroom), terug: num(t.terug, -1), laad: num(t.laad), gas: num(t.gas) };
   });
   out.sort((a, b) => (a.from < b.from ? -1 : 1));
   if (new Set(out.map((t) => t.from)).size !== out.length) throw new HttpError(400, 'Twee regels met dezelfde datum');
   return out.slice(0, 50);
+}
+
+// Tarief dat vandaag (NL-datum) geldt: laatste regel met from <= vandaag.
+// Wordt o.a. door Home Assistant gelezen, zodat tarieven maar op één plek staan.
+export function currentTariff(tariffs, today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })) {
+  const active = (tariffs || []).filter((t) => t.from <= today);
+  return active.length ? active[active.length - 1] : null;
 }
 
 export async function saveSettings(s) {
