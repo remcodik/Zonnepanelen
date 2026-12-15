@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14161B"/><stop offset=".62" stop-color="#2A1D14"/><stop offset="1" stop-color="#07080A"/></linearGradient>
+<radialGradient id="sun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFE0A0"/><stop offset=".6" stop-color="#FFB23F"/><stop offset="1" stop-color="#F28A0E"/></radialGradient>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFB23F" stop-opacity=".5"/><stop offset="1" stop-color="#FFB23F" stop-opacity="0"/></radialGradient>
+<clipPath id="above"><rect width="1024" height="610"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<circle cx="512" cy="560" r="400" fill="url(#glow)"/>
+<g clip-path="url(#above)"><circle cx="512" cy="600" r="250" fill="url(#sun)"/></g>
+<g stroke="#FFD27A" stroke-width="18" stroke-linecap="round" opacity=".55">
+<path d="M512 250 V200"/><path d="M300 330 L265 295"/><path d="M724 330 L759 295"/><path d="M215 520 H165"/><path d="M809 520 H859"/>
+</g>
+<path d="M250 640 L512 420 L774 640 V860 a20 20 0 0 1 -20 20 H270 a20 20 0 0 1 -20 -20 Z" fill="#0B0C0F"/>
+<path d="M250 640 L512 420 L774 640" fill="none" stroke="#F2F3F5" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="452" y="712" width="120" height="168" rx="60" fill="#FFB23F"/>
+<rect x="330" y="680" width="80" height="80" rx="10" fill="#FFC98A"/>
+<rect x="614" y="680" width="80" height="80" rx="10" fill="#FFC98A"/>
+</svg>

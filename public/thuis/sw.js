@@ -1,6 +1,6 @@
 // Service worker Thuis-app: app-schil offline beschikbaar, data altijd vers.
 // /api/* gaat nooit via de cache (live data en schakelen).
-const CACHE = 'thuis-v1';
+const CACHE = 'thuis-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
