@@ -97,3 +97,10 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .login-btn:active{transform:scale(.98)}
 .login-btn:disabled{opacity:.45}
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+/* Scènes */
+.scene-chip{height:42px;padding:0 14px;border-radius:14px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:transform .12s}
+.scene-chip:active{transform:scale(.97)}
+.scene-chip[aria-pressed=true]{border-color:var(--ink)}
+.scene-chip.add{color:var(--mute);border-style:dashed}
+.scene-chip[data-editing=true]{animation:wiggle .35s infinite alternate}
+@keyframes wiggle{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}

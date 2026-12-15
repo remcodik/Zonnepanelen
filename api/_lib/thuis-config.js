@@ -23,15 +23,15 @@ export const POWER = {
 export const LAMPS = [
   { id: 'achter_l', name: 'Achter L', room: 'Tuin', x: 12.2, y: 8.5, type: 'color', entities: ['light.achter_l'] },
   { id: 'achter_r', name: 'Achter R', room: 'Tuin', x: 41.7, y: 8.5, type: 'color', entities: ['light.achter_r'] },
-  { id: 'go', name: 'Hue Go', room: 'Aanbouw', x: 44.8, y: 18.5, type: 'color', entities: ['light.hue_go_1'] },
-  { id: 'eettafel', name: 'Eettafel', room: 'Aanbouw', x: 26.1, y: 24.5, type: 'color', entities: ['light.eettafel'] },
+  { id: 'go', name: 'Hue Go', room: 'Eethoek', x: 44.8, y: 18.5, type: 'color', entities: ['light.hue_go_1'] },
+  { id: 'eettafel', name: 'Eettafel', room: 'Eethoek', x: 26.1, y: 24.5, type: 'color', entities: ['light.eettafel'] },
   { id: 'keuken', name: 'Keuken', room: 'Keuken · 4 lampen', x: 58.7, y: 38.3, type: 'plug', entities: ['light.hue_smart_plug_1'] },
   {
-    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'white',
+    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'white', memberLabel: 'Spot',
     entities: ['light.hue_white_spot_1', 'light.hue_white_spot_2', 'light.hue_white_spot_3', 'light.hue_white_spot_4'],
   },
   {
-    id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color',
+    id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color', memberLabel: 'Spot',
     entities: ['light.hue_color_spot_1', 'light.hue_color_spot_2', 'light.hue_color_spot_3', 'light.hue_color_spot_4'],
   },
   { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'color', entities: ['light.gang'] },

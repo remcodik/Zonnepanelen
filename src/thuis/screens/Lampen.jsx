@@ -1,96 +1,191 @@
 import { useEffect, useRef, useState } from "react";
 import FloorPlan from "./FloorPlan.jsx";
 import { SCENES } from "../../../api/_lib/thuis-config.js";
+import { sceneDot } from "../scenes.js";
 
-const WHITES = [
-  ["Warm wit", "#FFC98A", 2700],
-  ["Zacht wit", "#FFE6C4", 3500],
-  ["Daglicht", "#F1F6FF", 5500],
-];
+const K_MIN = 2200, K_MAX = 6500;
 const COLORS = [
   ["Amber", "#FF9A3D"],
   ["Koraal", "#FF8A5C"],
   ["Roze", "#FF6FA8"],
   ["Violet", "#9B7BFF"],
   ["Blauw", "#5AA9FF"],
+  ["Groen", "#4ED08A"],
 ];
 
+function hslHex(h, s = 90, l = 60) {
+  s /= 100; l /= 100;
+  const f = (n) => { const k = (n + h / 30) % 12; const c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, "0"); };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+function hexHue(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (!d) return 30;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return Math.round((h * 60 + 360) % 360);
+}
+
+// Schuif die pas na loslaten (of na 250 ms stilstand) naar de lamp stuurt.
+function useLive(value, send) {
+  const [v, setV] = useState(value);
+  const t = useRef();
+  useEffect(() => setV(value), [value]);
+  return [v, (x) => { setV(x); clearTimeout(t.current); t.current = setTimeout(() => send(x), 250); }];
+}
+
 export function LampPanel({ d, lamp }) {
-  const on = lamp.on && !lamp.off;
-  const [bri, setBri] = useState(lamp.bri);
-  const timer = useRef();
-  useEffect(() => setBri(lamp.bri), [lamp.id, lamp.bri]);
-  const changeBri = (v) => {
-    setBri(v);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => d.setLamp(lamp.id, { on: true, bri: v }), 250);
-  };
-  const swatches = lamp.type === "white" ? WHITES : [...WHITES, ...COLORS];
+  const group = lamp.members.length > 1;
+  const [pick, setPick] = useState(null); // null = hele groep, anders entity_id
+  useEffect(() => setPick(null), [lamp.id]);
+  const m = pick ? lamp.members.find((x) => x.id === pick) : null;
+  const cur = m || lamp;
+  const only = pick ? [pick] : undefined;
+  const on = cur.on && !cur.off;
+  const colorable = lamp.type === "color";
+  const [mode, setMode] = useState(cur.kelvin || !colorable ? "wit" : "kleur");
+  useEffect(() => setMode(cur.kelvin || !colorable ? "wit" : "kleur"), [lamp.id, pick]);
+  const [bri, setBri] = useLive(cur.bri, (v) => d.setLamp(lamp.id, { on: true, bri: v }, only));
+  const [k, setK] = useLive(cur.kelvin || 2700, (v) => d.setLamp(lamp.id, { on: true, kelvin: v }, only));
+  const [hue, setHue] = useLive(hexHue(cur.c), (v) => d.setLamp(lamp.id, { on: true, c: hslHex(v) }, only));
+  const kPct = ((k - K_MIN) / (K_MAX - K_MIN)) * 100;
+  const status = lamp.off ? "niet bereikbaar" : group && !pick ? (lamp.onCount ? `${lamp.onCount} van ${lamp.members.length} aan` : "uit") : on ? (lamp.type === "plug" ? "aan" : `${cur.bri}% aan`) : "uit";
+
   return (
     <div className="card" style={{ borderRadius: 24, padding: 18, display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ width: 40, height: 40, borderRadius: 20, flex: "none", ...(on ? { background: lamp.c, boxShadow: `0 0 18px ${lamp.c}` } : { background: "var(--chip)" }) }} />
+        <span style={{ width: 42, height: 42, borderRadius: 21, flex: "none", transition: "all .3s", ...(on ? { background: cur.c, boxShadow: `0 0 20px ${cur.c}` } : { background: "var(--chip)" }) }} />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
-          <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-.01em" }}>{lamp.name}</span>
-          <span className="mute" style={{ fontSize: 13 }}>
-            {lamp.room} · {lamp.off ? "niet bereikbaar" : on ? (lamp.type === "plug" ? "aan" : `${lamp.bri}% aan`) : "uit"}
-          </span>
+          <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-.01em" }}>{m ? `${lamp.name} · ${m.name}` : lamp.name}</span>
+          <span className="mute" style={{ fontSize: 13 }}>{lamp.room} · {m?.off ? "niet bereikbaar" : status}</span>
         </div>
-        {!lamp.off && (
-          <button className="switch" onClick={() => d.setLamp(lamp.id, { on: !on })} aria-label="Lamp aan of uit" aria-pressed={on}>
+        {!cur.off && (
+          <button className="switch" onClick={() => d.setLamp(lamp.id, { on: !on }, only)} aria-label="Aan of uit" aria-pressed={on}>
             <span />
           </button>
         )}
       </div>
-      {!lamp.off && lamp.type !== "plug" && (
+
+      {group && !lamp.off && (
+        <div className="seg" role="group" aria-label="Welke lampen" style={{ gridTemplateColumns: `1.3fr repeat(${lamp.members.length},minmax(0,1fr))` }}>
+          <button aria-pressed={!pick} onClick={() => setPick(null)}>Alle {lamp.members.length}</button>
+          {lamp.members.map((x, i) => (
+            <button key={x.id} aria-pressed={pick === x.id} onClick={() => setPick(x.id)} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 4, background: x.on && !x.off ? x.c : "transparent", border: x.on && !x.off ? 0 : "1.5px solid var(--pm)" }} />
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!cur.off && lamp.type !== "plug" && (
         <>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div className="mute" style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-              <label htmlFor="bri">Helderheid</label>
-              <span className="num" style={{ color: "var(--ink)" }}>{bri}%</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <span style={{ fontSize: 15, fontWeight: 500 }}>Helderheid</span>
+              <span className="num" style={{ fontSize: 22, fontWeight: 500 }}>{bri}%</span>
             </div>
-            <input id="bri" type="range" min="1" max="100" value={bri} onChange={(e) => changeBri(+e.target.value)} />
+            <input className="rng" type="range" min="1" max="100" value={bri} aria-label="Helderheid" onChange={(e) => setBri(+e.target.value)}
+              style={{ "--track": `linear-gradient(90deg, ${cur.c} 0 ${bri}%, var(--chip) ${bri}% 100%)` }} />
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }} role="group" aria-label="Kleur">
-            {swatches.map(([name, c, kelvin]) => (
-              <button
-                key={name}
-                aria-label={name}
-                onClick={() => d.setLamp(lamp.id, { c, kelvin, on: true })}
-                style={{ width: 32, height: 32, borderRadius: 16, cursor: "pointer", padding: 0, background: c, border: "2px solid var(--card)", boxShadow: `0 0 0 ${lamp.c === c ? "2px var(--ink)" : "1px var(--line)"}` }}
-              />
-            ))}
-          </div>
+
+          {colorable && (
+            <div className="seg" role="group" aria-label="Wit of kleur" style={{ gridTemplateColumns: "1fr 1fr" }}>
+              <button aria-pressed={mode === "wit"} onClick={() => setMode("wit")}>Wittint</button>
+              <button aria-pressed={mode === "kleur"} onClick={() => setMode("kleur")}>Kleur</button>
+            </div>
+          )}
+
+          {mode === "wit" ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <input className="rng" type="range" min={K_MIN} max={K_MAX} step="100" value={k} aria-label="Wittint" onChange={(e) => setK(+e.target.value)}
+                style={{ "--track": "linear-gradient(90deg,#FFB05A,#FFD7A1 30%,#FFF4E5 55%,#EEF3FF 80%,#CFE0FF)" }} />
+              <div className="ticks"><span>Warm</span><span className="num">{k} K</span><span>Koel</span></div>
+              <div style={{ display: "flex", gap: 8 }}>
+                {[["Kaarslicht", 2200], ["Warm wit", 2700], ["Zacht wit", 3500], ["Daglicht", 5500]].map(([n, kk]) => (
+                  <button key={n} className="badge" style={{ border: 0, cursor: "pointer", flex: 1, textAlign: "center", padding: "7px 4px", ...(Math.abs(k - kk) < 150 && kPct >= 0 ? { background: "var(--ink)", color: "var(--bg)" } : {}) }} onClick={() => { setK(kk); }}>{n}</button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <input className="rng" type="range" min="0" max="359" value={hue} aria-label="Kleur" onChange={(e) => setHue(+e.target.value)}
+                style={{ "--track": "linear-gradient(90deg,#FF5E5E,#FFB23F,#F5E35A,#5BE08A,#4FD8E8,#5AA9FF,#9B7BFF,#FF6FA8,#FF5E5E)" }} />
+              <div style={{ display: "flex", gap: 10, justifyContent: "space-between" }} role="group" aria-label="Snelle kleuren">
+                {COLORS.map(([name, c]) => (
+                  <button key={name} aria-label={name} onClick={() => { setHue(hexHue(c)); d.setLamp(lamp.id, { c, on: true }, only); }}
+                    style={{ width: 36, height: 36, borderRadius: 18, cursor: "pointer", padding: 0, background: c, border: "2px solid var(--card)", boxShadow: `0 0 0 ${cur.c === c ? "2px var(--ink)" : "1px var(--line)"}` }} />
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
       {lamp.type === "plug" && <p className="note">Slimme stekker: schakelt de 4 keukenlampen samen aan of uit. Dimmen kan hier niet.</p>}
-      {lamp.off && <p className="note" style={{ color: "var(--bad)" }}>Niet bereikbaar. Staat de wandschakelaar uit? De app laat zien zodra de lamp weer online is.</p>}
+      {cur.off && <p className="note" style={{ color: "var(--bad)" }}>Niet bereikbaar. Staat de wandschakelaar uit? De app laat zien zodra de lamp weer online is.</p>}
     </div>
   );
 }
 
 export function Scenes({ d, scene, setScene }) {
+  const [making, setMaking] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const all = [...SCENES.map((s) => ({ ...s, fixed: true })), ...d.customScenes];
+  const save = () => {
+    const lights = d.snapshot();
+    const label = name.trim() || `Scène ${d.customScenes.length + 1}`;
+    const id = `eigen-${Date.now().toString(36)}`;
+    d.saveScene({ id, label, dot: sceneDot(lights), lights });
+    setScene(id);
+    setName("");
+    setMaking(false);
+  };
   return (
-    <div role="group" aria-label="Scènes" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>
-      {SCENES.map((s) => (
-        <button
-          key={s.id}
-          aria-pressed={s.id === scene}
-          onClick={() => {
-            setScene(s.id);
-            d.runScene(s.id);
-          }}
-          style={{ height: 44, borderRadius: 14, fontSize: 13, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, border: `1px solid ${s.id === scene ? "var(--ink)" : "var(--line)"}`, background: "var(--card)" }}
-        >
-          <span style={{ width: 8, height: 8, borderRadius: 4, background: s.dot, boxShadow: `0 0 6px ${s.dot}` }} />
-          {s.label}
-        </button>
-      ))}
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div role="group" aria-label="Scènes" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {all.map((s) => (
+          <button
+            key={s.id}
+            aria-pressed={s.id === scene}
+            onClick={() => {
+              if (editing && !s.fixed) return d.deleteScene(s.id);
+              setScene(s.id);
+              d.runScene(s.id);
+            }}
+            className="scene-chip"
+            data-editing={editing && !s.fixed}
+          >
+            <span style={{ width: 9, height: 9, borderRadius: 5, background: s.dot, boxShadow: `0 0 8px ${s.dot}` }} />
+            {s.label}
+            {editing && !s.fixed && <span aria-hidden="true" style={{ marginLeft: 2, color: "var(--bad)", fontWeight: 700 }}>×</span>}
+          </button>
+        ))}
+        {!making && (
+          <button className="scene-chip add" onClick={() => { setMaking(true); setEditing(false); }}>+ Eigen scène</button>
+        )}
+        {d.customScenes.length > 0 && !making && (
+          <button className="scene-chip add" onClick={() => setEditing(!editing)}>{editing ? "Klaar" : "Wijzig"}</button>
+        )}
+      </div>
+      {making && (
+        <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, borderRadius: 18 }}>
+          <span style={{ fontSize: 14, fontWeight: 600 }}>Nieuwe scène</span>
+          <span className="mute" style={{ fontSize: 13, lineHeight: 1.45 }}>Zet de lampen zoals je ze wilt hebben: aan of uit, helderheid, kleur of wittint, ook per spot. Leg het daarna vast.</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Naam, bijv. Etentje" maxLength={24}
+            style={{ font: "inherit", fontSize: 16, color: "var(--ink)", background: "var(--chip)", border: 0, borderRadius: 12, padding: "11px 14px", outline: "none" }} />
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="pill" style={{ flex: 1 }} onClick={() => setMaking(false)}>Annuleer</button>
+            <button className="pill" style={{ flex: 2, background: "var(--ink)", color: "var(--bg)", border: 0 }} onClick={save}>Leg huidige lampen vast</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export const countOn = (lamps) => lamps.reduce((a, l) => a + (l.on && !l.off ? l.entities.length : 0), 0);
+export const countOn = (lamps) => lamps.reduce((a, l) => a + (l.off ? 0 : l.onCount || 0), 0);
 export const countAll = (lamps) => lamps.reduce((a, l) => a + l.entities.length, 0);
 
 export default function Lampen({ d }) {
@@ -115,7 +210,7 @@ export default function Lampen({ d }) {
         </button>
       </div>
       <Scenes d={d} scene={scene} setScene={setScene} />
-      <div className="card" style={{ padding: 16 }}>
+      <div className="card" style={{ padding: 10 }}>
         <FloorPlan lamps={d.lamps} selId={selId} onPick={setSel} />
       </div>
       {lamp && <LampPanel d={d} lamp={lamp} />}

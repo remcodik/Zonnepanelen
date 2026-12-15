@@ -60,7 +60,7 @@ export default function Wand({ d, now }) {
           <span style={{ fontSize: 15, fontWeight: 600 }}>Begane grond</span>
           <span className="mute" style={{ fontSize: 13 }}><span className="num" style={{ color: "var(--ink)" }}>{countOn(d.lamps)}</span> van {countAll(d.lamps)} lampen aan</span>
         </div>
-        <FloorPlan lamps={d.lamps} selId={selId} onPick={(id) => setSel(selId === id ? null : id)} width={424} />
+        <FloorPlan lamps={d.lamps} selId={selId} onPick={(id) => setSel(selId === id ? null : id)} maxHeight={600} />
         <Scenes d={d} scene={scene} setScene={setScene} />
         <button className="pill" style={{ height: 44, borderRadius: 14 }} onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button>
       </div>

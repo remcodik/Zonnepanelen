@@ -7,6 +7,7 @@ import { getJson, haService } from "./api.js";
 import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY } from "../../api/_lib/thuis-config.js";
 import { DEMO_LAMPS, DEMO_SCENES, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
+import { useScenes } from "./scenes.js";
 
 const HA_POLL_MS = 10000;
 
@@ -17,24 +18,53 @@ function num(states, id) {
   return Number.isFinite(n) ? n : null;
 }
 
-// Lamp(groep) uit HA-states: aan als één entity aan is.
-function lampFromHa(lamp, states) {
-  const ss = lamp.entities.map((e) => states[e]).filter(Boolean);
-  if (!ss.length || ss.every((s) => s.state === "unavailable")) return { on: false, bri: 50, c: "#FFC98A", off: true };
-  const on = ss.filter((s) => s.state === "on");
-  const ref = on[0] || ss[0];
-  const c = ref.rgb ? rgbToHex(ref.rgb) : ref.color_temp_kelvin ? kelvinToHex(ref.color_temp_kelvin) : "#FFC98A";
-  return { on: on.length > 0, bri: ref.brightness ? Math.max(1, Math.round((ref.brightness / 255) * 100)) : 100, c };
+// Eén lamp (entity) uit HA: aan/uit, helderheid, kleur of wittint.
+function entFromHa(st) {
+  if (!st || st.state === "unavailable") return { on: false, bri: 50, c: "#FFC98A", kelvin: 2700, off: true };
+  const kelvin = st.color_temp_kelvin || null;
+  const c = kelvin ? kelvinToHex(kelvin) : st.rgb ? rgbToHex(st.rgb) : "#FFC98A";
+  return { on: st.state === "on", bri: st.brightness ? Math.max(1, Math.round((st.brightness / 255) * 100)) : 100, c, kelvin };
 }
+
+// Groep (bijv. 4 spots) = samenvatting van de leden: aan als één lid aan is.
+function groupOf(lamp, ent) {
+  const members = lamp.entities.map((e, i) => ({ id: e, name: lamp.names?.[i] || `${lamp.memberLabel || "Lamp"} ${i + 1}`, ...ent[e] }));
+  const reach = members.filter((m) => !m.off);
+  const on = reach.filter((m) => m.on);
+  const ref = on[0] || reach[0] || members[0];
+  return { members, on: on.length > 0, onCount: on.length, bri: ref.bri, c: ref.c, kelvin: ref.kelvin, off: reach.length === 0 };
+}
+
+// Instellingen per entity naar zo min mogelijk HA-calls (gelijke instellingen samen).
+export function batchCalls(targets) {
+  const groups = new Map();
+  for (const [e, v] of Object.entries(targets)) {
+    const key = JSON.stringify(v.on === false ? { off: 1 } : { bri: v.bri, kelvin: v.kelvin || null, c: v.kelvin ? null : v.c || null });
+    groups.set(key, [...(groups.get(key) || []), e]);
+  }
+  return [...groups].map(([k, ents]) => {
+    const v = JSON.parse(k);
+    if (v.off) return ["turn_off", ents, {}];
+    const data = {};
+    if (v.bri != null) data.brightness_pct = v.bri;
+    if (v.kelvin) data.color_temp_kelvin = v.kelvin;
+    else if (v.c) data.rgb_color = hexToRgb(v.c);
+    return ["turn_on", ents, data];
+  });
+}
+
+const demoEntities = () =>
+  Object.fromEntries(LAMPS.flatMap((l) => l.entities.map((e) => [e, { kelvin: null, ...DEMO_LAMPS[l.id] }])));
 
 export function useThuis() {
   const [core, setCore] = useState({});
   const [errors, setErrors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [ha, setHa] = useState({ mode: "laden" });
-  const [demoLamps, setDemoLamps] = useState(DEMO_LAMPS);
+  const [demoEnt, setDemoEnt] = useState(demoEntities);
   const [override, setOverride] = useState({}); // optimistisch, tot de volgende HA-poll
   const [demoRules, setDemoRules] = useState({});
+  const { customScenes, saveScene, deleteScene } = useScenes();
   const [toast, setToast] = useState(null);
   const toastTimer = useRef();
 
@@ -110,59 +140,78 @@ export function useThuis() {
     return { zon, huis, auto, net: huis + auto - zon, live: false, zonSource: "Enphase-cloud" };
   }, [live, states, core.summary]);
 
-  // ---- Lampen ----
-  const lamps = useMemo(
-    () =>
-      LAMPS.map((l) => {
-        const base = live ? lampFromHa(l, states) : demoLamps[l.id];
-        return { ...l, ...base, ...(override[l.id] || {}) };
-      }),
-    [live, states, demoLamps, override],
-  );
+  // ---- Lampen (per entity; groepen zoals 4 spots ook per lamp) ----
+  const ent = useMemo(() => {
+    const base = live ? Object.fromEntries(LAMPS.flatMap((l) => l.entities.map((e) => [e, entFromHa(states[e])]))) : demoEnt;
+    if (!Object.keys(override).length) return base;
+    const out = { ...base };
+    for (const [e, v] of Object.entries(override)) if (out[e]) out[e] = { ...out[e], ...v };
+    return out;
+  }, [live, states, demoEnt, override]);
 
-  const setLamp = useCallback(
-    async (id, patch) => {
-      const lamp = LAMPS.find((l) => l.id === id);
+  const lamps = useMemo(() => LAMPS.map((l) => ({ ...l, ...groupOf(l, ent) })), [ent]);
+
+  // targets: { entity_id: {on, bri, c, kelvin} }
+  const applyTargets = useCallback(
+    async (targets, label) => {
+      const norm = Object.fromEntries(
+        Object.entries(targets).map(([e, v]) => [e, v.kelvin ? { ...v, c: kelvinToHex(v.kelvin) } : v.c ? { ...v, kelvin: null } : v]),
+      );
       if (!live) {
-        setDemoLamps((d) => ({ ...d, [id]: { ...d[id], ...patch } }));
+        setDemoEnt((d) => {
+          const n = { ...d };
+          for (const [e, v] of Object.entries(norm)) n[e] = { ...n[e], ...v };
+          return n;
+        });
         return;
       }
-      setOverride((o) => ({ ...o, [id]: { ...(o[id] || {}), ...patch } }));
+      setOverride((o) => {
+        const n = { ...o };
+        for (const [e, v] of Object.entries(norm)) n[e] = { ...(n[e] || {}), ...v };
+        return n;
+      });
       try {
-        if (patch.on === false) await haService("light", "turn_off", lamp.entities);
-        else {
-          const data = {};
-          if (patch.bri != null) data.brightness_pct = patch.bri;
-          if (patch.kelvin) data.color_temp_kelvin = patch.kelvin;
-          else if (patch.c && lamp.type === "color") data.rgb_color = hexToRgb(patch.c);
-          await haService("light", "turn_on", lamp.entities, data);
-        }
+        for (const [svc, ents, data] of batchCalls(norm)) await haService("light", svc, ents, data);
       } catch (e) {
-        say(`${lamp.name}: ${e.message}`);
+        say(`${label || "Lampen"}: ${e.message}`);
         loadHa();
       }
     },
     [live, say, loadHa],
   );
 
-  const allOff = useCallback(async () => {
-    if (!live) {
-      setDemoLamps((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, { ...v, on: false }])));
-      return;
-    }
-    setOverride(Object.fromEntries(LAMPS.map((l) => [l.id, { on: false }])));
-    try {
-      await haService("light", "turn_off", LAMPS.flatMap((l) => l.entities));
-    } catch (e) {
-      say(e.message);
-      loadHa();
-    }
-  }, [live, say, loadHa]);
+  // patch op een lamp(groep) of alleen op `only` (subset van de entities).
+  const setLamp = useCallback(
+    (id, patch, only) => {
+      const lamp = LAMPS.find((l) => l.id === id);
+      const ents = only?.length ? only : lamp.entities;
+      const targets = {};
+      for (const e of ents) {
+        const cur = ent[e] || {};
+        if (patch.on === false) targets[e] = { on: false };
+        else targets[e] = { on: true, bri: patch.bri ?? cur.bri, ...(patch.kelvin ? { kelvin: patch.kelvin } : patch.c ? { c: patch.c } : cur.kelvin ? { kelvin: cur.kelvin } : { c: cur.c }) };
+      }
+      return applyTargets(targets, lamp.name);
+    },
+    [ent, applyTargets],
+  );
 
+  const allOff = useCallback(
+    () => applyTargets(Object.fromEntries(LAMPS.flatMap((l) => l.entities.map((e) => [e, { on: false }]))), "Alles uit"),
+    [applyTargets],
+  );
+
+  // Vaste scènes (HA-scènes) en eigen scènes (opgeslagen per entity).
   const runScene = useCallback(
     async (sceneId) => {
+      const custom = customScenes.find((x) => x.id === sceneId);
+      if (custom) return applyTargets(custom.lights, custom.label);
       if (!live) {
-        setDemoLamps((d) => Object.fromEntries(Object.keys(d).map((id) => [id, { ...d[id], ...DEMO_SCENES[sceneId](id), off: d[id].off }])));
+        setDemoEnt((d) => {
+          const n = { ...d };
+          for (const l of LAMPS) for (const e of l.entities) n[e] = { ...n[e], kelvin: null, ...DEMO_SCENES[sceneId](l.id), off: n[e].off };
+          return n;
+        });
         return;
       }
       try {
@@ -172,7 +221,13 @@ export function useThuis() {
         say(e.message);
       }
     },
-    [live, say, loadHa],
+    [live, say, loadHa, applyTargets, customScenes],
+  );
+
+  // Huidige stand vastleggen als eigen scène.
+  const snapshot = useCallback(
+    () => Object.fromEntries(Object.entries(ent).filter(([, v]) => !v.off).map(([e, v]) => [e, v.on ? { on: true, bri: v.bri, ...(v.kelvin ? { kelvin: v.kelvin } : { c: v.c }) } : { on: false }])),
+    [ent],
   );
 
   // ---- Regels (HA-automations) ----
@@ -283,6 +338,10 @@ export function useThuis() {
     setLamp,
     allOff,
     runScene,
+    snapshot,
+    customScenes,
+    saveScene,
+    deleteScene,
     rules,
     toggleRule,
     reload: () => {
