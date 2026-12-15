@@ -85,3 +85,15 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .switch{transition:background .2s}
 .switch span{transition:transform .2s}
 .switch:disabled{opacity:.4;cursor:default}
+/* Inloggen */
+.login{min-height:100dvh;display:grid;place-items:center;padding:24px;position:relative;overflow:hidden;background:var(--bg)}
+.login-glow{position:absolute;width:520px;height:520px;border-radius:50%;top:-180px;left:50%;transform:translateX(-50%);background:radial-gradient(circle,color-mix(in srgb,var(--sunf) 45%,transparent),transparent 65%);opacity:calc(.35 + var(--glow)*.3);filter:blur(10px);pointer-events:none}
+.login-card{position:relative;width:min(380px,100%);display:flex;flex-direction:column;align-items:stretch;gap:16px;text-align:center}
+.login-card[data-shake=true]{animation:shake .4s}
+.login-icon{align-self:center;border-radius:20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.login-input{font:inherit;font-size:17px;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);outline:none;text-align:center;letter-spacing:.06em}
+.login-input:focus{border-color:var(--sunf);box-shadow:0 0 0 4px color-mix(in srgb,var(--sunf) 22%,transparent)}
+.login-btn{font:inherit;font-size:17px;font-weight:600;padding:16px;border-radius:16px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;transition:transform .15s,opacity .15s}
+.login-btn:active{transform:scale(.98)}
+.login-btn:disabled{opacity:.45}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}

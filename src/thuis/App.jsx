@@ -34,7 +34,7 @@ function useClock() {
 
 const wideMq = window.matchMedia("(min-width: 1100px)");
 
-export default function App() {
+export default function App({ auth }) {
   const d = useThuis();
   const now = useClock();
   const [route, setRoute] = useState(parseHash);
@@ -98,7 +98,7 @@ export default function App() {
           {route.screen === "lampen" && <Lampen d={d} />}
           {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
           {route.screen === "laden" && <Laden d={d} />}
-          {route.screen === "huis" && <Huis d={d} />}
+          {route.screen === "huis" && <Huis d={d} auth={auth} />}
         </div>
       </main>
 

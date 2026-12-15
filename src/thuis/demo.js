@@ -1,5 +1,5 @@
 // Voorbeelddata voor alles wat Home Assistant nog moet leveren.
-// Zodra /api/ha/state "live" teruggeeft, vervangt de app dit per onderdeel.
+// Zodra /api/thuis/state "live" teruggeeft, vervangt de app dit per onderdeel.
 
 // Avondsituatie uit het ontwerp: huis 373 W, auto wacht.
 export const DEMO_POWER = { huis: 373, auto: 0 };

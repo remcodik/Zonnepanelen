@@ -1,5 +1,5 @@
 // Thuisadres (privé: nooit via een GET teruggegeven) + Google Routes-reistijd naar een
-// bestemming per dag (Google place-id, gekozen via /api/places).
+// bestemming per dag (Google place-id, gekozen via /api/thuis/places).
 import { redis, getJson, setJson, HttpError } from './enphase.js';
 
 const KEY = 'settings:route';

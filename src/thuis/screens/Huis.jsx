@@ -1,3 +1,4 @@
+import { logout } from "../Login.jsx";
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
@@ -34,7 +35,7 @@ function Device({ name, icon, col, status, action, onAct, active, tag, tagColor,
   );
 }
 
-export default function Huis({ d }) {
+export default function Huis({ d, auth }) {
   const [demo, setDemo] = useState({});
   const dv = d.devices;
   const car = d.car;
@@ -122,8 +123,13 @@ export default function Huis({ d }) {
         ))}
       </div>
       <a href="/#instellingen" className="mute" style={{ fontSize: 13, textAlign: "center", padding: 8 }}>
-        Tarieven en woonplaats aanpassen
+        Tarieven, woonplaats en thuisadres aanpassen
       </a>
+      {auth?.required ? (
+        <button onClick={logout} className="mute" style={{ fontSize: 13, background: "transparent", border: 0, padding: 8, cursor: "pointer" }}>Uitloggen</button>
+      ) : (
+        <span className="mute" style={{ fontSize: 11, textAlign: "center", padding: "0 16px 8px", lineHeight: 1.5 }}>Inloggen staat nog uit. Zodra APP_PASSWORD in Vercel staat, vraagt de app om je wachtwoord en kan hij lampen en de auto bedienen.</span>
+      )}
     </>
   );
 }
