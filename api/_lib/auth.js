@@ -78,3 +78,14 @@ export async function login(req, res, password) {
 export function logout(res) {
   res.setHeader('Set-Cookie', cookie('', 0));
 }
+
+// Vaste sleutel voor de wekker-URL (iPhone-opdracht kan geen cookie meesturen).
+// Geeft alleen de wektijd vrij; verandert mee als APP_PASSWORD of SESSION_SECRET wijzigt.
+export function wakeToken() {
+  if (!loginRequired()) return null;
+  return crypto.createHmac('sha256', secret()).update('wake').digest('base64url').slice(0, 24);
+}
+export function wakeTokenValid(t) {
+  const want = wakeToken();
+  return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
+}

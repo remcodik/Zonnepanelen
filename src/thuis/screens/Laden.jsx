@@ -2,6 +2,7 @@ import { euro, nf } from "../format.js";
 import { usePlanCtx, PlanCard } from "./Planner.jsx";
 import { DEMO_SESSIONS } from "../demo.js";
 import WorkWeek from "./WorkWeek.jsx";
+import Wekker from "./Wekker.jsx";
 
 const STATE_NL = {
   charging: "Laadt",
@@ -76,7 +77,7 @@ export default function Laden({ d, ipad }) {
     return (
       <div className="two">
         <div className="col">{carCard}<PlanCard d={d} ctx={ctx} /></div>
-        <div className="col"><WorkWeek d={d} />{extra}</div>
+        <div className="col"><WorkWeek d={d} /><Wekker d={d} />{extra}</div>
       </div>
     );
   return (
@@ -84,6 +85,7 @@ export default function Laden({ d, ipad }) {
       {carCard}
       <PlanCard d={d} ctx={ctx} />
       <WorkWeek d={d} />
+      <Wekker d={d} />
       {extra}
     </>
   );

@@ -2,7 +2,7 @@
 // zodat de werkweek-kaart en de laadplanner altijd hetzelfde rooster zien.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { addDays, nlDate } from "./format.js";
-import { getJson } from "./api.js";
+import { getJson, postJson } from "./api.js";
 import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday } from "../../api/_lib/week.js";
 export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan } from "../../api/_lib/week.js";
 
@@ -20,7 +20,33 @@ export function setWeek(patch) {
   next.destOn = Object.fromEntries(Object.entries(next.destOn || {}).filter(([d]) => d >= nlDate()));
   cache = next;
   localStorage.setItem(KEY, JSON.stringify(next));
+  localStorage.setItem(AT, String(Date.now()));
   subs.forEach((f) => f());
+  push();
+}
+
+// Server-kopie (voor de wekker en later HA). Laatste wijziging wint; mislukt stil als je niet ingelogd bent.
+const AT = "thuis:werkweek:at";
+let pushT;
+function push() {
+  clearTimeout(pushT);
+  pushT = setTimeout(() => postJson("/api/thuis/week", { week: read(), at: Number(localStorage.getItem(AT)) || Date.now() }).catch(() => {}), 800);
+}
+let synced;
+export function syncWeek() {
+  synced ||= getJson("/api/thuis/week")
+    .then((r) => {
+      const localAt = Number(localStorage.getItem(AT)) || 0;
+      if (r.week && r.at > localAt) {
+        cache = { ...WEEK_DEFAULT, ...r.week };
+        localStorage.setItem(KEY, JSON.stringify(cache));
+        localStorage.setItem(AT, String(r.at));
+        subs.forEach((f) => f());
+      } else if (localAt > r.at || !r.stored) push();
+      return r;
+    })
+    .catch(() => ({}));
+  return synced;
 }
 export function useWerkweek() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, read);

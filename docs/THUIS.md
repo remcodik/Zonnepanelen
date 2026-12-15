@@ -87,3 +87,16 @@ elke entity die de app verwacht. De entity-namen in `api/_lib/thuis-config.js` z
 HA een naam niet, kies dan in het scherm de juiste uit de voorgestelde HA-entities. De koppeling
 staat in Redis (`thuis:entitymap`); de app blijft intern de vaste namen gebruiken en vertaalt bij
 lezen (`/api/thuis/state`) en bedienen (`/api/thuis/service`). Koppelen kan alleen ingelogd.
+
+## Wekker (iPhone Opdrachten)
+
+Laden > Wekker toont de wektijd = vertrek − 20/30/45/60 min (instelbaar). De werkweek staat daarvoor
+ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op te slaan).
+
+- **Eén tik:** knop "Zet wekker" opent `shortcuts://run-shortcut?name=Thuis%20wekker&input=text&text=HH:MM`.
+  Maak eenmalig een opdracht "Thuis wekker": Ontvang tekst als invoer, actie Maak wekker met Opdrachtinvoer.
+- **Elke avond vanzelf:** Automatisering Tijdstip 21:00, Voer direct uit. Acties: Haal inhoud van URL op
+  (wekker-link uit de app), Als inhoud is niet `geen`, Maak wekker. De acties moeten in de automatisering
+  zelf staan, niet via "Voer opdracht uit", anders vraagt iOS om bevestiging.
+- `/api/thuis/wake?t=<sleutel>` geeft platte tekst `HH:MM` of `geen` (`&format=json` voor details). De
+  sleutel is afgeleid van APP_PASSWORD en verandert mee als je het wachtwoord wijzigt.
