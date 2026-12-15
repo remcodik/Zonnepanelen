@@ -1,7 +1,8 @@
 // Vaste werkweek: herhaalt elke week, rekent terug vanaf "op werk om 07:30".
 import { useEffect, useState } from "react";
-import { useWerkweek, setWeek, upcoming, toMin, fromMin } from "../werkweek.js";
-import { time } from "../format.js";
+import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin } from "../werkweek.js";
+import DestPicker from "./DestPicker.jsx";
+import { time, nf } from "../format.js";
 
 const DAYNAMES = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -50,11 +51,13 @@ function Timeline({ p }) {
 export default function WorkWeek({ d }) {
   const week = useWerkweek();
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(null);
+  const tr = useTravel(week);
   const [arr, setArr] = useState(toMin(week.arrive));
   useEffect(() => setArr(toMin(week.arrive)), [week.arrive]);
   const r = d.daily.reistijd || {};
   const travel = r.min ?? 30;
-  const next = upcoming(week, travel, 5, toMin(time(Date.now())));
+  const next = upcoming(week, tr.map, travel, 5, toMin(time(Date.now())));
   const first = next[0];
   const pct = ((arr - A_MIN) / (A_MAX - A_MIN)) * 100;
   const toggleSkip = (date) => setWeek((w) => ({ skip: w.skip.includes(date) ? w.skip.filter((x) => x !== date) : [...w.skip, date] }));
@@ -75,7 +78,11 @@ export default function WorkWeek({ d }) {
         <>
           <Timeline p={first} />
           <p className="note" style={{ fontSize: 13 }}>
-            {travel} min reistijd{r.live ? " (live verkeer)" : " (voorbeeld tot HA)"} + {week.buffer} min marge. De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
+            {first.google
+              ? `${first.travel} min rijden naar ${first.dest.name} met het verwachte verkeer om ${first.depart} (Google, ${nf(first.km, 1)} km)`
+              : first.dest
+                ? `${first.travel} min reistijd naar ${first.dest.name} (schatting; Google-rijtijd volgt zodra de sleutel en je thuisadres zijn ingesteld)`
+                : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (voorbeeld)"}`}{" "}+ {week.buffer} min marge. De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
           </p>
         </>
       )}
@@ -104,12 +111,25 @@ export default function WorkWeek({ d }) {
 
           <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--line)" }}>
             {next.map((n) => (
-              <div key={n.date} className="row" style={{ justifyContent: "space-between" }}>
-                <span style={{ fontSize: 14, fontWeight: 500 }}>{dayName(n.date, n.dayOffset)}</span>
-                <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <span className="num mute" style={{ fontSize: 13 }}>{n.depart}</span>
-                  <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "center" }} onClick={() => toggleSkip(n.date)}>Vrij nemen</button>
-                </span>
+              <div key={n.date} style={{ borderBottom: "1px solid var(--line)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0 4px" }}>
+                  <span style={{ fontSize: 14, fontWeight: 500 }}>{dayName(n.date, n.dayOffset)}</span>
+                  <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                    <span className="num" style={{ fontSize: 14 }}>{n.depart}</span>
+                    <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "center" }} onClick={() => toggleSkip(n.date)}>Vrij nemen</button>
+                  </span>
+                </div>
+                {picking === n.date ? (
+                  <DestPicker date={n.date} week={week} onClose={() => setPicking(null)} />
+                ) : (
+                  <button onClick={() => setPicking(n.date)} style={{ display: "flex", gap: 6, alignItems: "center", width: "100%", textAlign: "left", background: "transparent", border: 0, padding: "2px 0 12px", cursor: "pointer", color: n.dest ? "var(--mute)" : "var(--grid)", fontSize: 13 }}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flex: "none" }}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {n.dest ? `${n.dest.name}${n.google ? ` · ${n.travel} min · ${nf(n.km, 1)} km` : ""}` : "Kies bestemming"}
+                    </span>
+                    {n.dest && week.destOn?.[n.date] && <span className="badge" style={{ marginLeft: "auto", flex: "none" }}>alleen deze dag</span>}
+                  </button>
+                )}
               </div>
             ))}
             {week.skip.map((s) => (

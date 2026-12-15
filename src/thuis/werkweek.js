@@ -1,21 +1,12 @@
 // Vaste werkweek: per weekdag aan/uit, aankomsttijd en marges. Gedeeld via localStorage
 // zodat de werkweek-kaart en de laadplanner altijd hetzelfde rooster zien.
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { addDays, nlDate } from "./format.js";
+import { getJson } from "./api.js";
+import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday } from "../../api/_lib/week.js";
+export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan } from "../../api/_lib/week.js";
 
 const KEY = "thuis:werkweek";
-// days: index = JS getDay (0 = zondag).
-export const WEEK_DEFAULT = {
-  on: true,
-  days: [false, true, true, true, true, true, false],
-  arrive: "07:30",
-  buffer: 10, // minuten marge op de reistijd (file, parkeren, lopen)
-  preheat: 15, // minuten voorverwarmen vóór vertrek
-  readyBefore: 15, // laden klaar zoveel minuten vóór het voorverwarmen
-  offUntil: null, // vakantie/vrij t/m deze datum (YYYY-MM-DD)
-  skip: [], // losse vrije dagen (YYYY-MM-DD)
-};
-
 let cache;
 const subs = new Set();
 function read() {
@@ -26,6 +17,7 @@ function read() {
 export function setWeek(patch) {
   const next = { ...read(), ...(typeof patch === "function" ? patch(read()) : patch) };
   next.skip = (next.skip || []).filter((d) => d >= nlDate()); // oude uitzonderingen opruimen
+  next.destOn = Object.fromEntries(Object.entries(next.destOn || {}).filter(([d]) => d >= nlDate()));
   cache = next;
   localStorage.setItem(KEY, JSON.stringify(next));
   subs.forEach((f) => f());
@@ -34,35 +26,67 @@ export function useWerkweek() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, read);
 }
 
-export const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-export const fromMin = (m) => { const t = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
-
-export function isWorkday(week, date) {
-  if (!week.on) return false;
-  if (week.offUntil && date <= week.offUntil) return false;
-  if (week.skip.includes(date)) return false;
-  return Boolean(week.days[new Date(`${date}T12:00:00Z`).getUTCDay()]);
-}
-
-// Terugrekenen vanaf aankomst. Vertrek afgerond naar beneden op 5 minuten.
-export function dayPlan(week, travelMin) {
-  const arrive = toMin(week.arrive);
-  const depart = Math.floor((arrive - travelMin - week.buffer) / 5) * 5;
-  const preheat = depart - week.preheat;
-  const ready = preheat - week.readyBefore;
-  return { arrive: week.arrive, depart: fromMin(depart), preheat: fromMin(preheat), ready: fromMin(ready), travel: travelMin };
+// Bestemming kiezen: voor één datum of elke week op die weekdag. Bewaart als favoriet.
+export function chooseDest(date, place, everyWeek) {
+  setWeek((w) => {
+    const places = [place, ...(w.places || []).filter((p) => p.id !== place.id)].slice(0, 8);
+    if (everyWeek) {
+      const destOn = { ...w.destOn };
+      delete destOn[date];
+      return { places, destOn, dest: { ...w.dest, [weekday(date)]: place } };
+    }
+    return { places, destOn: { ...w.destOn, [date]: place } };
+  });
 }
 
 // Eerstvolgende werkdagen vanaf nu (een dag telt niet meer zodra het vertrek voorbij is).
-export function upcoming(week, travelMin, count = 5, nowMin) {
-  const p = dayPlan(week, travelMin);
+// travel: { [date]: {min, km} } uit Google; anders `fallback` minuten.
+export function upcoming(week, travel, fallback, count = 5, nowMin) {
   const today = nlDate();
   const out = [];
   for (let i = 0; i < 21 && out.length < count; i++) {
     const date = addDays(today, i);
     if (!isWorkday(week, date)) continue;
+    const dest = destFor(week, date);
+    const t = dest ? travel?.[date] : null;
+    const p = dayPlan(week, t?.min ?? fallback);
     if (i === 0 && nowMin != null && nowMin >= toMin(p.depart)) continue;
-    out.push({ date, dayOffset: i, ...p });
+    out.push({ date, dayOffset: i, dest, google: Boolean(t?.min), km: t?.km, ...p });
   }
   return out;
+}
+
+// Rijtijd per werkdag via /api/travel (Google, verwacht verkeer op dat tijdstip).
+// Gedeelde cache in de module: kaart en planner vragen hetzelfde op, één verzoek.
+const tCache = new Map();
+const tSubs = new Set();
+export function useTravel(week) {
+  const dates = upcoming(week, null, 30, 5).filter((u) => u.dest);
+  const q = dates.map((u) => `${u.date}:${u.dest.id}`).join(",");
+  const key = `${week.arrive}|${q}`;
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((n) => n + 1);
+    tSubs.add(f);
+    return () => tSubs.delete(f);
+  }, []);
+  useEffect(() => {
+    if (!q) return;
+    const hit = tCache.get(key);
+    if (hit && (hit.p || Date.now() - hit.at < 10 * 60000)) return;
+    const entry = { at: Date.now(), data: hit?.data };
+    entry.p = getJson(`/api/travel?arrive=${encodeURIComponent(week.arrive)}&q=${encodeURIComponent(q)}`)
+      .then((r) => { entry.data = r; })
+      .catch(() => {})
+      .finally(() => { entry.p = null; entry.at = Date.now(); tSubs.forEach((f) => f()); });
+    tCache.set(key, entry);
+  }, [key]);
+  const r = tCache.get(key)?.data;
+  const map = Object.fromEntries((r?.days || []).filter((x) => x.min).map((x) => [x.date, x]));
+  return { map, configured: r?.configured, missing: r?.missing || [] };
+}
+
+// Suggesties zoals Google Maps; sessietoken bundelt de tikken van één zoekactie.
+export async function searchPlaces(q, session) {
+  return getJson(`/api/places?q=${encodeURIComponent(q)}&s=${session}`);
 }

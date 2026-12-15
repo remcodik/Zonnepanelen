@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chargePlanner, nextDeparture } from "../derive.js";
 import { euro, hh, nf, time, nlDate } from "../format.js";
-import { useWerkweek, upcoming, toMin, fromMin } from "../werkweek.js";
+import { useWerkweek, useTravel, upcoming, toMin, fromMin } from "../werkweek.js";
 
 const DAYS = ["Vandaag", "Morgen", "Overmorgen"];
 
@@ -30,8 +30,8 @@ export function usePlanCtx(d) {
   const [src, setSrc] = useState(saved?.src || (saved && !saved.fromAgenda ? "hand" : "week"));
   const week = useWerkweek();
   const ag = agendaDeparture(d.daily);
-  const travel = d.daily.reistijd?.min ?? 30;
-  const wk = upcoming(week, travel, 1, toMin(time(Date.now())))[0];
+  const tr = useTravel(week);
+  const wk = upcoming(week, tr.map, d.daily.reistijd?.min ?? 30, 1, toMin(time(Date.now())))[0];
   const wkOk = wk && wk.dayOffset <= 3;
 
   useEffect(() => localStorage.setItem("thuis:vertrek", JSON.stringify({ hhmm, dayOffset, src })), [hhmm, dayOffset, src]);
@@ -171,7 +171,7 @@ function DepartureControl({ ctx }) {
         ))}
       </div>
       {ctx.wk && (
-        <Row icon={IC.cal} color="var(--good)" title="Volg werkweek" sub={`Op werk ${ctx.wk.arrive} · vertrek ${ctx.wk.depart} · laden klaar ${ctx.wk.ready}`}>
+        <Row icon={IC.cal} color="var(--good)" title="Volg werkweek" sub={`${ctx.wk.dest ? ctx.wk.dest.name : "Werk"} ${ctx.wk.arrive} · vertrek ${ctx.wk.depart} · laden klaar ${ctx.wk.ready}`}>
           <Switch label="Volg werkweek" on={ctx.source === "week"} onChange={() => ctx.setSource(ctx.source === "week" ? "hand" : "week")} />
         </Row>
       )}

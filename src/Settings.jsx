@@ -10,6 +10,8 @@ export default function Settings({ headers, onSaved }) {
   const [pinSet, setPinSet] = useState(true);
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [home, setHome] = useState("");
+  const [route, setRoute] = useState({});
 
   useEffect(() => {
     fetch("/api/settings", { headers })
@@ -18,6 +20,7 @@ export default function Settings({ headers, onSaved }) {
         setPlace(s.place?.name || "");
         setRows((s.tariffs || []).map((t) => ({ from: t.from, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
         setPinSet(s.pin_set);
+        setRoute(s.route || {});
       })
       .catch(() => setMsg({ err: true, text: "Instellingen laden mislukt" }));
   }, []);
@@ -30,12 +33,14 @@ export default function Settings({ headers, onSaved }) {
     const res = await fetch("/api/settings", {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ pin, place, tariffs: rows }),
+      body: JSON.stringify({ pin, place, tariffs: rows, home }),
     });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setMsg({ err: true, text: body.error || `Fout ${res.status}` });
     setPlace(body.place?.name || "");
+    setRoute(body.route || {});
+    setHome("");
     setMsg({ err: false, text: `Opgeslagen${body.place ? ` (${body.place.name}, ${body.place.admin})` : ""}` });
     onSaved?.();
   }
@@ -48,6 +53,18 @@ export default function Settings({ headers, onSaved }) {
         <div className="section-title">Woonplaats</div>
         <div style={{ fontSize: 12, color: "var(--txt-4)", margin: "2px 0 8px" }}>Voor de zonverwachting (weerdata per plaats).</div>
         <input className="input-base" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="bijv. Utrecht" />
+      </div>
+
+      <div className="card" style={{ padding: 14, marginTop: 12 }}>
+        <div className="section-title">Thuisadres (reistijd)</div>
+        <div style={{ fontSize: 12, color: "var(--txt-4)", margin: "2px 0 8px", lineHeight: 1.5 }}>
+          Startpunt voor de rijtijd met verwacht verkeer (Google). De bestemming kies je per dag in de Thuis-app. Het adres blijft op de server en wordt nergens getoond. Leeg laten = ongewijzigd, "-" = wissen.
+          {route.google === false && " Google-sleutel (GOOGLE_MAPS_API_KEY) staat nog niet in Vercel."}
+        </div>
+        <label style={{ fontSize: 11, color: "var(--txt-4)" }}>
+          Thuisadres {route.home ? "· ingesteld ✓" : ""}
+          <input className="input-base" value={home} onChange={(e) => setHome(e.target.value)} placeholder={route.home ? "ingesteld (typ om te wijzigen)" : "straat + nr, plaats"} autoComplete="off" />
+        </label>
       </div>
 
       <div className="card" style={{ padding: 14, marginTop: 12 }}>
