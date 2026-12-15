@@ -1,6 +1,7 @@
 import { euro, nf } from "../format.js";
 import { usePlanCtx, PlanCard } from "./Planner.jsx";
 import { DEMO_SESSIONS } from "../demo.js";
+import WorkWeek from "./WorkWeek.jsx";
 
 const STATE_NL = {
   charging: "Laadt",
@@ -48,6 +49,8 @@ export default function Laden({ d }) {
       </div>
 
       <PlanCard d={d} ctx={ctx} />
+
+      <WorkWeek d={d} />
 
       <div className="grid2">
         <div className="tile"><span className="k">Laadpaal</span><span style={{ fontSize: 15, fontWeight: 600 }}>Alfen Eve Pro-line</span><span className="s">11 kW · 3-fase · MID</span></div>

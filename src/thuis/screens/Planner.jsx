@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chargePlanner, nextDeparture } from "../derive.js";
 import { euro, hh, nf, time, nlDate } from "../format.js";
+import { useWerkweek, upcoming, toMin, fromMin } from "../werkweek.js";
 
 const DAYS = ["Vandaag", "Morgen", "Overmorgen"];
 
@@ -25,22 +26,33 @@ export function usePlanCtx(d) {
   const [hhmm, setHhmm] = useState(saved?.hhmm || "07:30");
   const [dayOffset, setDay] = useState(saved?.dayOffset ?? 1);
   const [mode, setMode] = useState(localStorage.getItem("thuis:laadmodus") || "zon");
-  const [fromAgenda, setFromAgenda] = useState(saved ? saved.fromAgenda : true);
+  // Bron van het vertrek: vaste werkweek, agenda of handmatig.
+  const [src, setSrc] = useState(saved?.src || (saved && !saved.fromAgenda ? "hand" : "week"));
+  const week = useWerkweek();
   const ag = agendaDeparture(d.daily);
+  const travel = d.daily.reistijd?.min ?? 30;
+  const wk = upcoming(week, travel, 1, toMin(time(Date.now())))[0];
+  const wkOk = wk && wk.dayOffset <= 3;
 
-  useEffect(() => localStorage.setItem("thuis:vertrek", JSON.stringify({ hhmm, dayOffset, fromAgenda })), [hhmm, dayOffset, fromAgenda]);
+  useEffect(() => localStorage.setItem("thuis:vertrek", JSON.stringify({ hhmm, dayOffset, src })), [hhmm, dayOffset, src]);
   useEffect(() => localStorage.setItem("thuis:laadmodus", mode), [mode]);
 
-  let depHhmm = hhmm, depDay = dayOffset;
-  if (fromAgenda && ag) {
-    depHhmm = ag.hhmm;
+  let depHhmm = hhmm, depDay = dayOffset, readyHhmm = null, source = "hand";
+  if (src === "week" && wkOk) {
+    depHhmm = wk.depart; depDay = wk.dayOffset; readyHhmm = wk.ready; source = "week";
+  } else if (src === "agenda" && ag) {
+    depHhmm = ag.hhmm; source = "agenda";
     depDay = ag.date ? Math.max(0, Math.round((Date.parse(ag.date) - Date.parse(nlDate())) / 86400000)) : 1;
   }
   let departure = nextDeparture({ dayOffset: depDay, hhmm: depHhmm });
-  if (departure <= Date.now()) departure = nextDeparture({ dayOffset: depDay + 1, hhmm: depHhmm });
+  if (departure <= Date.now()) { depDay += 1; departure = nextDeparture({ dayOffset: depDay, hhmm: depHhmm }); }
+  // Laden moet klaar zijn vóór het voorverwarmen (werkweek), anders vóór vertrek.
+  let readyBy = readyHhmm ? nextDeparture({ dayOffset: depDay, hhmm: readyHhmm }) : departure;
+  if (readyBy > departure) readyBy -= 86400000; // klaar-tijd valt vóór middernacht
+  if (readyBy <= Date.now()) readyBy = departure;
 
   const houseKw = d.energy.live && d.energy.huis != null ? d.energy.huis / 1000 : undefined;
-  const plan = useMemo(() => chargePlanner(d, d.car, { departure, mode, houseKw }), [d.forecast, d.prices, d.history, d.settings, d.car, departure, mode, houseKw]);
+  const plan = useMemo(() => chargePlanner(d, d.car, { departure: readyBy, mode, houseKw }), [d.forecast, d.prices, d.history, d.settings, d.car, readyBy, mode, houseKw]);
   // Wat-als: blijft de auto tot 17:00 thuis, hoeveel zon past er dan in?
   const alt = useMemo(() => {
     if (mode !== "zon") return null;
@@ -53,16 +65,21 @@ export function usePlanCtx(d) {
 
   const dayName = (() => {
     const diff = Math.round((Date.parse(nlDate(departure)) - Date.parse(nlDate())) / 86400000);
-    return (DAYS[diff] || nlDate(departure)).toLowerCase();
+    if (diff >= 0 && diff < 3) return DAYS[diff].toLowerCase();
+    return new Date(departure).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "Europe/Amsterdam" });
   })();
+  const manual = (h, n) => { setSrc("hand"); setHhmm(h); setDay(n); };
   return {
+    source, wk: wkOk ? wk : null, readyBy,
+    setSource: (v) => { if (v === "hand") manual(depHhmm, depDay); else setSrc(v); },
+    fromAgenda: source === "agenda",
+    setFromAgenda: (on) => (on ? setSrc("agenda") : manual(depHhmm, depDay)),
     plan, alt, mode, setMode, departure, depLabel: `${dayName} ${time(departure)}`,
-    hhmm: depHhmm, ag, fromAgenda: fromAgenda && Boolean(ag),
-    setFromAgenda,
-    setHhmm: (v) => { setFromAgenda(false); setHhmm(v); setDay(depDay); },
+    hhmm: depHhmm, ag,
+    setHhmm: (v) => manual(v, depDay),
     sunProfile: sunProfile(d, nlDate(departure)),
-    shift: (min) => { setFromAgenda(false); setHhmm(hhmmAdd(depHhmm, min)); setDay(depDay); },
-    setDay: (n) => { setFromAgenda(false); setHhmm(depHhmm); setDay(n); },
+    shift: (min) => manual(hhmmAdd(depHhmm, min), depDay),
+    setDay: (n) => manual(depHhmm, n),
     dayIdx: Math.round((Date.parse(nlDate(departure)) - Date.parse(nlDate())) / 86400000),
   };
 }
@@ -74,8 +91,6 @@ function sunProfile(d, date) {
   return Array.from({ length: 24 }, (_, h) => (hrs.find((x) => Number(x.t.slice(11, 13)) === h + 1)?.w || 0) / max);
 }
 
-const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-const fromMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const DEP_MIN = 5 * 60, DEP_MAX = 23 * 60;
 
 function Switch({ on, onChange, label, disabled }) {
@@ -155,9 +170,14 @@ function DepartureControl({ ctx }) {
           <button key={n} aria-pressed={ctx.dayIdx === n} onClick={() => ctx.setDay(n)}>{DAYS[n]}</button>
         ))}
       </div>
+      {ctx.wk && (
+        <Row icon={IC.cal} color="var(--good)" title="Volg werkweek" sub={`Op werk ${ctx.wk.arrive} · vertrek ${ctx.wk.depart} · laden klaar ${ctx.wk.ready}`}>
+          <Switch label="Volg werkweek" on={ctx.source === "week"} onChange={() => ctx.setSource(ctx.source === "week" ? "hand" : "week")} />
+        </Row>
+      )}
       {ctx.ag && (
         <Row icon={IC.cal} color="var(--grid)" title="Volg agenda" sub={`${ctx.ag.title} · vertrek ${ctx.ag.hhmm}${ctx.ag.live ? "" : " (voorbeeld)"}`}>
-          <Switch label="Volg agenda" on={ctx.fromAgenda} onChange={() => ctx.setFromAgenda(!ctx.fromAgenda)} />
+          <Switch label="Volg agenda" on={ctx.source === "agenda"} onChange={() => ctx.setFromAgenda(ctx.source !== "agenda")} />
         </Row>
       )}
       <span className="mute" style={{ fontSize: 11 }}>Het oranje in de schuif is de verwachte zon die dag.</span>
@@ -202,7 +222,7 @@ export function PlanCard({ d, ctx }) {
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-        <span className="mute" style={{ fontSize: 12 }}>Slim laden · vertrek {ctx.depLabel}</span>
+        <span className="mute" style={{ fontSize: 12 }}>Slim laden · vertrek {ctx.depLabel}{ctx.source === "week" && ctx.readyBy < ctx.departure ? ` · klaar vóór ${time(ctx.readyBy)}` : ""}</span>
         {!d.live && <span className="mute" style={{ fontSize: 11 }}>accu voorbeeld</span>}
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
