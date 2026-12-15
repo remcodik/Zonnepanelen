@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import PLAN from "./plan.svg.txt?raw";
 
 const FULL = { x: -600, y: 150, w: 11500, h: 14900 };
-const VIEW = { x: -420, y: 150, w: 7720, h: 14900 };
+const VIEW = { x: -420, y: 150, w: 7690, h: 14900 };
 const px = (x) => ((FULL.x + (x / 100) * FULL.w - VIEW.x) / VIEW.w) * 100;
 const py = (y) => ((FULL.y + (y / 100) * FULL.h - VIEW.y) / VIEW.h) * 100;
 

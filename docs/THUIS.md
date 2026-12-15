@@ -2,7 +2,7 @@
 
 Nieuwe app naast het bestaande dashboard (`/` blijft zoals het is). Gebouwd naar
 het designconcept "Thuis": tabs Nu, Lampen, Inzicht, Laden, Huis, plus een
-iPad-wandscherm (liggend ≥ 1100 px breed, of `/thuis/#wand`).
+iPad-indeling (vanaf 820 px breed: menu links, inhoud in kolommen) en wandmodus (`/thuis/#wand`, schermvullend; tik op de klok om terug).
 
 ## Op het beginscherm zetten (iPhone)
 Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".

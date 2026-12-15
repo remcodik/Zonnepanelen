@@ -188,31 +188,42 @@ export function Scenes({ d, scene, setScene }) {
 export const countOn = (lamps) => lamps.reduce((a, l) => a + (l.off ? 0 : l.onCount || 0), 0);
 export const countAll = (lamps) => lamps.reduce((a, l) => a + l.entities.length, 0);
 
-export default function Lampen({ d }) {
+export default function Lampen({ d, ipad }) {
   const [selId, setSel] = useState("eettafel");
   const [scene, setScene] = useState(null);
   const lamp = d.lamps.find((l) => l.id === selId);
+  const head = (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <span className="mute" style={{ fontSize: 15 }}>
+        <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>{countOn(d.lamps)}</span> van {countAll(d.lamps)} lampen aan
+      </span>
+      <button className="pill" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button>
+    </div>
+  );
+  const banner = !d.live && <div className="banner">Voorbeeld: de knoppen werken, maar schakelen nog niets. Zodra Home Assistant gekoppeld is, bedien je hier echt je Hue-lampen.</div>;
+  const plan = (
+    <div className="card" style={{ padding: 10 }}>
+      <FloorPlan lamps={d.lamps} selId={selId} onPick={setSel} maxWidth={ipad ? 720 : 640} maxHeight={ipad ? (window.innerWidth > 1060 ? window.innerHeight - 120 : window.innerHeight * 0.58) : Infinity} />
+    </div>
+  );
+  if (ipad)
+    return (
+      <div className="two">
+        <div className="col sticky">{plan}</div>
+        <div className="col">
+          {banner}
+          {head}
+          <Scenes d={d} scene={scene} setScene={setScene} />
+          {lamp && <LampPanel d={d} lamp={lamp} />}
+        </div>
+      </div>
+    );
   return (
     <>
-      {!d.live && <div className="banner">Voorbeeld: de knoppen werken, maar schakelen nog niets. Zodra Home Assistant gekoppeld is, bedien je hier echt je Hue-lampen.</div>}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span className="mute" style={{ fontSize: 15 }}>
-          <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>{countOn(d.lamps)}</span> van {countAll(d.lamps)} lampen aan
-        </span>
-        <button
-          className="pill"
-          onClick={() => {
-            setScene(null);
-            d.allOff();
-          }}
-        >
-          Alles uit
-        </button>
-      </div>
+      {banner}
+      {head}
       <Scenes d={d} scene={scene} setScene={setScene} />
-      <div className="card" style={{ padding: 10 }}>
-        <FloorPlan lamps={d.lamps} selId={selId} onPick={setSel} />
-      </div>
+      {plan}
       {lamp && <LampPanel d={d} lamp={lamp} />}
     </>
   );

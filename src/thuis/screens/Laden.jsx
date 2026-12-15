@@ -29,14 +29,13 @@ export function CarRing({ car, size = 118 }) {
   );
 }
 
-export default function Laden({ d }) {
+export default function Laden({ d, ipad }) {
   const car = d.car;
   const ctx = usePlanCtx(d);
   const status = car.chargeState ? STATE_NL[car.chargeState] || car.chargeState : car.plugged ? "Aangesloten" : "Niet aangesloten";
   const warn = [car.unlocked && "niet op slot", car.doorsOpen && "deur open", car.windowsOpen && "raam open"].filter(Boolean);
 
-  return (
-    <>
+  const carCard = (
       <div className="card" style={{ display: "flex", gap: 18, alignItems: "center" }}>
         <CarRing car={car} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
@@ -47,11 +46,9 @@ export default function Laden({ d }) {
           {!car.live && <span className="badge" style={{ marginTop: 6 }}>Voorbeeld tot Škoda in HA gekoppeld is</span>}
         </div>
       </div>
-
-      <PlanCard d={d} ctx={ctx} />
-
-      <WorkWeek d={d} />
-
+  );
+  const extra = (
+    <>
       <div className="grid2">
         <div className="tile"><span className="k">Laadpaal</span><span style={{ fontSize: 15, fontWeight: 600 }}>Alfen Eve Pro-line</span><span className="s">11 kW · 3-fase · MID</span></div>
         <div className="tile"><span className="k">Beheer en vergoeding</span><span style={{ fontSize: 15, fontWeight: 600 }}>E-Flux</span><span className="s" style={{ color: "var(--sun)" }}>Overstap loopt</span></div>
@@ -73,6 +70,21 @@ export default function Laden({ d }) {
           <span>{ctx.plan.money ? `≈ ${euro(ctx.plan.money.vergoed)} voor de volgende lading` : "tarief nog onbekend"}</span>
         </div>
       </div>
+    </>
+  );
+  if (ipad)
+    return (
+      <div className="two">
+        <div className="col">{carCard}<PlanCard d={d} ctx={ctx} /></div>
+        <div className="col"><WorkWeek d={d} />{extra}</div>
+      </div>
+    );
+  return (
+    <>
+      {carCard}
+      <PlanCard d={d} ctx={ctx} />
+      <WorkWeek d={d} />
+      {extra}
     </>
   );
 }
