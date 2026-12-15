@@ -22,15 +22,22 @@ export default async function handler(req, res) {
       latitude: place.lat,
       longitude: place.lon,
       daily: 'shortwave_radiation_sum',
+      hourly: 'shortwave_radiation',
       past_days: '31',
-      forecast_days: '2',
+      forecast_days: '3',
       timezone: 'Europe/Amsterdam',
     });
     const r = await fetch(url);
     if (!r.ok) return res.status(502).json({ error: `Weerdienst gaf status ${r.status}` });
     const j = await r.json();
     const days = (j.daily?.time || []).map((date, i) => ({ date, rad_mj: j.daily.shortwave_radiation_sum[i] }));
-    const out = { place, lat: place.lat, days, fetched_at: Date.now() };
+    // Uurwaarden (W/m², gemiddelde over het voorgaande uur) alleen vanaf vandaag,
+    // voor de laadplanner. Tijden zijn NL-lokale tijd ('YYYY-MM-DDTHH:00').
+    const today = days[days.length - 3]?.date;
+    const hours = (j.hourly?.time || [])
+      .map((t, i) => ({ t, w: j.hourly.shortwave_radiation[i] }))
+      .filter((h) => today && h.t >= today);
+    const out = { place, lat: place.lat, days, hours, fetched_at: Date.now() };
     await setJson(CACHE_KEY, out);
     res.setHeader('Cache-Control', 'private, max-age=600');
     return res.status(200).json(out);

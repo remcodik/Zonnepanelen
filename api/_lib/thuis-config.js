@@ -1,0 +1,119 @@
+// Welke Home Assistant-entiteiten de Thuis-app gebruikt.
+// Dit is het ENIGE bestand dat je hoeft aan te passen als een entity-naam in
+// HA anders blijkt (Instellingen > Apparaten en diensten > Entiteiten).
+// Ook de serverkant gebruikt deze lijst: alleen entiteiten die hier staan
+// worden uitgelezen of geschakeld.
+//
+// Namen van lampen komen uit /plattegrond/lampen.json (Hue-namen).
+// Sensoren volgen packages/bronnen.yaml (vaste namen zon/net/huis).
+// Apparaten (Skoda, Roomba, TV, vaatwasser, iPad) zijn [Gok]: standaardnamen
+// van de integraties, pas aan zodra ze in HA staan.
+
+export const POWER = {
+  zon: 'sensor.zon_vermogen',
+  net: 'sensor.net_vermogen', // positief = afname, negatief = teruglevering
+  huis: 'sensor.huis_verbruik',
+  auto: 'sensor.laadpaal_vermogen', // komt pas met Alfen Modbus (fase 6)
+  gasVandaag: 'sensor.gas_vandaag',
+};
+
+// x/y in % van de plattegrond (zelfde ontwerp als het designconcept).
+// type: color | white | plug. Een lamp met meerdere entities is één knop
+// (bijv. 4 spots), die schakelt de hele groep.
+export const LAMPS = [
+  { id: 'achter_l', name: 'Achter L', room: 'Tuin', x: 12.2, y: 8.5, type: 'color', entities: ['light.achter_l'] },
+  { id: 'achter_r', name: 'Achter R', room: 'Tuin', x: 41.7, y: 8.5, type: 'color', entities: ['light.achter_r'] },
+  { id: 'go', name: 'Hue Go', room: 'Aanbouw', x: 44.8, y: 18.5, type: 'color', entities: ['light.hue_go_1'] },
+  { id: 'eettafel', name: 'Eettafel', room: 'Aanbouw', x: 26.1, y: 24.5, type: 'color', entities: ['light.eettafel'] },
+  { id: 'keuken', name: 'Keuken', room: 'Keuken · 4 lampen', x: 58.7, y: 38.3, type: 'plug', entities: ['light.hue_smart_plug_1'] },
+  {
+    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'white',
+    entities: ['light.hue_white_spot_1', 'light.hue_white_spot_2', 'light.hue_white_spot_3', 'light.hue_white_spot_4'],
+  },
+  {
+    id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color',
+    entities: ['light.hue_color_spot_1', 'light.hue_color_spot_2', 'light.hue_color_spot_3', 'light.hue_color_spot_4'],
+  },
+  { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'color', entities: ['light.gang'] },
+  { id: 'voordeur', name: 'Voordeur', room: 'Buiten', x: 66.1, y: 74.2, type: 'color', entities: ['light.voordeur'] },
+  { id: 'spot', name: 'Spot', room: 'Woonkamer', x: 49.1, y: 76.5, type: 'color', entities: ['light.spot'] },
+  { id: 'bol', name: 'Bol', room: 'Woonkamer', x: 49.1, y: 86.6, type: 'color', entities: ['light.bol'] },
+  { id: 'infuse', name: 'Infuse plafond', room: 'Woonkamer', x: 29.6, y: 74.2, type: 'color', entities: ['light.hue_infuse_ceiling_1'] },
+  { id: 'boog', name: 'Booglamp', room: 'Woonkamer', x: 10.0, y: 69.1, type: 'color', entities: ['light.booglamp'] },
+  { id: 'staand', name: 'Staande lamp', room: 'Woonkamer', x: 10.0, y: 89.3, type: 'color', entities: ['light.staande_lamp'] },
+];
+
+// Hue-scènes in HA heten scene.<ruimte>_<naam>. [Gok] tot HA draait.
+export const SCENES = [
+  { id: 'avond', label: 'Avond', dot: '#FFB866', entity: 'scene.thuis_avond' },
+  { id: 'film', label: 'Film', dot: '#9B7BFF', entity: 'scene.thuis_film' },
+  { id: 'helder', label: 'Helder', dot: '#EAF2FF', entity: 'scene.thuis_helder' },
+  { id: 'nacht', label: 'Nacht', dot: '#FF8A5C', entity: 'scene.thuis_nacht' },
+];
+
+export const DEVICES = {
+  presence: 'person.remco',
+  // Officiële Škoda-integratie (HA Core sinds 2026.11, API-sleutel uit de
+  // MyŠkoda-app > Profiel > Smart Home). De oude HACS-integratie MySkoda werkt
+  // sinds eind nov 2026 niet meer. Kan: airco/voorverwarmen aan/uit +
+  // temperatuur, laden start/stop, laadlimiet. Kan NIET: slot open/dicht,
+  // laden inplannen, standkachel. Entity-namen [Gok]: <auto>_<sleutel>.
+  skoda: {
+    soc: 'sensor.skoda_battery_state_of_charge', range: 'sensor.skoda_electric_range',
+    plug: 'binary_sensor.skoda_charging_cable', chargeState: 'sensor.skoda_charging_state',
+    climate: 'climate.skoda_air_conditioning', limit: 'number.skoda_charge_limit', charging: 'switch.skoda_charging',
+    lock: 'binary_sensor.skoda_lock', doors: 'binary_sensor.skoda_doors', windows: 'binary_sensor.skoda_windows',
+    mileage: 'sensor.skoda_mileage', position: 'device_tracker.skoda',
+  },
+  roomba: { vacuum: 'vacuum.roomba' },
+  tv: { player: 'media_player.samsung_tv' },
+  vaat: { state: 'sensor.vaatwasser_machine_state', remote: 'binary_sensor.vaatwasser_remote_control' },
+  ipad: { battery: 'sensor.ipad_battery_level' },
+};
+
+// Dagelijkse info. [Gok] namen tot HA draait:
+// - agenda: Google Agenda-integratie (calendar.*, volgende afspraak)
+// - reistijd: Waze Travel Time naar werk
+// - afval: integratie Afvalbeheer (Lingewaard), volgende ophaaldag
+// Regen komt niet uit HA maar rechtstreeks van Buienradar (/api/rain).
+export const DAILY = {
+  agenda: 'calendar.remco',
+  reistijd: 'sensor.reistijd_werk',
+  afval: 'sensor.afval_volgende',
+};
+
+// Slimme regels = HA-automations (aan/uit te zetten vanuit de app).
+export const RULES = [
+  { id: 'vaat', entity: 'automation.vaatwasser_op_zon', t: 'Vaatwasser draait op zon', s: 'Een uur lang meer dan 1,5 kW over → vaatwasser start', c: 'var(--sunf)', def: true },
+  { id: 'weg', entity: 'automation.zuigen_bij_vertrek', t: 'Zuigen als je weg bent', s: 'Niemand thuis → Roomba start · thuiskomen → dock', c: 'var(--good)', def: true },
+  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Gang kleurt groen: auto vol', s: 'Skoda ≥ 80% → Ganglamp 10 seconden groen', c: 'var(--car)', def: true },
+  { id: 'storing', entity: 'automation.storing_zonnepanelen', t: 'Waarschuwing zonnepanelen', s: 'Daglicht maar 0 W → Booglamp knippert oranje + melding', c: 'var(--sun)', def: true },
+  { id: 'buiten', entity: 'automation.buitenlampen_aan_zonsondergang', t: 'Buitenlampen bij zonsondergang', s: 'Achter L/R en Voordeur aan tot 23:30', c: 'var(--sunf)', def: true },
+  { id: 'uit', entity: 'automation.alles_uit_bij_vertrek', t: 'Alles uit bij vertrek', s: 'Lampen, TV en keukenstekker uit', c: 'var(--grid)', def: false },
+  { id: 'ipad', entity: 'automation.ipad_nacht_dimmen', t: 'iPad ’s nachts gedimd', s: '23:00–07:00 scherm op 10%', c: 'var(--mute)', def: true },
+];
+
+// Acties die de app via HA mag uitvoeren (domein -> toegestane services).
+export const ALLOWED_SERVICES = {
+  light: ['turn_on', 'turn_off', 'toggle'],
+  scene: ['turn_on'],
+  automation: ['turn_on', 'turn_off'],
+  vacuum: ['start', 'return_to_base', 'stop'],
+  media_player: ['turn_on', 'turn_off'],
+  climate: ['turn_on', 'turn_off'],
+  number: ['set_value'],
+  switch: ['turn_on', 'turn_off'],
+  script: ['turn_on'],
+};
+
+export function allEntities() {
+  const out = new Set(Object.values(POWER));
+  for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
+  for (const s of SCENES) out.add(s.entity);
+  out.add(DEVICES.presence);
+  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad']) Object.values(DEVICES[k]).forEach((e) => out.add(e));
+  for (const r of RULES) out.add(r.entity);
+  Object.values(DAILY).forEach((e) => out.add(e));
+  out.add('script.alles_uit');
+  return out;
+}

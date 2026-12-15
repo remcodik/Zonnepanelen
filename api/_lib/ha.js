@@ -1,0 +1,75 @@
+// Home Assistant-koppeling (server-side). Leest HA via de REST API.
+// Env (alleen Vercel Production):
+//   HA_URL   = https://xxxx.ui.nabu.casa  (of Tailscale Funnel-adres)
+//   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
+// Zonder deze env vars draait de app in demo-modus.
+import { HttpError } from './enphase.js';
+import { allEntities, ALLOWED_SERVICES } from './thuis-config.js';
+
+export function haConfigured() {
+  return Boolean(process.env.HA_URL && process.env.HA_TOKEN);
+}
+
+async function haFetch(path, init = {}) {
+  const base = process.env.HA_URL.replace(/\/+$/, '');
+  let r;
+  try {
+    r = await fetch(`${base}${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${process.env.HA_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    throw new HttpError(502, 'Home Assistant niet bereikbaar');
+  }
+  if (r.status === 401) throw new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)');
+  if (!r.ok) throw new HttpError(502, `Home Assistant gaf status ${r.status}`);
+  return r.json();
+}
+
+// Alleen de entiteiten uit thuis-config.js, compact.
+export async function getStates() {
+  const wanted = allEntities();
+  const list = await haFetch('/api/states');
+  const states = {};
+  for (const s of list) {
+    if (!wanted.has(s.entity_id)) continue;
+    const a = s.attributes || {};
+    states[s.entity_id] = {
+      state: s.state,
+      unit: a.unit_of_measurement,
+      brightness: a.brightness,
+      rgb: a.rgb_color,
+      color_temp_kelvin: a.color_temp_kelvin,
+      battery: a.battery_level,
+      // agenda / afval / reistijd
+      message: a.message,
+      start_time: a.start_time,
+      friendly_name: a.friendly_name,
+      days: a.days_until ?? a.days,
+      changed: s.last_changed,
+    };
+  }
+  return states;
+}
+
+export async function callService(domain, service, entityIds, data = {}) {
+  if (!ALLOWED_SERVICES[domain]?.includes(service)) throw new HttpError(400, 'Actie niet toegestaan');
+  const wanted = allEntities();
+  const ids = [].concat(entityIds || []);
+  if (!ids.length || ids.some((e) => !wanted.has(e) || !e.startsWith(`${domain}.`))) {
+    throw new HttpError(400, 'Onbekende entiteit');
+  }
+  const clean = {};
+  if (domain === 'light' && service === 'turn_on') {
+    if (data.brightness_pct != null) clean.brightness_pct = Math.max(1, Math.min(100, Math.round(Number(data.brightness_pct))));
+    if (Array.isArray(data.rgb_color) && data.rgb_color.length === 3) clean.rgb_color = data.rgb_color.map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))));
+    if (data.color_temp_kelvin != null) clean.color_temp_kelvin = Math.max(2000, Math.min(6500, Math.round(Number(data.color_temp_kelvin))));
+  }
+  if (domain === 'number' && service === 'set_value') {
+    const v = Math.round(Number(data.value));
+    if (!Number.isFinite(v) || v < 50 || v > 100) throw new HttpError(400, 'Laadlimiet moet tussen 50 en 100% liggen');
+    clean.value = v;
+  }
+  return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids, ...clean }) });
+}
