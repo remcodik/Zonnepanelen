@@ -105,7 +105,7 @@ export default function WorkWeek({ d }) {
               ? `${first.travel} min rijden naar ${first.dest.name} met het verwachte verkeer om ${first.depart} (Google, ${nf(first.km, 1)} km)`
               : first.dest
                 ? `${first.travel} min reistijd naar ${first.dest.name} (schatting; Google-rijtijd volgt zodra de sleutel en je thuisadres zijn ingesteld)`
-                : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (voorbeeld)"}`}{" "}+ {week.buffer} min marge. De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
+                : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (voorbeeld)"}`}{week.buffer ? ` + ${week.buffer} min marge.` : " (geen marge)."} De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
           </p>
         </>
       )}
@@ -178,7 +178,7 @@ export default function WorkWeek({ d }) {
           <button className="badge" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(!open)}>{open ? "Minder" : "Marges aanpassen"}</button>
           {open && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <Pick label="Marge op reistijd" value={week.buffer} options={[5, 10, 15, 20]} onChange={(v) => setWeek({ buffer: v })} />
+              <Pick label="Marge op reistijd" value={week.buffer} options={[0, 5, 10, 15, 20]} onChange={(v) => setWeek({ buffer: v })} />
               <Pick label="Voorverwarmen" value={week.preheat} options={[10, 15, 20, 30]} onChange={(v) => setWeek({ preheat: v })} />
               <Pick label="Laden klaar vóór verwarmen" value={week.readyBefore} options={[0, 15, 30, 60]} onChange={(v) => setWeek({ readyBefore: v })} />
               <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Advies: 10 min marge, 15 min verwarmen rond 0–5 °C en 20–30 min bij vorst of ijs op de ruiten. Laden 15 min eerder klaar geeft de paal speling als het plan uitloopt.</span>
