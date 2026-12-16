@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import FloorPlan from "./FloorPlan.jsx";
 import { SCENES } from "../../../api/_lib/thuis-config.js";
 import { sceneDot } from "../scenes.js";
+import { lampCaps } from "../caps.js";
+export { lampCaps };
 
 const K_MIN = 2200, K_MAX = 6500;
 const COLORS = [
@@ -43,14 +45,16 @@ export function LampPanel({ d, lamp }) {
   const cur = m || lamp;
   const only = pick ? [pick] : undefined;
   const on = cur.on && !cur.off;
-  const colorable = lamp.type === "color";
-  const [mode, setMode] = useState(cur.kelvin || !colorable ? "wit" : "kleur");
-  useEffect(() => setMode(cur.kelvin || !colorable ? "wit" : "kleur"), [lamp.id, pick]);
+  const caps = lampCaps(lamp);
+  const colorable = caps.color;
+  const startMode = () => (colorable && !(caps.ct && cur.kelvin) ? "kleur" : caps.ct ? "wit" : null);
+  const [mode, setMode] = useState(startMode);
+  useEffect(() => setMode(startMode()), [lamp.id, pick, caps.color, caps.ct]);
   const [bri, setBri] = useLive(cur.bri, (v) => d.setLamp(lamp.id, { on: true, bri: v }, only));
   const [k, setK] = useLive(cur.kelvin || 2700, (v) => d.setLamp(lamp.id, { on: true, kelvin: v }, only));
   const [hue, setHue] = useLive(hexHue(cur.c), (v) => d.setLamp(lamp.id, { on: true, c: hslHex(v) }, only));
   const kPct = ((k - K_MIN) / (K_MAX - K_MIN)) * 100;
-  const status = lamp.off ? "niet bereikbaar" : group && !pick ? (lamp.onCount ? `${lamp.onCount} van ${lamp.members.length} aan` : "uit") : on ? (lamp.type === "plug" ? "aan" : `${cur.bri}% aan`) : "uit";
+  const status = lamp.off ? "niet bereikbaar" : group && !pick ? (lamp.onCount ? `${lamp.onCount} van ${lamp.members.length} aan` : "uit") : on ? (!caps.dim ? "aan" : `${cur.bri}% aan`) : "uit";
 
   return (
     <div className="card" style={{ borderRadius: 24, padding: 18, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -79,7 +83,7 @@ export function LampPanel({ d, lamp }) {
         </div>
       )}
 
-      {!cur.off && lamp.type !== "plug" && (
+      {!cur.off && caps.dim && (
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -90,14 +94,14 @@ export function LampPanel({ d, lamp }) {
               style={{ "--track": `linear-gradient(90deg, ${cur.c} 0 ${bri}%, var(--chip) ${bri}% 100%)` }} />
           </div>
 
-          {colorable && (
+          {colorable && caps.ct && (
             <div className="seg" role="group" aria-label="Wit of kleur" style={{ gridTemplateColumns: "1fr 1fr" }}>
               <button aria-pressed={mode === "wit"} onClick={() => setMode("wit")}>Wittint</button>
               <button aria-pressed={mode === "kleur"} onClick={() => setMode("kleur")}>Kleur</button>
             </div>
           )}
 
-          {mode === "wit" ? (
+          {mode === null ? null : mode === "wit" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <input className="rng" type="range" min={K_MIN} max={K_MAX} step="100" value={k} aria-label="Wittint" onChange={(e) => setK(+e.target.value)}
                 style={{ "--track": "linear-gradient(90deg,#FFB05A,#FFD7A1 30%,#FFF4E5 55%,#EEF3FF 80%,#CFE0FF)" }} />
@@ -123,6 +127,7 @@ export function LampPanel({ d, lamp }) {
         </>
       )}
       {lamp.type === "plug" && <p className="note">Slimme stekker: schakelt de 4 keukenlampen samen aan of uit. Dimmen kan hier niet.</p>}
+      {!cur.off && caps.dim && !caps.color && !caps.ct && <p className="mute" style={{ fontSize: 12 }}>Deze lamp kan alleen dimmen: geen kleur of wittint.</p>}
       {cur.off && <p className="note" style={{ color: "var(--bad)" }}>Niet bereikbaar. Staat de wandschakelaar uit? De app laat zien zodra de lamp weer online is.</p>}
     </div>
   );

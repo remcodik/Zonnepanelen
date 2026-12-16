@@ -18,29 +18,32 @@ export const POWER = {
 };
 
 // x/y in % van de plattegrond (zelfde ontwerp als het designconcept).
-// type: color | white | plug. Een lamp met meerdere entities is één knop
+// type: color (kleur + wittint) | ct (alleen wittint) | dim (alleen helderheid) | plug (aan/uit).
+// Echte entity-namen uit laptop-HA (16 dec). Wat een lamp kan, leest de app live uit HA
+// (supported_color_modes); type is alleen de terugval.
+// Een lamp met meerdere entities is één knop
 // (bijv. 4 spots), die schakelt de hele groep.
 export const LAMPS = [
-  { id: 'achter_l', name: 'Achter L', room: 'Tuin', x: 12.2, y: 8.5, type: 'color', entities: ['light.achter_l'] },
-  { id: 'achter_r', name: 'Achter R', room: 'Tuin', x: 41.7, y: 8.5, type: 'color', entities: ['light.achter_r'] },
-  { id: 'go', name: 'Hue Go', room: 'Eethoek', x: 44.8, y: 18.5, type: 'color', entities: ['light.hue_go_1'] },
-  { id: 'eettafel', name: 'Eettafel', room: 'Eethoek', x: 26.1, y: 24.5, type: 'color', entities: ['light.eettafel'] },
-  { id: 'keuken', name: 'Keuken', room: 'Keuken · 4 lampen', x: 58.7, y: 38.3, type: 'plug', entities: ['light.hue_smart_plug_1'] },
+  { id: 'achter_l', name: 'Achter L', room: 'Tuin', x: 12.2, y: 8.5, type: 'dim', entities: ['light.achtertuin_achter_l'] },
+  { id: 'achter_r', name: 'Achter R', room: 'Tuin', x: 41.7, y: 8.5, type: 'dim', entities: ['light.achtertuin_achter_r'] },
+  { id: 'go', name: 'Hue Go', room: 'Eethoek', x: 44.8, y: 18.5, type: 'color', entities: ['light.eethoek_hue_go_1'] },
+  { id: 'eettafel', name: 'Eettafel', room: 'Eethoek', x: 26.1, y: 24.5, type: 'dim', entities: ['light.eethoek_eettafel'] },
+  { id: 'keuken', name: 'Keuken', room: 'Keuken · 4 lampen', x: 58.7, y: 38.3, type: 'plug', entities: ['light.keuken_hue_smart_plug_1'] },
   {
-    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'white', memberLabel: 'Spot',
-    entities: ['light.hue_white_spot_1', 'light.hue_white_spot_2', 'light.hue_white_spot_3', 'light.hue_white_spot_4'],
+    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'dim', memberLabel: 'Spot',
+    entities: ['light.eethoek_hue_white_spot_1', 'light.eethoek_hue_white_spot_2', 'light.eethoek_hue_white_spot_3', 'light.eethoek_hue_white_spot_4'],
   },
   {
     id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color', memberLabel: 'Spot',
-    entities: ['light.hue_color_spot_1', 'light.hue_color_spot_2', 'light.hue_color_spot_3', 'light.hue_color_spot_4'],
+    entities: ['light.spots_en_suite_hue_color_spot_1', 'light.spots_en_suite_hue_color_spot_2', 'light.spots_en_suite_hue_color_spot_3', 'light.spots_en_suite_hue_color_spot_4'],
   },
-  { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'color', entities: ['light.gang'] },
-  { id: 'voordeur', name: 'Voordeur', room: 'Buiten', x: 66.1, y: 74.2, type: 'color', entities: ['light.voordeur'] },
-  { id: 'spot', name: 'Spot', room: 'Woonkamer', x: 49.1, y: 76.5, type: 'color', entities: ['light.spot'] },
-  { id: 'bol', name: 'Bol', room: 'Woonkamer', x: 49.1, y: 86.6, type: 'color', entities: ['light.bol'] },
-  { id: 'infuse', name: 'Infuse plafond', room: 'Woonkamer', x: 29.6, y: 74.2, type: 'color', entities: ['light.hue_infuse_ceiling_1'] },
-  { id: 'boog', name: 'Booglamp', room: 'Woonkamer', x: 10.0, y: 69.1, type: 'color', entities: ['light.booglamp'] },
-  { id: 'staand', name: 'Staande lamp', room: 'Woonkamer', x: 10.0, y: 89.3, type: 'color', entities: ['light.staande_lamp'] },
+  { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'color', entities: ['light.gang_gang_2'] },
+  { id: 'voordeur', name: 'Voordeur', room: 'Buiten', x: 66.1, y: 74.2, type: 'color', entities: ['light.voordeur_voordeur_2'] },
+  { id: 'spot', name: 'Spot', room: 'Woonkamer', x: 49.1, y: 76.5, type: 'color', entities: ['light.woonkamer_spot'] },
+  { id: 'bol', name: 'Bol', room: 'Woonkamer', x: 49.1, y: 86.6, type: 'color', entities: ['light.woonkamer_bol'] },
+  { id: 'infuse', name: 'Infuse plafond', room: 'Woonkamer', x: 29.6, y: 74.2, type: 'color', entities: ['light.woonkamer_hue_infuse_ceiling_1'] },
+  { id: 'boog', name: 'Booglamp', room: 'Woonkamer', x: 10.0, y: 69.1, type: 'dim', entities: ['light.woonkamer_booglamp'] },
+  { id: 'staand', name: 'Staande lamp', room: 'Woonkamer', x: 10.0, y: 89.3, type: 'color', entities: ['light.woonkamer_staande_lamp'] },
 ];
 
 // Hue-scènes in HA heten scene.<ruimte>_<naam>. [Gok] tot HA draait.
