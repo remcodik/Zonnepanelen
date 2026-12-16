@@ -10,6 +10,7 @@ import Laden from "./screens/Laden.jsx";
 import Huis from "./screens/Huis.jsx";
 import Wand from "./screens/Wand.jsx";
 import Koppelen from "./screens/Koppelen.jsx";
+import Sessies from "./screens/Sessies.jsx";
 
 const TABS = [
   ["nu", "Nu"],
@@ -59,7 +60,7 @@ export default function App({ auth }) {
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
-  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
@@ -80,7 +81,7 @@ export default function App({ auth }) {
       {route.screen === "nu" && (ipad ? <Wand d={d} now={now} /> : <Nu d={d} go={go} />)}
       {route.screen === "lampen" && <Lampen d={d} ipad={ipad} />}
       {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
-      {route.screen === "laden" && <Laden d={d} ipad={ipad} />}
+      {route.screen === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <Laden d={d} ipad={ipad} go={go} />)}
       {route.screen === "huis" && (route.sub === "koppelen" ? <Koppelen d={d} go={go} /> : <Huis d={d} auth={auth} go={go} />)}
     </>
   );

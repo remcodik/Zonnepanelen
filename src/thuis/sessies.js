@@ -1,0 +1,100 @@
+// Laadsessies: ophalen, filteren, exporteren en een CSV-export (bv. E-Flux) inlezen.
+import { TZ } from "./format.js";
+import { tariffFor } from "../calc.js";
+import { xlsxBlob, download } from "./xlsx.js";
+
+const parts = (ts) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ts).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, mi: +p.minute };
+};
+export const nlDay = (ts) => { const p = parts(ts); return `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`; };
+export const nlClock = (ts) => { const p = parts(ts); return `${String(p.h).padStart(2, "0")}:${String(p.mi).padStart(2, "0")}`; };
+const wall = (ts) => { const p = parts(ts); return new Date(p.y, p.m - 1, p.d, p.h, p.mi); };
+export const duration = (s) => (s.end ? Math.round((s.end - s.start) / 60000) : null);
+export const fmtDur = (min) => (min == null ? "–" : `${Math.floor(min / 60)}u${String(min % 60).padStart(2, "0")}`);
+
+// Vergoeding: tarief dat gold op de dag van de sessie (Instellingen > laadtarief).
+export function enrich(list, tariffs) {
+  return list.map((s) => {
+    const rate = tariffFor(tariffs, nlDay(s.start))?.laad ?? null;
+    return { ...s, day: nlDay(s.start), rate, amount: rate == null ? null : Math.round(s.kwh * rate * 100) / 100 };
+  });
+}
+
+export function totals(list) {
+  const kwh = list.reduce((n, s) => n + s.kwh, 0);
+  const amount = list.every((s) => s.amount != null) ? list.reduce((n, s) => n + s.amount, 0) : null;
+  const min = list.reduce((n, s) => n + (duration(s) || 0), 0);
+  return { count: list.length, kwh, amount, min };
+}
+
+export function exportXlsx(list, from, to) {
+  const cols = [
+    { h: "Datum", w: 12, fmt: "date" },
+    { h: "Start", w: 8, fmt: "time" },
+    { h: "Eind", w: 8, fmt: "time" },
+    { h: "Duur (u:mm)", w: 11, fmt: "dur" },
+    { h: "kWh", w: 9, fmt: "kwh" },
+    { h: "Tarief €/kWh", w: 12, fmt: "euro" },
+    { h: "Vergoeding", w: 12, fmt: "euro" },
+    { h: "Laadpas", w: 14 },
+    { h: "Bron", w: 10 },
+  ];
+  const rows = [...list].sort((a, b) => a.start - b.start).map((s) => [
+    wall(s.start), wall(s.start), s.end ? wall(s.end) : null, duration(s) == null ? null : duration(s) / 1440, s.kwh, s.rate, s.amount, s.card || "", s.source === "demo" ? "voorbeeld" : s.source === "import" ? "E-Flux" : "laadpaal",
+  ]);
+  const t = totals(list);
+  rows.push([], ["Totaal", null, null, t.min / 1440, Math.round(t.kwh * 100) / 100, null, t.amount == null ? null : Math.round(t.amount * 100) / 100]);
+  download(xlsxBlob("Laadsessies", cols, rows), `laadsessies_${from}_${to}.xlsx`);
+}
+
+// ---------- CSV inlezen ----------
+// Kolomnamen verschillen per portal; we zoeken op trefwoorden (NL en EN).
+const FIND = {
+  start: /(start|begin|gestart|aanvang)/,
+  end: /(eind|einde|end|stop|gestopt)/,
+  kwh: /(kwh|energie|energy|volume|verbruik)/,
+  cost: /(bedrag|kosten|cost|amount|prijs|price|totaal|total)/,
+  card: /(pas|card|token|tag|uid)/,
+};
+function splitLine(line, sep) {
+  const out = []; let cur = "", q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+    else if (ch === sep && !q) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim());
+}
+const num = (v) => { if (v == null || v === "") return NaN; let t = String(v).replace(/[€\s]|kwh/gi, ""); if (/,\d{1,3}$/.test(t)) t = t.replace(/\./g, "").replace(",", "."); else t = t.replace(/,/g, ""); return Number(t); };
+// NL-wandtijd naar ms (zomer-/wintertijd goed).
+function nlTs(y, m, d, h = 0, mi = 0, s = 0) {
+  const guess = Date.UTC(y, m - 1, d, h, mi, s);
+  for (const off of [1, 2]) { const ts = guess - off * 3600000; const p = parts(ts); if (p.h === h && p.d === d) return ts; }
+  return guess - 3600000;
+}
+export function parseDate(v) {
+  const t = String(v || "").trim();
+  if (!t) return NaN;
+  if (/\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(t)) return Date.parse(t);
+  let m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+  if (m) return nlTs(+m[1], +m[2], +m[3], +m[4], +m[5], +(m[6] || 0));
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})[ T,]*(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+  if (m) return nlTs(+m[3], +m[2], +m[1], +m[4], +m[5], +(m[6] || 0));
+  return NaN;
+}
+export function parseCsv(text) {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return { sessions: [], error: "Leeg bestand" };
+  const sep = [";", ",", "\t"].sort((a, b) => lines[0].split(b).length - lines[0].split(a).length)[0];
+  const head = splitLine(lines[0], sep).map((h) => h.toLowerCase());
+  const col = {};
+  for (const [k, re] of Object.entries(FIND)) col[k] = head.findIndex((h, i) => re.test(h) && !Object.values(col).includes(i) && !(k === "card" && /kwh|bedrag/.test(h)));
+  if (col.start < 0 || col.kwh < 0) return { sessions: [], error: `Kolommen niet herkend (gevonden: ${head.join(", ")}). Nodig: start en kWh.` };
+  const sessions = lines.slice(1).map((l) => splitLine(l, sep)).map((r) => ({
+    start: parseDate(r[col.start]), end: col.end >= 0 ? parseDate(r[col.end]) : null, kwh: num(r[col.kwh]), cost: col.cost >= 0 ? num(r[col.cost]) : null, card: col.card >= 0 ? r[col.card] : null,
+  })).filter((s) => Number.isFinite(s.start) && s.kwh > 0);
+  return { sessions, skipped: lines.length - 1 - sessions.length, columns: Object.fromEntries(Object.entries(col).filter(([, i]) => i >= 0).map(([k, i]) => [k, head[i]])) };
+}

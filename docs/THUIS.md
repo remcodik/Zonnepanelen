@@ -100,3 +100,13 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
   zelf staan, niet via "Voer opdracht uit", anders vraagt iOS om bevestiging.
 - `/api/thuis/wake?t=<sleutel>` geeft platte tekst `HH:MM` of `geen` (`&format=json` voor details). De
   sleutel is afgeleid van APP_PASSWORD en verandert mee als je het wachtwoord wijzigt.
+
+## Laadsessies en declaratie
+
+Laden > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
+eigen van/tot), totalen (kWh, laadtijd, vergoeding volgens het laadtarief dat op die dag gold) en
+"Download Excel" (.xlsx met echte datums, kWh en euro's; gemaakt in de browser, zonder bibliotheek).
+
+Bronnen (`/api/thuis/sessions`): `demo` zolang er niets is; `import` zodra je een CSV uit het E-Flux-portaal
+inleest (kolommen worden herkend op naam: start/gestart, eind/gestopt, kWh/energie, bedrag, laadpas; dubbele
+starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home Assistant de Alfen via Modbus leest.
