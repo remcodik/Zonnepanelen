@@ -60,9 +60,9 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 86px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:13px;z-index:20;max-width:90vw}
 
 /* iPad-wandscherm (#wand of breed scherm in liggende stand) */
-.wall{display:grid;grid-template-columns:330px minmax(0,460px) minmax(0,1fr);gap:20px;padding:28px;min-height:100dvh;max-width:none}
+.wall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:18px;padding:24px;align-items:start;min-height:100dvh;max-width:none}
 .wall .col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.clock{font-size:88px;font-weight:300;line-height:.95;letter-spacing:-.06em}
+.clock{font-size:clamp(64px,7.5vw,96px);font-weight:300;line-height:.95;letter-spacing:-.06em}
 @keyframes spin{to{transform:rotate(360deg)}}
 .card > .row:first-child{border-top:0}
 
