@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
-import { solar, prices, salderingDays, solarSeries, solarHeadline } from "../derive.js";
+import { solar, prices, salderingDays, solarSeries } from "../derive.js";
 import Bars from "./Bars.jsx";
 import { kwh, euro, hh, dayLabel } from "../format.js";
 import { P, Icon } from "../icons.jsx";
 import Verbanden from "./Verbanden.jsx";
+import Zuinig from "./Zuinig.jsx";
+import { DeltaBar, DeltaChip, PriceRange } from "../viz.jsx";
 
 const SUBS = [
+  ["zuinig", "Zuinig"],
   ["zon", "Zon"],
   ["verbanden", "Verbanden"],
   ["prijzen", "Prijzen"],
@@ -26,7 +29,9 @@ function Zon({ d }) {
   return (
     <>
       <div className="card" style={{ padding: "22px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
-        <p style={{ fontSize: 15, lineHeight: 1.45, marginBottom: 14, textWrap: "pretty" }}>{solarHeadline(s)}</p>
+        <div style={{ marginBottom: 18 }}>
+          <DeltaBar big label={`${s.year} tot nu`} pct={diff} better="higher" base={`${s.prevYear} op dezelfde dag`} />
+        </div>
         <span className="mute" style={{ fontSize: 13 }}>Opgewekt sinds {s.first ? dayLabel(s.first) : "start"}</span>
         <span className="num" style={{ fontSize: 52, fontWeight: 500, lineHeight: 1, letterSpacing: "-.05em" }}>
           {kwh(s.lifetime, 0)}
@@ -41,7 +46,12 @@ function Zon({ d }) {
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <span className="mute" style={{ fontSize: 12 }}>Opbrengst</span>
-        <h2 className="h2b" style={{ lineHeight: 1.3 }}>{series.text}</h2>
+        {series.kpi ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <DeltaChip pct={series.kpi.pct} better="higher" size={20} />
+            <span className="mute" style={{ fontSize: 13 }}>{series.kpi.label}</span>
+          </div>
+        ) : <h2 className="h2b" style={{ lineHeight: 1.3 }}>{series.text}</h2>}
         <div className="seg" role="group" aria-label="Periode" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
           {PERIODS.map(([k, label]) => (
             <button key={k} aria-pressed={k === period} onClick={() => setPeriod(k)}>{label}</button>
@@ -132,11 +142,9 @@ function Prijzen({ d }) {
   const days = salderingDays();
   if (!pr) return <div className="banner">Nog geen prijzen geladen.</div>;
   const when = (h) => `${h.tomorrow ? "Morgen" : "Vandaag"} · ${euro(h.price)}/kWh`;
-  const spread = pr.max.price - pr.min.price;
-  const headline = `${pr.min.tomorrow ? "Morgen" : "Vandaag"} is stroom het goedkoopst om ${hh(pr.min.hour)}:00 (${euro(pr.min.price)}), ${euro(spread)} minder dan om ${hh(pr.max.hour)}:00. ${spread >= 0.05 ? "Dat is het moment voor de auto en de vaatwasser." : "Het verschil is klein vandaag."}`;
   return (
     <>
-      <p style={{ fontSize: 15, lineHeight: 1.45, padding: "0 4px", textWrap: "pretty" }}>{headline}</p>
+      <div className="card"><PriceRange pr={pr} /></div>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -197,13 +205,14 @@ function Prijzen({ d }) {
 export default function Inzicht({ d, sub, go }) {
   return (
     <>
-      <div className="seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+      <div className="seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
         {SUBS.map(([k, label]) => (
           <button key={k} aria-pressed={k === sub} onClick={() => go("inzicht", k)}>
             {label}
           </button>
         ))}
       </div>
+      {sub === "zuinig" && <Zuinig d={d} />}
       {sub === "zon" && <Zon d={d} />}
       {sub === "prijzen" && <Prijzen d={d} />}
       {sub === "verbanden" && (

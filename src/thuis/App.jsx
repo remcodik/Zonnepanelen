@@ -22,7 +22,7 @@ const TABS = [
 
 function parseHash() {
   const [screen, sub] = location.hash.replace("#", "").split("/");
-  return { screen: screen || "nu", sub: sub || "zon" };
+  return { screen: screen || "nu", sub: sub || (screen === "inzicht" ? "zuinig" : "zon") };
 }
 
 function useClock() {

@@ -5,6 +5,7 @@ import { solar, expectation, prices } from "../derive.js";
 import { usePlanCtx } from "./Planner.jsx";
 import { tariffFor } from "../../calc.js";
 import { nf, euro, kwh, nlDate, time } from "../format.js";
+import { SelfBar } from "../viz.jsx";
 
 export function flowNote(e, tariff) {
   const zon = e.zon || 0, huis = e.huis || 0, net = e.net || 0;
@@ -30,7 +31,7 @@ export default function Nu({ d, go }) {
     <>
       <div className="card" style={{ padding: "8px 0 18px" }}>
         <Flow e={e} todayWh={s.todayWh} autoLabel={e.auto > 0 ? "Auto · laadt" : "Auto · wacht"} />
-        <p style={{ margin: "14px 22px 0", fontSize: 15, lineHeight: 1.45, textWrap: "pretty" }}>{flowNote(e, tariff)}</p>
+        <div style={{ margin: "14px 22px 0" }}><SelfBar zon={e.zon || 0} huis={e.huis || 0} /></div>
         <div className="mute" style={{ margin: "8px 22px 0", fontSize: 11 }}>
           {e.live
             ? `Live uit Home Assistant · zon via ${e.zonSource}.`

@@ -5,7 +5,8 @@ import { Scenes, LampPanel, countOn, countAll } from "./Lampen.jsx";
 import Vandaag from "./Vandaag.jsx";
 import { CarRing } from "./Laden.jsx";
 import { PriceBars } from "./Inzicht.jsx";
-import { prices, solar, solarHeadline } from "../derive.js";
+import { prices, solar } from "../derive.js";
+import { DeltaBar } from "../viz.jsx";
 import { usePlanCtx } from "./Planner.jsx";
 import { power, kwh, euro, hh, time, longDate } from "../format.js";
 
@@ -71,8 +72,7 @@ export default function Wand({ d, now, full, onExit }) {
   );
   const zonCard = (
         <div className="card">
-          <span className="mute" style={{ fontSize: 13 }}>Zon dit jaar</span>
-          <p style={{ fontSize: 15, lineHeight: 1.45, marginTop: 6 }}>{solarHeadline(s)}</p>
+          <DeltaBar label={`Zon ${s.year}`} pct={s.prevYtd ? Math.round(((s.ytd - s.prevYtd) / s.prevYtd) * 100) : null} better="higher" base={s.prevYear} />
         </div>
   );
   const detail = lamp ? <LampPanel d={d} lamp={lamp} /> : <Vandaag d={d} />;
