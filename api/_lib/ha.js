@@ -44,6 +44,7 @@ export async function getStates() {
       brightness: a.brightness,
       rgb: a.rgb_color,
       color_temp_kelvin: a.color_temp_kelvin,
+      modes: a.supported_color_modes, // wat de lamp kan: onoff | brightness | color_temp | hs/xy/rgb
       battery: a.battery_level,
       // agenda / afval / reistijd
       message: a.message,

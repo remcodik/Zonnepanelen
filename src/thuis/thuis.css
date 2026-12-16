@@ -60,9 +60,9 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 86px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:13px;z-index:20;max-width:90vw}
 
 /* iPad-wandscherm (#wand of breed scherm in liggende stand) */
-.wall{display:grid;grid-template-columns:330px minmax(0,460px) minmax(0,1fr);gap:20px;padding:28px;min-height:100dvh;max-width:none}
+.wall{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:18px;padding:24px;align-items:start;min-height:100dvh;max-width:none}
 .wall .col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.clock{font-size:88px;font-weight:300;line-height:.95;letter-spacing:-.06em}
+.clock{font-size:clamp(64px,7.5vw,96px);font-weight:300;line-height:.95;letter-spacing:-.06em}
 @keyframes spin{to{transform:rotate(360deg)}}
 .card > .row:first-child{border-top:0}
 
@@ -122,3 +122,70 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .two>.col.sticky{position:sticky;top:20px}
 @media (max-width:1060px){.wall-in,.two{grid-template-columns:minmax(0,1fr)}.wall-in>.col:first-child,.two>.col.sticky{position:static}}
 .ipad .main,.ipad .tabs{display:none}
+
+/* Wandscherm v2: tegels per onderwerp, tik = schermvullend detail. */
+.wv{position:fixed;inset:0;background:var(--bg);overflow:hidden}
+.wv-stage{height:100%;display:flex;flex-direction:column;gap:14px;padding:18px 20px 20px}
+.wv-top{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.wv-clockbtn{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.wv-clock{font-size:clamp(48px,6vw,72px);line-height:.95;font-weight:600;letter-spacing:-.05em}
+.wv-date{font-size:14px}
+.wv-glance{display:flex;gap:10px;min-width:0}
+.wv-gl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:9px 14px;display:flex;flex-direction:column;gap:3px;min-width:0;max-width:240px}
+.wv-gl span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+.wv-gl i{width:7px;height:7px;border-radius:50%}
+.wv-gl b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr) minmax(0,.86fr);grid-template-rows:minmax(0,1.15fr) minmax(0,.85fr);gap:14px}
+.wv-tile{--acc:var(--ink);position:relative;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden;cursor:pointer;transition:transform .15s}
+.wv-tile:active{transform:scale(.985)}
+.wv-tile::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--acc)}
+.wv-energie{--acc:var(--sunf);grid-row:1/3}
+.wv-auto{--acc:var(--car)}
+.wv-morgen{--acc:var(--gas);cursor:default;grid-column:2;grid-row:2}
+.wv-lampen{--acc:#FFB866;grid-column:3;grid-row:1/3}
+.wv-hd{display:flex;justify-content:space-between;align-items:center}
+.wv-tag{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}
+.wv-more{width:28px;height:28px;border-radius:14px;background:var(--chip);display:grid;place-items:center;font-size:20px;line-height:1;color:var(--mute)}
+.wv-concl{margin:0;font-size:17px;line-height:1.3;font-weight:500;letter-spacing:-.01em}
+.wv-concl em{font-style:normal;color:var(--acc);font-weight:600}
+.wv-big{display:flex;align-items:baseline;gap:8px}
+.wv-big .num{font-size:clamp(44px,5vw,60px);line-height:1;font-weight:600}
+.wv-flow{flex:none}
+.wv-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wv-trio>div{background:var(--chip);border-radius:14px;padding:9px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.wv-trio span{font-size:11px;font-weight:600}
+.wv-trio b{font-size:17px;font-weight:600;white-space:nowrap}
+.wv-trio small{font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv-price{margin-top:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.wv-pnow{font-size:24px;font-weight:600}
+.wv-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+.wv-autorow{display:flex;align-items:center;gap:16px}
+.wv-kv{display:flex;flex-direction:column;gap:6px;font-size:13px;flex:1;min-width:0}
+.wv-kv>div{display:flex;justify-content:space-between;gap:8px}
+.wv-kv span{color:var(--mute)}
+.wv-kv b{font-weight:600}
+.wv-btns{display:flex;gap:8px;margin-top:auto}
+.wv-pill{flex:1;height:42px;border-radius:21px;border:1px solid var(--line);background:var(--chip);font-size:14px;font-weight:600;cursor:pointer;padding:0 12px}
+.wv-pill.on{background:var(--acc);color:#fff;border-color:transparent}
+.wv-vrow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0;border-bottom:1px solid var(--line)}
+.wv-vrow:last-child{border-bottom:0}
+.wv-vrow span{color:var(--mute);flex:none}
+.wv-vrow b{font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv-plan{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.wv-plan svg{max-height:100%;width:auto;max-width:100%}
+.wv-sheet{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:14px;padding:16px 20px 20px;animation:wvIn .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes wvIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.wv-shd{display:flex;align-items:center;gap:16px}
+.wv-back{height:42px;padding:0 18px;border-radius:21px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:600;cursor:pointer}
+.wv-shd .wv-tag{flex:1}
+.wv-clk{font-size:26px;font-weight:600}
+.wv-body{flex:1;min-height:0;display:grid;gap:14px}
+.wv-col{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto}
+.wv-panel{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px 18px;display:flex;flex-direction:column;min-height:0}
+.wv-scroll{min-height:0;overflow:auto}
+.wv-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wv-steps>div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.wv-steps small{font-size:11px;color:var(--mute)}
+.wv-steps b{font-size:20px;font-weight:600}
+.wv-sheet.wv-lampen,.wv-sheet.wv-energie,.wv-sheet.wv-auto{grid-row:auto;grid-column:auto}
+.wv-trend{display:flex;flex-direction:column;gap:4px}

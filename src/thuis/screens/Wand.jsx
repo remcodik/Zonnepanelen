@@ -9,6 +9,7 @@ import { prices, solar } from "../derive.js";
 import { DeltaBar } from "../viz.jsx";
 import { usePlanCtx } from "./Planner.jsx";
 import { power, kwh, euro, hh, time, longDate } from "../format.js";
+import WandFull from "./WandFull.jsx";
 
 export default function Wand({ d, now, full, onExit }) {
   const [selId, setSel] = useState(null);
@@ -94,22 +95,5 @@ export default function Wand({ d, now, full, onExit }) {
     );
   }
 
-  return (
-    <div className="wall">
-      <div className="col">
-        <button onClick={onExit} aria-label="Terug naar de app" style={{ all: "unset", cursor: "pointer", display: "flex", flexDirection: "column", gap: 2, padding: "4px 4px 8px" }}>
-          <span className="num clock">{time(now)}</span>
-          <span className="mute" style={{ fontSize: 17 }}>{longDate(now)}</span>
-        </button>
-        {energyCard}
-        {priceCard}
-      </div>
-      {planCard}
-      <div className="col">
-        {detail}
-        {carCard}
-        {zonCard}
-      </div>
-    </div>
-  );
+  return <WandFull d={d} now={now} onExit={onExit} ctx={ctx} pr={pr} s={s} />;
 }

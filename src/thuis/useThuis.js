@@ -8,6 +8,20 @@ import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY } from "../../api/_lib/thui
 import { DEMO_LAMPS, DEMO_SCENES, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
 import { useScenes } from "./scenes.js";
+import { lampCaps } from "./caps.js";
+
+// Per entity: wat de lamp kan (live modes, anders type van de lamp).
+const LAMP_OF = Object.fromEntries(LAMPS.flatMap((l) => l.entities.map((e) => [e, l])));
+function fitCaps(e, v, st) {
+  if (v.on === false) return v;
+  const c = lampCaps({ type: LAMP_OF[e]?.type, modes: st?.modes });
+  const out = { ...v };
+  if (!c.dim) delete out.bri;
+  if (out.kelvin && !c.ct) delete out.kelvin;
+  if (out.c && !out.kelvin && !c.color) delete out.c;
+  if (out.kelvin) delete out.c;
+  return out;
+}
 
 const HA_POLL_MS = 10000;
 
@@ -23,7 +37,7 @@ function entFromHa(st) {
   if (!st || st.state === "unavailable") return { on: false, bri: 50, c: "#FFC98A", kelvin: 2700, off: true };
   const kelvin = st.color_temp_kelvin || null;
   const c = kelvin ? kelvinToHex(kelvin) : st.rgb ? rgbToHex(st.rgb) : "#FFC98A";
-  return { on: st.state === "on", bri: st.brightness ? Math.max(1, Math.round((st.brightness / 255) * 100)) : 100, c, kelvin };
+  return { on: st.state === "on", bri: st.brightness ? Math.max(1, Math.round((st.brightness / 255) * 100)) : 100, c, kelvin, modes: st.modes || null };
 }
 
 // Groep (bijv. 4 spots) = samenvatting van de leden: aan als één lid aan is.
@@ -32,7 +46,8 @@ function groupOf(lamp, ent) {
   const reach = members.filter((m) => !m.off);
   const on = reach.filter((m) => m.on);
   const ref = on[0] || reach[0] || members[0];
-  return { members, on: on.length > 0, onCount: on.length, bri: ref.bri, c: ref.c, kelvin: ref.kelvin, off: reach.length === 0 };
+  const modes = members.flatMap((m) => m.modes || []);
+  return { members, on: on.length > 0, onCount: on.length, bri: ref.bri, c: ref.c, kelvin: ref.kelvin, off: reach.length === 0, modes: modes.length ? [...new Set(modes)] : null };
 }
 
 // Instellingen per entity naar zo min mogelijk HA-calls (gelijke instellingen samen).
@@ -171,13 +186,14 @@ export function useThuis() {
         return n;
       });
       try {
-        for (const [svc, ents, data] of batchCalls(norm)) await haService("light", svc, ents, data);
+        const fitted = Object.fromEntries(Object.entries(norm).map(([e, v]) => [e, fitCaps(e, v, ent[e])]));
+        for (const [svc, ents, data] of batchCalls(fitted)) await haService("light", svc, ents, data);
       } catch (e) {
         say(`${label || "Lampen"}: ${e.message}`);
         loadHa();
       }
     },
-    [live, say, loadHa],
+    [live, say, loadHa, ent],
   );
 
   // patch op een lamp(groep) of alleen op `only` (subset van de entities).
