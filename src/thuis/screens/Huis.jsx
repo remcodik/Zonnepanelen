@@ -35,7 +35,7 @@ function Device({ name, icon, col, status, action, onAct, active, tag, tagColor,
   );
 }
 
-export default function Huis({ d, auth }) {
+export default function Huis({ d, auth, go }) {
   const [demo, setDemo] = useState({});
   const dv = d.devices;
   const car = d.car;
@@ -122,6 +122,14 @@ export default function Huis({ d, auth }) {
           </div>
         ))}
       </div>
+      <button className="card" onClick={() => go("huis", "koppelen")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
+        <span style={{ width: 40, height: 40, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "var(--good)", color: "#fff", fontSize: 18 }}>✓</span>
+        <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
+          <b style={{ fontSize: 15, fontWeight: 600 }}>Aansluiten</b>
+          <span className="mute" style={{ fontSize: 13 }}>Checklist per bron: wat werkt al, wat moet nog</span>
+        </span>
+        <span className="mute" style={{ fontSize: 20 }}>›</span>
+      </button>
       <a href="/#instellingen" className="mute" style={{ fontSize: 13, textAlign: "center", padding: 8 }}>
         Tarieven, woonplaats en thuisadres aanpassen
       </a>

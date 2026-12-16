@@ -119,7 +119,7 @@ export function solarSeries(s, period) {
     const avg = past.reduce((a, b) => a + b.value, 0) / (past.length || 1);
     const y = by[addDays(s.today, -1)];
     const text = y != null ? `Gisteren ${k1(y)} kWh, ${y >= avg ? "boven" : "onder"} het gemiddelde van ${k1(avg)} kWh per dag deze maand.` : "";
-    return { bars, text };
+    return { bars, text, kpi: y != null ? { pct: pct(y, avg), label: "gisteren t.o.v. gemiddelde" } : null };
   }
   if (period === "week") {
     const bars = [];
@@ -129,21 +129,21 @@ export function solarSeries(s, period) {
     }
     const a = bars.slice(-4).reduce((t, b) => t + b.value, 0), b = bars.slice(-4).reduce((t, x) => t + (x.prev || 0), 0);
     const d = pct(a, b);
-    return { bars, text: d != null ? `Laatste 4 weken ${k0(a)} kWh, ${Math.abs(d)}% ${d >= 0 ? "meer" : "minder"} dan dezelfde weken vorig jaar.` : `Laatste 4 weken ${k0(a)} kWh.` };
+    return { bars, kpi: d != null ? { pct: d, label: "laatste 4 weken t.o.v. vorig jaar" } : null, text: d != null ? `Laatste 4 weken ${k0(a)} kWh, ${Math.abs(d)}% ${d >= 0 ? "meer" : "minder"} dan dezelfde weken vorig jaar.` : `Laatste 4 weken ${k0(a)} kWh.` };
   }
   if (period === "jaar") {
     const years = [...new Set(s.all.map((x) => x.date.slice(0, 4)))].sort();
     const bars = years.map((y) => ({ key: y, label: `'${y.slice(2)}`, title: y, value: s.all.filter((x) => x.date.startsWith(y)).reduce((t, x) => t + x.wh, 0), dim: y === s.year || y === s.first?.slice(0, 4) }));
     const full = bars.filter((b) => !b.dim);
     const best = full.reduce((m, b) => (!m || b.value > m.value ? b : m), null);
-    return { bars, text: best ? `Beste volle jaar: ${best.key} met ${k0(best.value)} kWh. Lichte staven zijn niet compleet.` : "Nog geen volledig jaar gemeten." };
+    return { bars, kpi: best ? { pct: pct(s.ytd, s.prevYtd), label: `${s.year} t.o.v. ${s.prevYear} op dezelfde dag` } : null, text: best ? `Beste volle jaar: ${best.key} met ${k0(best.value)} kWh. Lichte staven zijn niet compleet.` : "Nog geen volledig jaar gemeten." };
   }
   // maand
   const bars = s.months.map((m, i) => ({ key: String(i), label: m.l, title: `${MONTHS_NL[i]} ${s.year}`, value: m.future ? null : m.cur, prev: m.prev, dim: m.partial }));
   const cm = s.today.slice(0, 7);
   const cur = sumRange(`${cm}-01`, s.today), prev = sumRange(lastYear(`${cm}-01`), lastYear(s.today));
   const d = pct(cur, prev);
-  return { bars, text: `${MONTHS_NL[Number(cm.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase())} tot nu ${k0(cur)} kWh${d != null ? `, ${Math.abs(d)}% ${d >= 0 ? "meer" : "minder"} dan vorig jaar tot dezelfde dag` : ""}.` };
+  return { bars, kpi: d != null ? { pct: d, label: `${MONTHS_NL[Number(cm.slice(5)) - 1]} t.o.v. vorig jaar` } : null, text: `${MONTHS_NL[Number(cm.slice(5)) - 1].replace(/^./, (c) => c.toUpperCase())} tot nu ${k0(cur)} kWh${d != null ? `, ${Math.abs(d)}% ${d >= 0 ? "meer" : "minder"} dan vorig jaar tot dezelfde dag` : ""}.` };
 }
 
 // Eén conclusiezin bovenaan Inzicht > Zon.

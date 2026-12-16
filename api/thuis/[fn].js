@@ -4,12 +4,22 @@
 //   /api/thuis/service iets schakelen in Home Assistant (alleen ingelogd)
 //   /api/thuis/travel  rijtijd per werkdag (Google Routes)
 //   /api/thuis/places  bestemming-suggesties (Google Places)
+//   /api/thuis/scenes  eigen lichtscènes (opslaan alleen ingelogd)
+//   /api/thuis/check   aansluit-checklist + entity-namen koppelen
+//   /api/thuis/week    werkweek op de server (voor wekker en HA)
+//   /api/thuis/wake    wektijd als tekst voor de iPhone-opdracht
+//   /api/thuis/sessions laadsessies (voorbeeld, import of later HA)
 import { sendError, HttpError } from '../_lib/enphase.js';
 import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
 import state from '../_lib/thuis/state.js';
 import service from '../_lib/thuis/service.js';
 import travel from '../_lib/thuis/travel.js';
 import places from '../_lib/thuis/places.js';
+import scenes from '../_lib/thuis/scenes.js';
+import check from '../_lib/thuis/check.js';
+import week from '../_lib/thuis/week.js';
+import wake from '../_lib/thuis/wake.js';
+import sessions from '../_lib/thuis/sessions.js';
 
 async function auth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -30,7 +40,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];

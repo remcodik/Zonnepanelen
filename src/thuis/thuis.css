@@ -97,3 +97,28 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .login-btn:active{transform:scale(.98)}
 .login-btn:disabled{opacity:.45}
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+/* Scènes */
+.scene-chip{height:42px;padding:0 14px;border-radius:14px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:transform .12s}
+.scene-chip:active{transform:scale(.97)}
+.scene-chip[aria-pressed=true]{border-color:var(--ink)}
+.scene-chip.add{color:var(--mute);border-style:dashed}
+.scene-chip[data-editing=true]{animation:wiggle .35s infinite alternate}
+@keyframes wiggle{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+/* iPad: menu links, inhoud in kolommen */
+.ipad{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh}
+.side{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 22px) 14px 22px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--card) 40%,var(--bg))}
+.side-btn{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border:0;border-radius:12px;background:transparent;font-size:15px;font-weight:500;color:var(--mute);cursor:pointer;text-align:left}
+.side-btn[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ipad-main{padding:calc(env(safe-area-inset-top) + 24px) 28px 40px;min-width:0;max-width:1180px}
+.ipad-title{font-size:34px;font-weight:600;letter-spacing:-.035em;margin:0 0 18px}
+.stack.cols{display:block;columns:2 360px;column-gap:16px}
+.stack.cols>*{break-inside:avoid;margin-bottom:16px}
+.stack.cols>.banner,.stack.cols>.seg{column-span:all}
+.wall-in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+.wall-in .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.wall-in>.col:first-child{position:sticky;top:20px}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.two>.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.two>.col.sticky{position:sticky;top:20px}
+@media (max-width:1060px){.wall-in,.two{grid-template-columns:minmax(0,1fr)}.wall-in>.col:first-child,.two>.col.sticky{position:static}}
+.ipad .main,.ipad .tabs{display:none}

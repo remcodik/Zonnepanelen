@@ -43,8 +43,18 @@ export function isAuthed(req) {
 }
 
 // Voor lezen: zonder inlog-eis open (zoals nu), met inlog-eis alleen ingelogd.
+// Sessie verlengen bij gebruik: een wandscherm dat elke dag aan staat logt nooit uit.
+function renew(req, res) {
+  const tok = readCookie(req);
+  const exp = Number(tok?.split('.')[0]);
+  if (!exp || exp - Date.now() > (DAYS - 30) * 86400000 || !res?.setHeader) return;
+  const next = Date.now() + DAYS * 86400000;
+  res.setHeader('Set-Cookie', cookie(`${next}.${sign(next)}`, DAYS * 86400));
+}
+
 export function requireRead(req, res) {
   if (!loginRequired() && !process.env.APP_ACCESS_KEY) return true;
+  if (sessionValid(req)) { renew(req, res); return true; }
   if (isAuthed(req)) return true;
   res.status(401).json({ error: 'Niet ingelogd', login: loginRequired() });
   return false;
@@ -77,4 +87,15 @@ export async function login(req, res, password) {
 
 export function logout(res) {
   res.setHeader('Set-Cookie', cookie('', 0));
+}
+
+// Vaste sleutel voor de wekker-URL (iPhone-opdracht kan geen cookie meesturen).
+// Geeft alleen de wektijd vrij; verandert mee als APP_PASSWORD of SESSION_SECRET wijzigt.
+export function wakeToken() {
+  if (!loginRequired()) return null;
+  return crypto.createHmac('sha256', secret()).update('wake').digest('base64url').slice(0, 24);
+}
+export function wakeTokenValid(t) {
+  const want = wakeToken();
+  return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
 }

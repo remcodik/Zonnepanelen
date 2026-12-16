@@ -1,0 +1,49 @@
+// GET /api/thuis/wake?t=<sleutel>  — wektijd voor de iPhone-opdracht, als platte tekst.
+//   "06:05"  → zet een wekker om 06:05 (eerstvolgende werkdag, binnen 24 uur)
+//   "geen"   → morgen geen werkdag, geen wekker
+// &format=json geeft de hele berekening. Werkt ook ingelogd (cookie) zonder sleutel.
+import { getJson, sendError, HttpError, nlDate, addDays } from '../enphase.js';
+import { isAuthed, loginRequired, wakeTokenValid } from '../auth.js';
+import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor, dayPlan, toMin, fromMin } from '../week.js';
+import { getRoute, travelFor } from '../route.js';
+import { nlTs } from './travel.js';
+import { WEEK_KEY } from './week.js';
+
+export async function nextWake(now = Date.now()) {
+  const stored = await getJson(WEEK_KEY);
+  const week = { ...WEEK_DEFAULT, ...(stored?.week || {}) };
+  if (!stored) return { wake: null, reason: 'Werkweek staat nog niet op de server: open de app één keer ingelogd.' };
+  const route = process.env.GOOGLE_MAPS_API_KEY ? await getRoute() : {};
+  const today = nlDate(now);
+  for (let i = 0; i < 2; i++) {
+    const date = addDays(today, i);
+    if (!isWorkday(week, date) || isHomeDay(week, date)) continue;
+    const dest = destFor(week, date);
+    let travel = null;
+    if (dest && route.home) {
+      try { travel = await travelFor(route, date, week.arrive, nlTs(date, week.arrive), dest.id); } catch { travel = null; }
+    }
+    const p = dayPlan(week, travel?.min ?? week.fallbackMin);
+    const wakeMin = toMin(p.depart) - week.wake;
+    const wakeTs = nlTs(date, fromMin(wakeMin));
+    if (wakeTs <= now || wakeTs - now > 24 * 3600000) continue;
+    return { wake: fromMin(wakeMin), date, depart: p.depart, arrive: p.arrive, travel: p.travel, google: Boolean(travel?.min), dest: dest?.name || null, before: week.wake };
+  }
+  return { wake: null, reason: 'Geen werkdag in de komende 24 uur.' };
+}
+
+export default async function wake(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (!loginRequired()) throw new HttpError(403, 'Zet eerst APP_PASSWORD in Vercel');
+    if (!wakeTokenValid(req.query?.t) && !isAuthed(req)) throw new HttpError(401, 'Sleutel klopt niet');
+    const r = await nextWake();
+    if (req.query?.format === 'json') return res.status(200).json(r);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.status(200).end(r.wake || 'geen');
+  } catch (err) {
+    if (req.query?.format === 'json') return sendError(res, err);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.status(err.status || 500).end('fout');
+  }
+}

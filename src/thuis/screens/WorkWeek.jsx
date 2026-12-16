@@ -1,6 +1,6 @@
 // Vaste werkweek: herhaalt elke week, rekent terug vanaf "op werk om 07:30".
 import { useEffect, useState } from "react";
-import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin } from "../werkweek.js";
+import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, HOME } from "../werkweek.js";
 import DestPicker from "./DestPicker.jsx";
 import { time, nf } from "../format.js";
 
@@ -48,6 +48,29 @@ function Timeline({ p }) {
   );
 }
 
+// Snelknoppen per dag: Thuis, je twee laatste favorieten en Zoek. Tik = alleen die dag.
+function QuickDest({ n, week, onMore }) {
+  const cur = n.dest?.id;
+  const top = (week.places || []).slice(0, 2);
+  const favs = n.dest && !n.home && !top.some((p) => p.id === cur) ? [n.dest, ...top] : top;
+  const chip = (on) => ({ border: 0, cursor: "pointer", flex: "none", display: "flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 999, fontSize: 13, font: "inherit", background: on ? "var(--ink)" : "var(--chip)", color: on ? "var(--bg)" : "var(--ink)", maxWidth: 160 });
+  return (
+    <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "4px 0 12px", scrollbarWidth: "none" }}>
+      <button style={chip(n.home)} aria-pressed={!!n.home} onClick={() => (!n.home ? chooseDest(n.date, HOME, false) : week.destOn?.[n.date]?.home ? chooseDest(n.date, null, false) : onMore())}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" /></svg>Thuis
+      </button>
+      {favs.map((p) => (
+        <button key={p.id} style={chip(cur === p.id)} aria-pressed={cur === p.id} onClick={() => chooseDest(n.date, p, false)}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+        </button>
+      ))}
+      <button style={{ ...chip(false), background: "transparent", color: "var(--grid)" }} onClick={onMore}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></svg>{favs.length ? "Andere" : "Kies bestemming"}
+      </button>
+    </div>
+  );
+}
+
 export default function WorkWeek({ d }) {
   const week = useWerkweek();
   const [open, setOpen] = useState(false);
@@ -57,8 +80,8 @@ export default function WorkWeek({ d }) {
   useEffect(() => setArr(toMin(week.arrive)), [week.arrive]);
   const r = d.daily.reistijd || {};
   const travel = r.min ?? 30;
-  const next = upcoming(week, tr.map, travel, 5, toMin(time(Date.now())));
-  const first = next[0];
+  const next = upcoming(week, tr.map, travel, 5, toMin(time(Date.now())), true);
+  const first = next.find((n) => !n.home);
   const pct = ((arr - A_MIN) / (A_MAX - A_MIN)) * 100;
   const toggleSkip = (date) => setWeek((w) => ({ skip: w.skip.includes(date) ? w.skip.filter((x) => x !== date) : [...w.skip, date] }));
 
@@ -115,21 +138,25 @@ export default function WorkWeek({ d }) {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0 4px" }}>
                   <span style={{ fontSize: 14, fontWeight: 500 }}>{dayName(n.date, n.dayOffset)}</span>
                   <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                    <span className="num" style={{ fontSize: 14 }}>{n.depart}</span>
+                    <span className="num" style={{ fontSize: 14, color: n.home ? "var(--mute)" : undefined }}>{n.home ? "thuis" : n.depart}</span>
                     <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "center" }} onClick={() => toggleSkip(n.date)}>Vrij nemen</button>
                   </span>
                 </div>
                 {picking === n.date ? (
                   <DestPicker date={n.date} week={week} onClose={() => setPicking(null)} />
-                ) : (
-                  <button onClick={() => setPicking(n.date)} style={{ display: "flex", gap: 6, alignItems: "center", width: "100%", textAlign: "left", background: "transparent", border: 0, padding: "2px 0 12px", cursor: "pointer", color: n.dest ? "var(--mute)" : "var(--grid)", fontSize: 13 }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flex: "none" }}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {n.dest ? `${n.dest.name}${n.google ? ` · ${n.travel} min · ${nf(n.km, 1)} km` : ""}` : "Kies bestemming"}
-                    </span>
-                    {n.dest && week.destOn?.[n.date] && <span className="badge" style={{ marginLeft: "auto", flex: "none" }}>alleen deze dag</span>}
-                  </button>
-                )}
+                ) : n.home ? (
+                  <QuickDest n={n} week={week} onMore={() => setPicking(n.date)} />
+                ) : (<>
+                  <QuickDest n={n} week={week} onMore={() => setPicking(n.date)} />
+                  {n.dest && (
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", padding: "0 0 12px", marginTop: -4, color: "var(--mute)", fontSize: 12 }}>
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {n.google ? `${n.travel} min rijden · ${nf(n.km, 1)} km met verwacht verkeer` : `${n.travel} min reistijd (schatting)`}
+                      </span>
+                      {week.destOn?.[n.date] && <span className="badge" style={{ marginLeft: "auto", flex: "none" }}>alleen deze dag</span>}
+                    </div>
+                  )}
+                </>)}
               </div>
             ))}
             {week.skip.map((s) => (

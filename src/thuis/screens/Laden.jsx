@@ -1,7 +1,11 @@
 import { euro, nf } from "../format.js";
 import { usePlanCtx, PlanCard } from "./Planner.jsx";
-import { DEMO_SESSIONS } from "../demo.js";
+import { useEffect, useState } from "react";
+import { getJson } from "../api.js";
+import { nlDate } from "../format.js";
+import { enrich, totals } from "../sessies.js";
 import WorkWeek from "./WorkWeek.jsx";
+import Wekker from "./Wekker.jsx";
 
 const STATE_NL = {
   charging: "Laadt",
@@ -29,14 +33,13 @@ export function CarRing({ car, size = 118 }) {
   );
 }
 
-export default function Laden({ d }) {
+export default function Laden({ d, ipad, go }) {
   const car = d.car;
   const ctx = usePlanCtx(d);
   const status = car.chargeState ? STATE_NL[car.chargeState] || car.chargeState : car.plugged ? "Aangesloten" : "Niet aangesloten";
   const warn = [car.unlocked && "niet op slot", car.doorsOpen && "deur open", car.windowsOpen && "raam open"].filter(Boolean);
 
-  return (
-    <>
+  const carCard = (
       <div className="card" style={{ display: "flex", gap: 18, alignItems: "center" }}>
         <CarRing car={car} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
@@ -47,32 +50,54 @@ export default function Laden({ d }) {
           {!car.live && <span className="badge" style={{ marginTop: 6 }}>Voorbeeld tot Škoda in HA gekoppeld is</span>}
         </div>
       </div>
-
-      <PlanCard d={d} ctx={ctx} />
-
-      <WorkWeek d={d} />
-
+  );
+  const extra = (
+    <>
       <div className="grid2">
         <div className="tile"><span className="k">Laadpaal</span><span style={{ fontSize: 15, fontWeight: 600 }}>Alfen Eve Pro-line</span><span className="s">11 kW · 3-fase · MID</span></div>
         <div className="tile"><span className="k">Beheer en vergoeding</span><span style={{ fontSize: 15, fontWeight: 600 }}>E-Flux</span><span className="s" style={{ color: "var(--sun)" }}>Overstap loopt</span></div>
       </div>
 
-      <div className="card" style={{ padding: "8px 20px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "12px 0 6px" }}>
-          <h2 className="h2">Sessies</h2>
-          <span className="mute" style={{ fontSize: 11 }}>voorbeeld</span>
-        </div>
-        {DEMO_SESSIONS.map((s) => (
-          <div key={s.d} className="row">
-            <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 14, fontWeight: 500 }}>{s.d}</span><span className="mute" style={{ fontSize: 12 }}>{s.t}</span></div>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}><span className="num" style={{ fontSize: 15, fontWeight: 500 }}>{s.kwh}</span><span className="mute" style={{ fontSize: 12 }}>{s.zon}</span></div>
-          </div>
-        ))}
-        <div className="row mute" style={{ justifyContent: "space-between", fontSize: 13 }}>
-          <span>Vergoeding werkgever</span>
-          <span>{ctx.plan.money ? `≈ ${euro(ctx.plan.money.vergoed)} voor de volgende lading` : "tarief nog onbekend"}</span>
-        </div>
-      </div>
+      <SessiesKaart d={d} go={go} />
     </>
+  );
+  if (ipad)
+    return (
+      <div className="two">
+        <div className="col">{carCard}<PlanCard d={d} ctx={ctx} /></div>
+        <div className="col"><WorkWeek d={d} /><Wekker d={d} />{extra}</div>
+      </div>
+    );
+  return (
+    <>
+      {carCard}
+      <PlanCard d={d} ctx={ctx} />
+      <WorkWeek d={d} />
+      <Wekker d={d} />
+      {extra}
+    </>
+  );
+}
+
+// Deze maand in het kort; tik voor alle sessies, filter en Excel.
+function SessiesKaart({ d, go }) {
+  const [data, setData] = useState(null);
+  useEffect(() => { getJson("/api/thuis/sessions").then(setData).catch(() => setData({ sessions: [] })); }, []);
+  const month = nlDate().slice(0, 7);
+  const list = data ? enrich(data.sessions, d.settings?.tariffs).filter((s) => s.day.startsWith(month)) : [];
+  const t = totals(list);
+  return (
+    <button className="card" onClick={() => go("laden", "sessies")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
+      <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 14, flex: "none", display: "grid", placeItems: "center", background: "color-mix(in srgb, var(--car) 20%, transparent)", color: "var(--car)" }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
+      </span>
+      <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <b style={{ fontSize: 15, fontWeight: 600 }}>Laadsessies en declaratie</b>
+        <span className="mute" style={{ fontSize: 13 }}>
+          {data ? `Deze maand ${t.count} sessies · ${nf(t.kwh, 0)} kWh${t.amount != null ? ` · ${euro(t.amount)}` : ""}${data.source === "demo" ? " (voorbeeld)" : ""}` : "Laden…"}
+        </span>
+      </span>
+      <span className="mute" style={{ fontSize: 20 }}>›</span>
+    </button>
   );
 }

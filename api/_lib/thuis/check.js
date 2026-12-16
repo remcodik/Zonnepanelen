@@ -1,0 +1,89 @@
+// GET  /api/thuis/check — aansluit-checklist: per bron wat er staat en wat nog mist.
+// POST /api/thuis/check { canon, actual } — koppel een app-naam aan de echte HA-entity.
+import { sendError, HttpError } from '../enphase.js';
+import { requireRead, requireControl, loginRequired } from '../auth.js';
+import { haConfigured, haFetch } from '../ha.js';
+import { sourceGroups, allEntities } from '../thuis-config.js';
+import { getMap, setMapping, toActual } from '../entitymap.js';
+import { getRoute } from '../route.js';
+import { getSettings } from '../settings.js';
+
+const env = (k) => Boolean(process.env[k]);
+const STOP = new Set(['hue', 'light', 'lamp', 'sensor', 'switch', 'the', 'de', 'het']);
+const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w));
+
+// Beste kandidaten uit HA: zelfde domein, meeste overlap met naam en label.
+function candidates(all, canon, label, taken) {
+  const dom = canon.split('.')[0];
+  const want = new Set([...words(canon.split('.')[1]), ...words(label)]);
+  return all
+    .filter((s) => s.entity_id.startsWith(`${dom}.`) && !taken.has(s.entity_id))
+    .map((s) => {
+      const have = [...words(s.entity_id.split('.')[1]), ...words(s.attributes?.friendly_name)];
+      const score = have.reduce((n, w) => n + (want.has(w) ? 2 : [...want].some((x) => x.length > 3 && (w.includes(x) || x.includes(w))) ? 1 : 0), 0);
+      return { id: s.entity_id, name: s.attributes?.friendly_name || '', score };
+    })
+    .filter((c) => c.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+}
+
+export default async function check(req, res) {
+  try {
+    if (req.method === 'POST') {
+      requireControl(req);
+      if (!haConfigured()) throw new HttpError(409, 'Home Assistant is nog niet gekoppeld');
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      const canon = String(body.canon || '');
+      const actual = body.actual ? String(body.actual) : null;
+      if (!allEntities().has(canon)) throw new HttpError(400, 'Onbekende naam');
+      if (actual) {
+        if (!actual.startsWith(`${canon.split('.')[0]}.`)) throw new HttpError(400, 'Ander soort entity');
+        const list = await haFetch('/api/states');
+        if (!list.some((s) => s.entity_id === actual)) throw new HttpError(400, 'Die entity bestaat niet in HA');
+      }
+      await setMapping(canon, actual);
+      return res.status(200).json({ ok: true });
+    }
+    if (!requireRead(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    const [route, settings, map] = await Promise.all([getRoute(), getSettings(), getMap()]);
+    const t = settings.tariffs || [];
+    const steps = [
+      { key: 'login', label: 'Inloggen', ok: loginRequired(), how: 'Vercel > Settings > Environment Variables (Production): APP_PASSWORD, daarna opnieuw deployen.' },
+      { key: 'ha', label: 'Home Assistant bereikbaar', ok: false, how: 'Nabu Casa of Tailscale Funnel aan, dan HA_URL en HA_TOKEN (long-lived token) in Vercel.' },
+      { key: 'google', label: 'Google rijtijd', ok: env('GOOGLE_MAPS_API_KEY') && Boolean(route.home), how: 'GOOGLE_MAPS_API_KEY in Vercel (Routes API + Places API New) en je thuisadres op /#instellingen.' , detail: [env('GOOGLE_MAPS_API_KEY') ? null : 'sleutel ontbreekt', route.home ? null : 'thuisadres ontbreekt'].filter(Boolean).join(', ') },
+      { key: 'basis', label: 'Zon, prijzen en tarieven', ok: env('ENPHASE_REFRESH_TOKEN') && Boolean(settings.place) && t.length > 0, how: 'Werkt al: Enphase, woonplaats en tarieven.', detail: [settings.place ? null : 'woonplaats ontbreekt', t.length ? null : 'tarieven ontbreken', t.at(-1)?.gas == null ? 'gasprijs nog leeg' : null].filter(Boolean).join(', ') },
+      { key: 'meldingen', label: 'Meldingen (ntfy)', ok: env('NTFY_TOPIC'), how: 'NTFY_TOPIC in Vercel + ntfy-app op iPhone.' },
+    ];
+    let all = null, haError = null;
+    if (haConfigured()) {
+      if (!loginRequired()) haError = 'Zet eerst APP_PASSWORD: zonder inlog laat de app geen huisdata zien.';
+      else {
+        try {
+          all = await haFetch('/api/states');
+          steps[1].ok = true;
+        } catch (e) {
+          haError = e.message;
+        }
+      }
+    } else haError = 'HA_URL en HA_TOKEN staan nog niet in Vercel.';
+    steps[1].detail = haError || `${all.length} entiteiten gevonden`;
+
+    const byId = all ? Object.fromEntries(all.map((s) => [s.entity_id, s])) : {};
+    // Entities die al bij een andere app-naam horen, niet nog eens voorstellen.
+    const taken = new Set([...Object.values(map), ...sourceGroups().flatMap((g) => g.items.map(({ e }) => toActual(map, e))).filter((id) => byId[id])]);
+    const groups = sourceGroups().map((g) => {
+      const items = g.items.map(({ e, t }) => {
+        const actual = toActual(map, e);
+        const s = byId[actual];
+        const status = !all ? 'wacht' : !s ? 'mist' : s.state === 'unavailable' ? 'onbereikbaar' : 'ok';
+        return { canon: e, label: t, actual, mapped: actual !== e, status, state: s ? s.state : null, candidates: all && status === 'mist' ? candidates(all, e, t, taken) : [] };
+      });
+      return { key: g.key, label: g.label, how: g.how, ok: items.filter((i) => i.status === 'ok').length, total: items.length, items };
+    });
+    return res.status(200).json({ steps, groups, ha: Boolean(all) });
+  } catch (err) {
+    return sendError(res, err);
+  }
+}

@@ -2,7 +2,7 @@
 
 Nieuwe app naast het bestaande dashboard (`/` blijft zoals het is). Gebouwd naar
 het designconcept "Thuis": tabs Nu, Lampen, Inzicht, Laden, Huis, plus een
-iPad-wandscherm (liggend ≥ 1100 px breed, of `/thuis/#wand`).
+iPad-indeling (vanaf 820 px breed: menu links, inhoud in kolommen) en wandmodus (`/thuis/#wand`, schermvullend; tik op de klok om terug).
 
 ## Op het beginscherm zetten (iPhone)
 Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".
@@ -78,3 +78,35 @@ Geld: werkgever vergoedt elke kWh (laadtarief); zon kost alleen de gemiste
 terugleververgoeding, net het stroomtarief.
 De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
 Accucapaciteit staat op 77 kWh (gok) in `src/thuis/derive.js` (`CAR`).
+
+## Aansluiten (checklist per bron)
+
+Huis > Aansluiten (`#huis/koppelen`) laat per bron zien wat al werkt: inloggen, Home Assistant,
+Google, zon/prijzen, meldingen, en per groep (energie, lampen, Škoda, laadpaal, apparaten, regels)
+elke entity die de app verwacht. De entity-namen in `api/_lib/thuis-config.js` zijn geraden. Vindt
+HA een naam niet, kies dan in het scherm de juiste uit de voorgestelde HA-entities. De koppeling
+staat in Redis (`thuis:entitymap`); de app blijft intern de vaste namen gebruiken en vertaalt bij
+lezen (`/api/thuis/state`) en bedienen (`/api/thuis/service`). Koppelen kan alleen ingelogd.
+
+## Wekker (iPhone Opdrachten)
+
+Laden > Wekker toont de wektijd = vertrek − 20/30/45/60 min (instelbaar). De werkweek staat daarvoor
+ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op te slaan).
+
+- **Eén tik:** knop "Zet wekker" opent `shortcuts://run-shortcut?name=Thuis%20wekker&input=text&text=HH:MM`.
+  Maak eenmalig een opdracht "Thuis wekker": Ontvang tekst als invoer, actie Maak wekker met Opdrachtinvoer.
+- **Elke avond vanzelf:** Automatisering Tijdstip 21:00, Voer direct uit. Acties: Haal inhoud van URL op
+  (wekker-link uit de app), Als inhoud is niet `geen`, Maak wekker. De acties moeten in de automatisering
+  zelf staan, niet via "Voer opdracht uit", anders vraagt iOS om bevestiging.
+- `/api/thuis/wake?t=<sleutel>` geeft platte tekst `HH:MM` of `geen` (`&format=json` voor details). De
+  sleutel is afgeleid van APP_PASSWORD en verandert mee als je het wachtwoord wijzigt.
+
+## Laadsessies en declaratie
+
+Laden > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
+eigen van/tot), totalen (kWh, laadtijd, vergoeding volgens het laadtarief dat op die dag gold) en
+"Download Excel" (.xlsx met echte datums, kWh en euro's; gemaakt in de browser, zonder bibliotheek).
+
+Bronnen (`/api/thuis/sessions`): `demo` zolang er niets is; `import` zodra je een CSV uit het E-Flux-portaal
+inleest (kolommen worden herkend op naam: start/gestart, eind/gestopt, kWh/energie, bedrag, laadpas; dubbele
+starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home Assistant de Alfen via Modbus leest.

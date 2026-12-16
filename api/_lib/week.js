@@ -29,6 +29,10 @@ export function isWorkday(week, date) {
 export const weekday = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
 export const destFor = (week, date) => week.destOn?.[date] || week.dest?.[weekday(date)] || null;
 
+// Thuiswerken: werkdag zonder rit (geen rijtijd, geen voorverwarmen, geen wekker, laden zonder deadline).
+export const HOME = { id: "thuis", name: "Thuiswerken", sub: "", home: true };
+export const isHomeDay = (week, date) => Boolean(destFor(week, date)?.home);
+
 // Terugrekenen vanaf aankomst. Vertrek afgerond naar beneden op 5 minuten.
 export function dayPlan(week, travelMin) {
   const arrive = toMin(week.arrive);
@@ -41,7 +45,7 @@ export function dayPlan(week, travelMin) {
 
 const HHMM = /^\d{2}:\d{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const place = (p) => (p && typeof p.id === "string" && /^[\w-]{10,300}$/.test(p.id) ? { id: p.id, name: String(p.name || "").slice(0, 80), sub: String(p.sub || "").slice(0, 120) } : null);
+const place = (p) => (p?.home ? HOME : p && typeof p.id === "string" && /^[\w-]{10,300}$/.test(p.id) ? { id: p.id, name: String(p.name || "").slice(0, 80), sub: String(p.sub || "").slice(0, 120) } : null);
 const int = (v, lo, hi, def) => (Number.isInteger(v) && v >= lo && v <= hi ? v : def);
 
 // Controle van een rooster dat de browser opstuurt.
@@ -60,6 +64,6 @@ export function cleanWeek(w = {}) {
     skip: (Array.isArray(w.skip) ? w.skip : []).filter((x) => DATE.test(x)).slice(0, 60),
     dest: Object.fromEntries(Object.entries(w.dest || {}).filter(([k]) => /^[0-6]$/.test(k)).map(([k, v]) => [k, place(v)]).filter(([, v]) => v)),
     destOn: Object.fromEntries(Object.entries(w.destOn || {}).filter(([k]) => DATE.test(k)).slice(0, 60).map(([k, v]) => [k, place(v)]).filter(([, v]) => v)),
-    places: (Array.isArray(w.places) ? w.places : []).map(place).filter(Boolean).slice(0, 8),
+    places: (Array.isArray(w.places) ? w.places : []).map(place).filter((p) => p && !p.home).slice(0, 8),
   };
 }

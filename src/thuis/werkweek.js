@@ -2,9 +2,9 @@
 // zodat de werkweek-kaart en de laadplanner altijd hetzelfde rooster zien.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { addDays, nlDate } from "./format.js";
-import { getJson } from "./api.js";
+import { getJson, postJson } from "./api.js";
 import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday } from "../../api/_lib/week.js";
-export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan } from "../../api/_lib/week.js";
+export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan, HOME, isHomeDay } from "../../api/_lib/week.js";
 
 const KEY = "thuis:werkweek";
 let cache;
@@ -20,7 +20,33 @@ export function setWeek(patch) {
   next.destOn = Object.fromEntries(Object.entries(next.destOn || {}).filter(([d]) => d >= nlDate()));
   cache = next;
   localStorage.setItem(KEY, JSON.stringify(next));
+  localStorage.setItem(AT, String(Date.now()));
   subs.forEach((f) => f());
+  push();
+}
+
+// Server-kopie (voor de wekker en later HA). Laatste wijziging wint; mislukt stil als je niet ingelogd bent.
+const AT = "thuis:werkweek:at";
+let pushT;
+function push() {
+  clearTimeout(pushT);
+  pushT = setTimeout(() => postJson("/api/thuis/week", { week: read(), at: Number(localStorage.getItem(AT)) || Date.now() }).catch(() => {}), 800);
+}
+let synced;
+export function syncWeek() {
+  synced ||= getJson("/api/thuis/week")
+    .then((r) => {
+      const localAt = Number(localStorage.getItem(AT)) || 0;
+      if (r.week && r.at > localAt) {
+        cache = { ...WEEK_DEFAULT, ...r.week };
+        localStorage.setItem(KEY, JSON.stringify(cache));
+        localStorage.setItem(AT, String(r.at));
+        subs.forEach((f) => f());
+      } else if (localAt > r.at || !r.stored) push();
+      return r;
+    })
+    .catch(() => ({}));
+  return synced;
 }
 export function useWerkweek() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, read);
@@ -29,7 +55,8 @@ export function useWerkweek() {
 // Bestemming kiezen: voor één datum of elke week op die weekdag. Bewaart als favoriet.
 export function chooseDest(date, place, everyWeek) {
   setWeek((w) => {
-    const places = [place, ...(w.places || []).filter((p) => p.id !== place.id)].slice(0, 8);
+    if (!place) { const destOn = { ...w.destOn }; delete destOn[date]; return { destOn }; }
+    const places = place.home ? w.places || [] : [place, ...(w.places || []).filter((p) => p.id !== place.id)].slice(0, 8);
     if (everyWeek) {
       const destOn = { ...w.destOn };
       delete destOn[date];
@@ -41,13 +68,18 @@ export function chooseDest(date, place, everyWeek) {
 
 // Eerstvolgende werkdagen vanaf nu (een dag telt niet meer zodra het vertrek voorbij is).
 // travel: { [date]: {min, km} } uit Google; anders `fallback` minuten.
-export function upcoming(week, travel, fallback, count = 5, nowMin) {
+// Thuiswerkdagen tellen alleen mee met withHome (werkweek-lijst); planner en wekker slaan ze over.
+export function upcoming(week, travel, fallback, count = 5, nowMin, withHome = false) {
   const today = nlDate();
   const out = [];
   for (let i = 0; i < 21 && out.length < count; i++) {
     const date = addDays(today, i);
     if (!isWorkday(week, date)) continue;
     const dest = destFor(week, date);
+    if (dest?.home) {
+      if (withHome) out.push({ date, dayOffset: i, dest, home: true });
+      continue;
+    }
     const t = dest ? travel?.[date] : null;
     const p = dayPlan(week, t?.min ?? fallback);
     if (i === 0 && nowMin != null && nowMin >= toMin(p.depart)) continue;

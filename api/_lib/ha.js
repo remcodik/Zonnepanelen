@@ -5,12 +5,13 @@
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
 import { allEntities, ALLOWED_SERVICES } from './thuis-config.js';
+import { getMap, toActual, reverse } from './entitymap.js';
 
 export function haConfigured() {
   return Boolean(process.env.HA_URL && process.env.HA_TOKEN);
 }
 
-async function haFetch(path, init = {}) {
+export async function haFetch(path, init = {}) {
   const base = process.env.HA_URL.replace(/\/+$/, '');
   let r;
   try {
@@ -30,12 +31,14 @@ async function haFetch(path, init = {}) {
 // Alleen de entiteiten uit thuis-config.js, compact.
 export async function getStates() {
   const wanted = allEntities();
-  const list = await haFetch('/api/states');
+  const [list, map] = await Promise.all([haFetch('/api/states'), getMap()]);
+  const rev = reverse(map);
   const states = {};
   for (const s of list) {
-    if (!wanted.has(s.entity_id)) continue;
+    const id = rev[s.entity_id] || s.entity_id; // terug naar de naam die de app kent
+    if (!wanted.has(id)) continue;
     const a = s.attributes || {};
-    states[s.entity_id] = {
+    states[id] = {
       state: s.state,
       unit: a.unit_of_measurement,
       brightness: a.brightness,
@@ -71,5 +74,6 @@ export async function callService(domain, service, entityIds, data = {}) {
     if (!Number.isFinite(v) || v < 50 || v > 100) throw new HttpError(400, 'Laadlimiet moet tussen 50 en 100% liggen');
     clean.value = v;
   }
-  return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids, ...clean }) });
+  const map = await getMap();
+  return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
 }

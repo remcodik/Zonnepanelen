@@ -23,15 +23,15 @@ export const POWER = {
 export const LAMPS = [
   { id: 'achter_l', name: 'Achter L', room: 'Tuin', x: 12.2, y: 8.5, type: 'color', entities: ['light.achter_l'] },
   { id: 'achter_r', name: 'Achter R', room: 'Tuin', x: 41.7, y: 8.5, type: 'color', entities: ['light.achter_r'] },
-  { id: 'go', name: 'Hue Go', room: 'Aanbouw', x: 44.8, y: 18.5, type: 'color', entities: ['light.hue_go_1'] },
-  { id: 'eettafel', name: 'Eettafel', room: 'Aanbouw', x: 26.1, y: 24.5, type: 'color', entities: ['light.eettafel'] },
+  { id: 'go', name: 'Hue Go', room: 'Eethoek', x: 44.8, y: 18.5, type: 'color', entities: ['light.hue_go_1'] },
+  { id: 'eettafel', name: 'Eettafel', room: 'Eethoek', x: 26.1, y: 24.5, type: 'color', entities: ['light.eettafel'] },
   { id: 'keuken', name: 'Keuken', room: 'Keuken · 4 lampen', x: 58.7, y: 38.3, type: 'plug', entities: ['light.hue_smart_plug_1'] },
   {
-    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'white',
+    id: 'spots_w', name: 'Eethoek spots', room: 'Keuken · 4 spots', x: 19.1, y: 41.4, type: 'white', memberLabel: 'Spot',
     entities: ['light.hue_white_spot_1', 'light.hue_white_spot_2', 'light.hue_white_spot_3', 'light.hue_white_spot_4'],
   },
   {
-    id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color',
+    id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color', memberLabel: 'Spot',
     entities: ['light.hue_color_spot_1', 'light.hue_color_spot_2', 'light.hue_color_spot_3', 'light.hue_color_spot_4'],
   },
   { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'color', entities: ['light.gang'] },
@@ -116,4 +116,25 @@ export function allEntities() {
   Object.values(DAILY).forEach((e) => out.add(e));
   out.add('script.alles_uit');
   return out;
+}
+
+// Bronnen voor de aansluit-checklist: welke entiteiten bij welke stap horen,
+// met een leesbaar label. Volgorde = volgorde van koppelen.
+const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeState: 'Laadstatus', climate: 'Airco/voorverwarmen', limit: 'Laadlimiet', charging: 'Laden aan/uit', lock: 'Slot', doors: 'Deuren', windows: 'Ramen', mileage: 'Kilometerstand', position: 'Locatie' };
+export function sourceGroups() {
+  return [
+    { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie, plus packages/bronnen.yaml uit het HA-pakket.', items: [
+      { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' }] },
+    { key: 'lampen', label: 'Lampen (Hue)', how: 'In HA: Philips Hue-integratie, knop op de Bridge indrukken.', items: [
+      ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name }))),
+      ...SCENES.map((s) => ({ e: s.entity, t: `Scène ${s.label}` })), { e: 'script.alles_uit', t: 'Script alles uit' }] },
+    { key: 'skoda', label: 'Škoda', how: 'In HA: integratie "Škoda" (HA 2026.11+), API-sleutel uit MyŠkoda > Profiel > Smart Home + VIN.', items: Object.entries(DEVICES.skoda).map(([k, e]) => ({ e, t: SKODA_NL[k] || k })) },
+    { key: 'laadpaal', label: 'Laadpaal (Alfen via Modbus)', how: 'Modbus TCP op de Alfen aan (installateur/E-Flux), dan Modbus-config in HA. Pas daarna stuurt het laadplan de paal echt.', items: [{ e: POWER.auto, t: 'Laadpaal vermogen' }] },
+    { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, SmartThings (vaatwasser).', items: [
+      { e: DEVICES.presence, t: 'Aanwezigheid' }, { e: DEVICES.roomba.vacuum, t: 'Roomba' }, { e: DEVICES.tv.player, t: 'Samsung TV' },
+      { e: DEVICES.vaat.state, t: 'Vaatwasser status' }, { e: DEVICES.vaat.remote, t: 'Vaatwasser op afstand' }, { e: DEVICES.ipad.battery, t: 'iPad accu' }] },
+    { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
+      { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
+    { key: 'regels', label: 'Slimme regels', how: 'Komen mee met het HA-pakket (packages/), na installatie aanwezig.', items: RULES.map((r) => ({ e: r.entity, t: r.t })) },
+  ];
 }

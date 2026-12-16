@@ -1,3 +1,4 @@
+import { BeforeAfter } from "../viz.jsx";
 // Verbanden — nu nog voorbeelddata (zelfde als het ontwerp). Later uit de
 // HA-historie: zon/verbruik per uur, gas per dag, nachtminimum, laadsessies.
 const X = (h) => ((h / 24) * 318).toFixed(1), Y = (kw) => (130 - (kw / 5) * 128).toFixed(1);
@@ -68,7 +69,7 @@ export default function Verbanden() {
           <span><i style={{ width: 10, height: 3, background: "var(--ink)" }} />verbruik</span>
           <span><i style={{ width: 10, background: "var(--car)", opacity: 0.5 }} />auto laadt</span>
         </div>
-        <p className="note"><b>Het verband:</b> laadt de auto rond het middaguur, dan stijgt het deel van je zon dat je zelf gebruikt van {dp.self0}% naar {dp.self}%. Na 1 januari is dat het verschil tussen terugleververgoeding en de volle stroomprijs.</p>
+        <BeforeAfter a={dp.self0} b={dp.self} la="zonder auto" lb="auto op zon" />
       </div>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>

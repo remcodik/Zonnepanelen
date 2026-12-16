@@ -9,6 +9,8 @@ import Inzicht from "./screens/Inzicht.jsx";
 import Laden from "./screens/Laden.jsx";
 import Huis from "./screens/Huis.jsx";
 import Wand from "./screens/Wand.jsx";
+import Koppelen from "./screens/Koppelen.jsx";
+import Sessies from "./screens/Sessies.jsx";
 
 const TABS = [
   ["nu", "Nu"],
@@ -20,7 +22,7 @@ const TABS = [
 
 function parseHash() {
   const [screen, sub] = location.hash.replace("#", "").split("/");
-  return { screen: screen || "nu", sub: sub || "zon" };
+  return { screen: screen || "nu", sub: sub || (screen === "inzicht" ? "zuinig" : "zon") };
 }
 
 function useClock() {
@@ -32,13 +34,13 @@ function useClock() {
   return now;
 }
 
-const wideMq = window.matchMedia("(min-width: 1100px)");
+const ipadMq = window.matchMedia("(min-width: 820px)");
 
 export default function App({ auth }) {
   const d = useThuis();
   const now = useClock();
   const [route, setRoute] = useState(parseHash);
-  const [wide, setWide] = useState(wideMq.matches);
+  const [ipad, setIpad] = useState(ipadMq.matches);
   const [dark, setDark] = useState(document.documentElement.classList.contains("dark"));
 
   useEffect(() => {
@@ -46,27 +48,90 @@ export default function App({ auth }) {
       setRoute(parseHash());
       window.scrollTo(0, 0);
     };
-    const onWide = () => setWide(wideMq.matches);
+    const onWide = () => setIpad(ipadMq.matches);
     window.addEventListener("hashchange", onHash);
-    wideMq.addEventListener("change", onWide);
+    ipadMq.addEventListener("change", onWide);
     return () => {
       window.removeEventListener("hashchange", onHash);
-      wideMq.removeEventListener("change", onWide);
+      ipadMq.removeEventListener("change", onWide);
     };
   }, []);
 
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
+  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
     setDark(!dark);
   };
 
-  if (route.screen === "wand" || (wide && route.screen === "nu")) return <Wand d={d} now={now} />;
+  // Wandmodus: schermvullend, zonder menu (iPad aan de muur). Tik op de klok om terug te gaan.
+  if (route.screen === "wand") return <Wand d={d} now={now} full onExit={() => go("nu")} />;
 
-  const title = TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const screen = (
+    <>
+      {d.errors.map((e) => (
+        <div key={e} className="banner err">
+          {e}
+        </div>
+      ))}
+      {d.ha.mode === "fout" && <div className="banner err">Home Assistant: {d.ha.error}. Ik laat voorbeelddata zien.</div>}
+      {route.screen === "nu" && (ipad ? <Wand d={d} now={now} /> : <Nu d={d} go={go} />)}
+      {route.screen === "lampen" && <Lampen d={d} ipad={ipad} />}
+      {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
+      {route.screen === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <Laden d={d} ipad={ipad} go={go} />)}
+      {route.screen === "huis" && (route.sub === "koppelen" ? <Koppelen d={d} go={go} /> : <Huis d={d} auth={auth} go={go} />)}
+    </>
+  );
+
+  // iPad: menu links, inhoud in kolommen. Geen opgerekte iPhone-weergave.
+  if (ipad) {
+    const cols = route.screen === "inzicht" || (route.screen === "huis" && route.sub !== "koppelen");
+    return (
+      <div className="ipad">
+        <aside className="side">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 10px" }}>
+            <img src="/thuis/icon-192.png?v=2" alt="" width="36" height="36" style={{ borderRadius: 9 }} />
+            <span style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-.02em" }}>Thuis</span>
+          </div>
+          <div style={{ padding: "18px 10px 8px", display: "flex", flexDirection: "column", gap: 2 }}>
+            <span className="num" style={{ fontSize: 44, fontWeight: 300, letterSpacing: "-.05em", lineHeight: 1 }}>{time(now)}</span>
+            <span className="mute" style={{ fontSize: 13 }}>{longDate(now)}</span>
+          </div>
+          <nav aria-label="Hoofdmenu" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {TABS.map(([k, label]) => (
+              <button key={k} className="side-btn" onClick={() => go(k)} aria-current={k === route.screen ? "page" : "false"}>
+                <Icon d={P[k]} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+            <button className="side-btn" onClick={() => go("wand")}>
+              <Icon d={P.nu} />
+              <span>Wandmodus</span>
+            </button>
+            <div style={{ display: "flex", gap: 8, padding: "0 6px" }}>
+              <button className="round" onClick={d.reload} aria-label="Ververs">
+                <Icon d={P.refresh} size={18} style={d.loading ? { animation: "spin 1s linear infinite" } : null} />
+              </button>
+              <button className="round" onClick={toggleTheme} aria-label="Wissel licht of donker">
+                {dark ? <Sun /> : <Moon />}
+              </button>
+            </div>
+          </div>
+        </aside>
+        <main className="ipad-main">
+          {route.screen !== "nu" && <h1 className="ipad-title">{title}</h1>}
+          <div className={cols ? "stack cols" : "stack"}>{screen}</div>
+        </main>
+        {d.toast && <div className="toast">{d.toast}</div>}
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <header className="top">
@@ -87,19 +152,7 @@ export default function App({ auth }) {
       </header>
 
       <main className="main">
-        <div className="stack">
-          {d.errors.map((e) => (
-            <div key={e} className="banner err">
-              {e}
-            </div>
-          ))}
-          {d.ha.mode === "fout" && <div className="banner err">Home Assistant: {d.ha.error}. Ik laat voorbeelddata zien.</div>}
-          {route.screen === "nu" && <Nu d={d} go={go} />}
-          {route.screen === "lampen" && <Lampen d={d} />}
-          {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
-          {route.screen === "laden" && <Laden d={d} />}
-          {route.screen === "huis" && <Huis d={d} auth={auth} />}
-        </div>
+        <div className="stack">{screen}</div>
       </main>
 
       <nav className="tabs" aria-label="Hoofdmenu">

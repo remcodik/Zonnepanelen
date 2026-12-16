@@ -1,6 +1,6 @@
 // Bestemming kiezen zoals in Google Maps: typ een bedrijfsnaam, kies een suggestie.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { chooseDest, searchPlaces, weekday } from "../werkweek.js";
+import { chooseDest, searchPlaces, weekday, HOME } from "../werkweek.js";
 
 const WD = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 
@@ -43,6 +43,17 @@ export default function DestPicker({ date, week, onClose }) {
         <button aria-pressed={!every} onClick={() => setEvery(false)}>Alleen deze dag</button>
         <button aria-pressed={every} onClick={() => setEvery(true)}>Elke {WD[weekday(date)]}</button>
       </div>
+      {q.trim().length < 3 && (
+        <button onClick={() => { chooseDest(date, HOME, every); onClose(); }} style={{ display: "flex", gap: 12, alignItems: "center", textAlign: "left", background: "transparent", border: 0, padding: "8px 2px", cursor: "pointer", color: "var(--ink)" }}>
+          <span style={{ width: 32, height: 32, flex: "none", borderRadius: 16, background: "color-mix(in srgb, var(--good) 20%, transparent)", color: "var(--good)", display: "grid", placeItems: "center" }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" /></svg>
+          </span>
+          <span style={{ display: "flex", flexDirection: "column" }}>
+            <b style={{ fontSize: 14, fontWeight: 500 }}>Thuiswerken</b>
+            <span className="mute" style={{ fontSize: 12 }}>Geen rit: geen voorverwarmen, geen wekker, laden op zon</span>
+          </span>
+        </button>
+      )}
       {q.trim().length < 3 && list.length > 0 && <span className="mute" style={{ fontSize: 11 }}>Favorieten</span>}
       {list.map((p) => (
         <button key={p.id} onClick={() => pick(p)} style={{ display: "flex", gap: 12, alignItems: "center", textAlign: "left", background: "transparent", border: 0, padding: "8px 2px", cursor: "pointer", color: "var(--ink)" }}>
