@@ -9,9 +9,14 @@ export function appKey() {
   return localStorage.getItem("appKey") || "";
 }
 
+function unauth(res, body) {
+  if (res.status === 401 && body.login) window.dispatchEvent(new Event("thuis:unauth"));
+}
+
 export async function getJson(path) {
   const res = await fetch(path, { headers: { "x-app-key": appKey() } });
   const body = await res.json().catch(() => ({}));
+  unauth(res, body);
   if (!res.ok) throw new Error(body.error || `Fout ${res.status}`);
   return body;
 }
@@ -23,8 +28,9 @@ export async function postJson(path, data) {
     body: JSON.stringify(data),
   });
   const body = await res.json().catch(() => ({}));
+  unauth(res, body);
   if (!res.ok) throw new Error(body.error || `Fout ${res.status}`);
   return body;
 }
 
-export const haService = (domain, service, entity_id, data) => postJson("/api/ha/service", { domain, service, entity_id, data });
+export const haService = (domain, service, entity_id, data) => postJson("/api/thuis/service", { domain, service, entity_id, data });

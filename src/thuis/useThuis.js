@@ -1,6 +1,6 @@
 // Eén datalaag voor de hele app.
 // - Echt nu al: Enphase (zon), historie, prijzen (EPEX), zonverwachting, tarieven.
-// - Via Home Assistant (/api/ha/state): live W, lampen, apparaten, regels.
+// - Via Home Assistant (/api/thuis/state): live W, lampen, apparaten, regels.
 //   Zonder HA geeft die "demo" en vult de app voorbeelddata in.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, haService } from "./api.js";
@@ -64,7 +64,7 @@ export function useThuis() {
 
   const loadHa = useCallback(async () => {
     try {
-      const r = await getJson("/api/ha/state");
+      const r = await getJson("/api/thuis/state");
       setHa(r);
       setOverride({});
     } catch (e) {

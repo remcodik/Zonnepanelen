@@ -1,0 +1,39 @@
+// Eén serverless functie voor de Thuis-app (Vercel Hobby staat max. 12 functies toe):
+//   /api/thuis/auth    GET status · POST {password} inloggen · DELETE uitloggen
+//   /api/thuis/state   live toestand uit Home Assistant (of { mode: 'demo' })
+//   /api/thuis/service iets schakelen in Home Assistant (alleen ingelogd)
+//   /api/thuis/travel  rijtijd per werkdag (Google Routes)
+//   /api/thuis/places  bestemming-suggesties (Google Places)
+import { sendError, HttpError } from '../_lib/enphase.js';
+import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
+import state from '../_lib/thuis/state.js';
+import service from '../_lib/thuis/service.js';
+import travel from '../_lib/thuis/travel.js';
+import places from '../_lib/thuis/places.js';
+
+async function auth(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (req.method === 'GET') return res.status(200).json({ required: loginRequired(), ok: isAuthed(req) });
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      await login(req, res, body.password);
+      return res.status(200).json({ required: true, ok: true });
+    }
+    if (req.method === 'DELETE') {
+      logout(res);
+      return res.status(200).json({ required: loginRequired(), ok: false });
+    }
+    throw new HttpError(405, 'Alleen GET, POST of DELETE');
+  } catch (err) {
+    return sendError(res, err);
+  }
+}
+
+const ROUTES = { auth, state, service, travel, places };
+
+export default async function handler(req, res) {
+  const fn = ROUTES[String(req.query?.fn || '')];
+  if (!fn) return res.status(404).json({ error: 'Onbekend' });
+  return fn(req, res);
+}

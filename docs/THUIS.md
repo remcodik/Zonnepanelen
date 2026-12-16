@@ -6,7 +6,15 @@ iPad-wandscherm (liggend ≥ 1100 px breed, of `/thuis/#wand`).
 
 ## Op het beginscherm zetten (iPhone)
 Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".
-Heb je `APP_ACCESS_KEY` gezet: open één keer `/thuis/?key=...`.
+
+## Inloggen
+Zet in Vercel (Production) `APP_PASSWORD` (lang, uniek) en deploy opnieuw. Vanaf dan:
+- vraagt de app om het wachtwoord (iPhone bewaart het in de sleutelhanger, Face ID vult in);
+- blijft een toestel 180 dagen ingelogd (HttpOnly-cookie, HMAC);
+- zijn HA-toestand, bediening, rijtijd en zoeken alleen ingelogd bereikbaar;
+- logt wachtwoord wijzigen iedereen uit. Max 10 foute pogingen per kwartier per IP.
+Zonder `APP_PASSWORD` werkt de app open in demo-modus en staat bediening uit.
+Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals ze waren.
 
 ## Wat is echt, wat is voorbeeld
 | Onderdeel | Bron | Nu |
@@ -23,13 +31,14 @@ Heb je `APP_ACCESS_KEY` gezet: open één keer `/thuis/?key=...`.
 ## Home Assistant koppelen
 1. HA draait op de Pi, met Nabu Casa (of Tailscale Funnel) zodat HA van buitenaf bereikbaar is.
 2. In HA: profiel > Beveiliging > Long-lived access token maken.
-3. In Vercel (alleen Production): `HA_URL`, `HA_TOKEN` en `APP_ACCESS_KEY`.
+3. In Vercel (alleen Production): `HA_URL`, `HA_TOKEN` en `APP_PASSWORD` (als dat er nog niet staat).
 4. Entity-namen controleren in `api/_lib/thuis-config.js`. Dat is het enige
    bestand met HA-namen; de server leest en schakelt alleen wat daar staat.
 
-`GET /api/ha/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
-`POST /api/ha/service` schakelt alleen als `APP_ACCESS_KEY` gezet is, en alleen
-toegestane acties op entiteiten uit de config.
+`GET /api/thuis/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
+`POST /api/thuis/service` schakelt alleen ingelogd, en alleen toegestane acties op
+entiteiten uit de config. Alle Thuis-endpoints zitten in één functie
+`api/thuis/[fn].js` (Vercel Hobby: max 12 functies).
 
 ## Skoda
 Officiële HA-integratie "Škoda" (HA 2026.11+, API-sleutel uit de MyŠkoda-app
@@ -52,8 +61,8 @@ Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 mi
 - Terugrekenen: vertrek = aankomst − rijtijd − marge; voorverwarmen en "laden klaar" daarvoor.
   De laadplanner plant laden klaar vóór het voorverwarmen.
 - Bestemming per dag (of elke week op die weekdag): typ een bedrijfsnaam, kies een suggestie
-  (`/api/places`, Google Places Autocomplete New). Gekozen plekken worden favorieten.
-- Rijtijd: `/api/travel` (Google Routes API, `TRAFFIC_AWARE`, vertrektijd = die dag op dat tijdstip).
+  (`/api/thuis/places`, Google Places Autocomplete New). Gekozen plekken worden favorieten.
+- Rijtijd: `/api/thuis/travel` (Google Routes API, `TRAFFIC_AWARE`, vertrektijd = die dag op dat tijdstip).
   Thuisadres staat alleen op de server (Redis `settings:route`, invullen op `/#instellingen`),
   een GET geeft het nooit terug. Cache per dag: 12 u (later), 3 u (komende 30 u), 15 min (laatste 2 u).
   Harde limiet 3.000 calls/maand per soort (gratis: 5.000 Routes Pro, 10.000 Autocomplete).

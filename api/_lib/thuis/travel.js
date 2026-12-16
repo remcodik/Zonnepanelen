@@ -1,9 +1,9 @@
-// GET /api/travel?arrive=07:30&q=2026-12-16:<placeId>,2026-12-17:<placeId>
+// GET /api/thuis/travel?arrive=07:30&q=2026-12-16:<placeId>,2026-12-17:<placeId>
 // Rijtijd thuis -> werk per werkdag, met het verwachte verkeer op dat tijdstip (Google Routes API).
 // Het thuisadres blijft op de server; het antwoord bevat alleen minuten en km.
-import { sendError, HttpError } from './_lib/enphase.js';
-import { getRoute, travelFor } from './_lib/route.js';
-import { checkAccess } from './_lib/access.js';
+import { sendError, HttpError } from '../enphase.js';
+import { getRoute, travelFor } from '../route.js';
+import { requireRead } from '../auth.js';
 
 // NL-tijd (YYYY-MM-DD + HH:MM) naar ms, met zomer-/wintertijd.
 export function nlTs(date, hhmm) {
@@ -16,7 +16,7 @@ export function nlTs(date, hhmm) {
 }
 
 export default async function handler(req, res) {
-  if (!checkAccess(req, res)) return;
+  if (!requireRead(req, res)) return;
   try {
     const route = await getRoute();
     if (!process.env.GOOGLE_MAPS_API_KEY || !route.home) {

@@ -56,7 +56,7 @@ export function upcoming(week, travel, fallback, count = 5, nowMin) {
   return out;
 }
 
-// Rijtijd per werkdag via /api/travel (Google, verwacht verkeer op dat tijdstip).
+// Rijtijd per werkdag via /api/thuis/travel (Google, verwacht verkeer op dat tijdstip).
 // Gedeelde cache in de module: kaart en planner vragen hetzelfde op, één verzoek.
 const tCache = new Map();
 const tSubs = new Set();
@@ -75,7 +75,7 @@ export function useTravel(week) {
     const hit = tCache.get(key);
     if (hit && (hit.p || Date.now() - hit.at < 10 * 60000)) return;
     const entry = { at: Date.now(), data: hit?.data };
-    entry.p = getJson(`/api/travel?arrive=${encodeURIComponent(week.arrive)}&q=${encodeURIComponent(q)}`)
+    entry.p = getJson(`/api/thuis/travel?arrive=${encodeURIComponent(week.arrive)}&q=${encodeURIComponent(q)}`)
       .then((r) => { entry.data = r; })
       .catch(() => {})
       .finally(() => { entry.p = null; entry.at = Date.now(); tSubs.forEach((f) => f()); });
@@ -88,5 +88,5 @@ export function useTravel(week) {
 
 // Suggesties zoals Google Maps; sessietoken bundelt de tikken van één zoekactie.
 export async function searchPlaces(q, session) {
-  return getJson(`/api/places?q=${encodeURIComponent(q)}&s=${session}`);
+  return getJson(`/api/thuis/places?q=${encodeURIComponent(q)}&s=${session}`);
 }

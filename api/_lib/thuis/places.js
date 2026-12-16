@@ -1,13 +1,13 @@
-// GET /api/places?q=bedrijfsnaam&s=<sessietoken>
+// GET /api/thuis/places?q=bedrijfsnaam&s=<sessietoken>
 // Suggesties zoals in Google Maps (Places Autocomplete, New), voorkeur rond je woonplaats.
 // Geeft alleen naam, omschrijving en place-id terug; de route rekent met dat id.
-import { sendError, HttpError } from './_lib/enphase.js';
-import { getSettings } from './_lib/settings.js';
-import { underCap } from './_lib/route.js';
-import { checkAccess } from './_lib/access.js';
+import { sendError, HttpError } from '../enphase.js';
+import { getSettings } from '../settings.js';
+import { underCap } from '../route.js';
+import { requireRead } from '../auth.js';
 
 export default async function handler(req, res) {
-  if (!checkAccess(req, res)) return;
+  if (!requireRead(req, res)) return;
   try {
     if (!process.env.GOOGLE_MAPS_API_KEY) return res.status(200).json({ configured: false, suggestions: [] });
     const q = String(req.query?.q || '').trim().slice(0, 80);
