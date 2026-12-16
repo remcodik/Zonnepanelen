@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { addDays, nlDate } from "./format.js";
 import { getJson, postJson } from "./api.js";
 import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday } from "../../api/_lib/week.js";
-export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan } from "../../api/_lib/week.js";
+export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan, HOME, isHomeDay } from "../../api/_lib/week.js";
 
 const KEY = "thuis:werkweek";
 let cache;
@@ -55,7 +55,8 @@ export function useWerkweek() {
 // Bestemming kiezen: voor één datum of elke week op die weekdag. Bewaart als favoriet.
 export function chooseDest(date, place, everyWeek) {
   setWeek((w) => {
-    const places = [place, ...(w.places || []).filter((p) => p.id !== place.id)].slice(0, 8);
+    if (!place) { const destOn = { ...w.destOn }; delete destOn[date]; return { destOn }; }
+    const places = place.home ? w.places || [] : [place, ...(w.places || []).filter((p) => p.id !== place.id)].slice(0, 8);
     if (everyWeek) {
       const destOn = { ...w.destOn };
       delete destOn[date];
@@ -67,13 +68,18 @@ export function chooseDest(date, place, everyWeek) {
 
 // Eerstvolgende werkdagen vanaf nu (een dag telt niet meer zodra het vertrek voorbij is).
 // travel: { [date]: {min, km} } uit Google; anders `fallback` minuten.
-export function upcoming(week, travel, fallback, count = 5, nowMin) {
+// Thuiswerkdagen tellen alleen mee met withHome (werkweek-lijst); planner en wekker slaan ze over.
+export function upcoming(week, travel, fallback, count = 5, nowMin, withHome = false) {
   const today = nlDate();
   const out = [];
   for (let i = 0; i < 21 && out.length < count; i++) {
     const date = addDays(today, i);
     if (!isWorkday(week, date)) continue;
     const dest = destFor(week, date);
+    if (dest?.home) {
+      if (withHome) out.push({ date, dayOffset: i, dest, home: true });
+      continue;
+    }
     const t = dest ? travel?.[date] : null;
     const p = dayPlan(week, t?.min ?? fallback);
     if (i === 0 && nowMin != null && nowMin >= toMin(p.depart)) continue;

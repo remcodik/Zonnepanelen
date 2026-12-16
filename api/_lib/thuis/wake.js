@@ -4,7 +4,7 @@
 // &format=json geeft de hele berekening. Werkt ook ingelogd (cookie) zonder sleutel.
 import { getJson, sendError, HttpError, nlDate, addDays } from '../enphase.js';
 import { isAuthed, loginRequired, wakeTokenValid } from '../auth.js';
-import { WEEK_DEFAULT, isWorkday, destFor, dayPlan, toMin, fromMin } from '../week.js';
+import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor, dayPlan, toMin, fromMin } from '../week.js';
 import { getRoute, travelFor } from '../route.js';
 import { nlTs } from './travel.js';
 import { WEEK_KEY } from './week.js';
@@ -17,7 +17,7 @@ export async function nextWake(now = Date.now()) {
   const today = nlDate(now);
   for (let i = 0; i < 2; i++) {
     const date = addDays(today, i);
-    if (!isWorkday(week, date)) continue;
+    if (!isWorkday(week, date) || isHomeDay(week, date)) continue;
     const dest = destFor(week, date);
     let travel = null;
     if (dest && route.home) {
