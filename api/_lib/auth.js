@@ -43,8 +43,18 @@ export function isAuthed(req) {
 }
 
 // Voor lezen: zonder inlog-eis open (zoals nu), met inlog-eis alleen ingelogd.
+// Sessie verlengen bij gebruik: een wandscherm dat elke dag aan staat logt nooit uit.
+function renew(req, res) {
+  const tok = readCookie(req);
+  const exp = Number(tok?.split('.')[0]);
+  if (!exp || exp - Date.now() > (DAYS - 30) * 86400000 || !res?.setHeader) return;
+  const next = Date.now() + DAYS * 86400000;
+  res.setHeader('Set-Cookie', cookie(`${next}.${sign(next)}`, DAYS * 86400));
+}
+
 export function requireRead(req, res) {
   if (!loginRequired() && !process.env.APP_ACCESS_KEY) return true;
+  if (sessionValid(req)) { renew(req, res); return true; }
   if (isAuthed(req)) return true;
   res.status(401).json({ error: 'Niet ingelogd', login: loginRequired() });
   return false;
