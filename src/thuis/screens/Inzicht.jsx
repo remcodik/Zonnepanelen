@@ -4,6 +4,7 @@ import Bars from "./Bars.jsx";
 import { kwh, euro, hh, dayLabel } from "../format.js";
 import { P, Icon } from "../icons.jsx";
 import Verbanden from "./Verbanden.jsx";
+import { Panelen, ZonWaarde } from "./ZonExtra.jsx";
 import Zuinig from "./Zuinig.jsx";
 import { DeltaBar, DeltaChip, PriceRange } from "../viz.jsx";
 
@@ -43,6 +44,9 @@ function Zon({ d }) {
           <Stat k={`${s.year} tot nu`} v={`${kwh(s.ytd, 0)} kWh`} s={diff != null ? `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}% vs ${s.prevYear}` : ""} sColor={diff != null && diff < 0 ? "var(--bad)" : "var(--good)"} />
         </div>
       </div>
+
+      <ZonWaarde d={d} />
+      <Panelen d={d} />
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <span className="mute" style={{ fontSize: 12 }}>Opbrengst</span>

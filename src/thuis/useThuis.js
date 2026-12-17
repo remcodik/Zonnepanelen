@@ -4,7 +4,7 @@
 //   Zonder HA geeft die "demo" en vult de app voorbeelddata in.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, haService } from "./api.js";
-import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY } from "../../api/_lib/thuis-config.js";
+import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } from "../../api/_lib/thuis-config.js";
 import { DEMO_LAMPS, DEMO_SCENES, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
 import { useScenes } from "./scenes.js";
@@ -338,8 +338,21 @@ export function useThuis() {
     };
   }, [live, states]);
 
+  // ---- Zon per omvormer (Envoy lokaal), meetstekkers, deurbelfoto's ----
+  const extra = useMemo(() => {
+    if (!live) return { inverters: null, meters: {}, doorbell: null };
+    const inverters = Object.entries(states)
+      .filter(([k]) => INVERTER_RE.test(k))
+      .map(([k]) => ({ id: k.replace("sensor.inverter_", ""), w: num(states, k) }))
+      .filter((x) => x.w != null);
+    const meters = Object.fromEntries(APPLIANCES.map((a) => [a.id, num(states, a.meter)]));
+    const fotos = states[DEVICES.deurbel.fotos];
+    return { inverters: inverters.length ? inverters : null, meters, doorbell: fotos ? { files: fotos.files || [] } : null };
+  }, [live, states]);
+
   return {
     ...core,
+    ...extra,
     car,
     carAction,
     daily,

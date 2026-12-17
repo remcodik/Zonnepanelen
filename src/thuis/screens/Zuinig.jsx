@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { solar } from "../derive.js";
 import { DeltaBar, Ring, DeltaChip, tone } from "../viz.jsx";
 import { euro, nf } from "../format.js";
+import Verbruik from "./Verbruik.jsx";
 
 const DEMO = {
   stroom: { cur: 2890, prev: 3080, unit: "kWh" },
@@ -93,6 +94,7 @@ export default function Zuinig({ d }) {
         <DeltaBar label="Sluipverbruik" pct={pL} goal={goal} demo={!live} base={`${DEMO.sluip.prev} W`} />
         <DeltaBar label="Zonne-opbrengst" pct={zonPct} better="higher" base={`${s.prevYear}`} />
       </div>
+      <Verbruik d={d} />
     </>
   );
 }

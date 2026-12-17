@@ -4,7 +4,7 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES } from './thuis-config.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE } from './thuis-config.js';
 import { getMap, toActual, reverse } from './entitymap.js';
 
 export function haConfigured() {
@@ -36,7 +36,7 @@ export async function getStates() {
   const states = {};
   for (const s of list) {
     const id = rev[s.entity_id] || s.entity_id; // terug naar de naam die de app kent
-    if (!wanted.has(id)) continue;
+    if (!wanted.has(id) && !INVERTER_RE.test(id)) continue;
     const a = s.attributes || {};
     states[id] = {
       state: s.state,
@@ -52,6 +52,7 @@ export async function getStates() {
       friendly_name: a.friendly_name,
       days: a.days_until ?? a.days,
       changed: s.last_changed,
+      files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
   return states;
