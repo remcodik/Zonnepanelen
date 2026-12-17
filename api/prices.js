@@ -3,18 +3,9 @@
 // Bron: EnergyZero (gratis, geen sleutel). Cache 1 uur in Redis.
 import { getJson, setJson, nlDate, addDays, sendError } from './_lib/enphase.js';
 import { checkAccess } from './_lib/access.js';
+import { nlMidnightUtc } from './_lib/nltime.js';
 
 const MAX_AGE_MS = 60 * 60 * 1000;
-
-// Start van een NL-datum in UTC (houdt rekening met zomer-/wintertijd).
-function nlMidnightUtc(date) {
-  for (const off of [1, 2]) {
-    const t = new Date(`${date}T00:00:00Z`).getTime() - off * 3600000;
-    const local = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
-    if (local.startsWith(date) && local.endsWith('00')) return new Date(t);
-  }
-  return new Date(`${date}T00:00:00Z`);
-}
 
 async function pricesFor(date) {
   const key = `prices:${date}`;

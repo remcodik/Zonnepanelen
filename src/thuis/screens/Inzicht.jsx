@@ -6,6 +6,7 @@ import { P, Icon } from "../icons.jsx";
 import Verbanden from "./Verbanden.jsx";
 import { Panelen, ZonWaarde } from "./ZonExtra.jsx";
 import Zuinig from "./Zuinig.jsx";
+import Dynamisch from "./Dynamisch.jsx";
 import { DeltaBar, DeltaChip, PriceRange } from "../viz.jsx";
 
 const SUBS = [
@@ -201,7 +202,8 @@ function Prijzen({ d }) {
           </div>
         </div>
       )}
-      <p className="note">Je hebt een vast contract: deze uurprijzen (EPEX via EnergyZero) zijn ter info en voor slim laden.</p>
+      <Dynamisch />
+      <p className="note">Je hebt een vast contract: deze uurprijzen (EPEX via EnergyZero) zijn ter info, voor slim laden en voor de vergelijking hierboven.</p>
     </>
   );
 }

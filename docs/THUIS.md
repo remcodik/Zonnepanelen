@@ -27,6 +27,7 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
 | Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, agenda, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
 | Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik) | HA-historie | voorbeeld |
+| Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
 
 ## Home Assistant koppelen
 1. HA draait op de Pi, met Nabu Casa (of Tailscale Funnel) zodat HA van buitenaf bereikbaar is.
@@ -110,3 +111,16 @@ eigen van/tot), totalen (kWh, laadtijd, vergoeding volgens het laadtarief dat op
 Bronnen (`/api/thuis/sessions`): `demo` zolang er niets is; `import` zodra je een CSV uit het E-Flux-portaal
 inleest (kolommen worden herkend op naam: start/gestart, eind/gestopt, kWh/energie, bedrag, laadpas; dubbele
 starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home Assistant de Alfen via Modbus leest.
+
+## Vast of dynamisch (schaduwberekening)
+`GET /api/thuis/dynamisch` geeft per maand (12 maanden t/m nu) sommen; de app rekent de bedragen
+(`src/thuis/dynamisch.js`), zodat opslag (1/2/3 ct) en scenario in de app te kiezen zijn.
+- Dynamisch = EPEX (EnergyZero, excl. btw) × 1,21 + opslag + energiebelasting (incl. btw: 2026 € 0,1108, 2027 € 0,1065).
+- "Zoals 2026": saldering per jaar (overschot krijgt alleen terugleververgoeding; bij dynamisch geen belastingteruggave over het overschot).
+- "Vanaf 2027": zelfde uren zonder saldering, vast met het tarief dat op 1-1-2027 geldt (Instellingen), teruglevering dynamisch = uurprijs.
+- Slim laden: net-deel van elke laadsessie in de goedkoopste uren binnen 14 uur na de start (11 kW).
+- Alleen kosten per kWh; vaste kosten, netbeheer en heffingskorting tellen niet mee.
+- Verbruik per uur: met `HA_URL`/`HA_TOKEN` via de HA-websocket (`recorder/statistics_during_period`, uur, `change`) van
+  `METER.import`/`METER.export` in `api/_lib/thuis-config.js` (HomeWizard-tellers; naam aan te passen via de koppeltabel).
+  Hele maanden komen in Redis (`meter:YYYY-MM`), EPEX ook (`epex:YYYY-MM`). Zonder HA: huisprofiel (~3.100 kWh/jr) + echte
+  Enphase-dagopbrengst + laadsessies.
