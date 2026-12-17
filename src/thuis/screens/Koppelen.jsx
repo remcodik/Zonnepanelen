@@ -69,6 +69,7 @@ export default function Koppelen({ d, go }) {
   };
   if (err) return <div className="banner err">{err}</div>;
   if (!data) return <div className="card mute">Even kijken wat er al staat…</div>;
+  if (!Array.isArray(data.groups) || !Array.isArray(data.steps)) return <div className="banner err">Kon de checklist niet laden.</div>;
 
   const ents = data.groups.flatMap((g) => g.items);
   const stepsOk = data.steps.filter((s) => s.ok).length;
@@ -81,7 +82,7 @@ export default function Koppelen({ d, go }) {
 
   return (
     <>
-      <button onClick={() => go("huis")} style={{ alignSelf: "flex-start", background: "transparent", border: 0, padding: "2px 0", color: "var(--grid)", font: "inherit", fontSize: 15, cursor: "pointer" }}>‹ Huis</button>
+      <button onClick={() => go("instellingen")} style={{ alignSelf: "flex-start", background: "transparent", border: 0, padding: "2px 0", color: "var(--grid)", font: "inherit", fontSize: 15, cursor: "pointer" }}>‹ Instellingen</button>
       <div className="card" style={{ display: "flex", gap: 18, alignItems: "center" }}>
         <Ring done={done} total={total} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>

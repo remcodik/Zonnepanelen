@@ -259,3 +259,10 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .set-in{height:42px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;width:100%;min-width:0}
 .set-in:focus{outline:2px solid var(--grid);outline-offset:1px}
 .pill:disabled{opacity:.5;cursor:default}
+
+/* Instellingen-menu */
+.set-sec{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding:6px 6px 0}
+.set-group{padding:4px 0!important;display:flex;flex-direction:column}
+.set-item{display:flex;align-items:center;gap:14px;padding:12px 18px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.set-item+.set-item{border-top:1px solid var(--line)}
+.set-ico{width:36px;height:36px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:17px;color:var(--ink)}

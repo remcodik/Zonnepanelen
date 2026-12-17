@@ -9,7 +9,6 @@ import Inzicht from "./screens/Inzicht.jsx";
 import Laden from "./screens/Laden.jsx";
 import Huis from "./screens/Huis.jsx";
 import Wand from "./screens/Wand.jsx";
-import Koppelen from "./screens/Koppelen.jsx";
 import Sessies from "./screens/Sessies.jsx";
 import Instellingen from "./screens/Instellingen.jsx";
 
@@ -21,9 +20,16 @@ const TABS = [
   ["huis", "Huis"],
 ];
 
+const Gear = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+);
+
 function parseHash() {
   const [screen, sub] = location.hash.replace("#", "").split("/");
-  return { screen: screen || "nu", sub: sub || (screen === "inzicht" ? "zuinig" : "zon") };
+  // oude adressen huis/instellingen en huis/koppelen wijzen naar het nieuwe Instellingen
+  if (screen === "huis" && sub === "instellingen") return { screen: "instellingen", sub: "menu" };
+  if (screen === "huis" && sub === "koppelen") return { screen: "instellingen", sub: "koppelen" };
+  return { screen: screen || "nu", sub: sub || (screen === "inzicht" ? "zuinig" : screen === "instellingen" ? "menu" : "zon") };
 }
 
 function useClock() {
@@ -66,7 +72,8 @@ export default function App({ auth }) {
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
-  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : route.screen === "huis" && route.sub === "instellingen" ? "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const SET_T = { menu: "Instellingen", tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten" };
+  const title = route.screen === "instellingen" ? SET_T[route.sub] || "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
@@ -90,13 +97,14 @@ export default function App({ auth }) {
       {route.screen === "lampen" && <Lampen d={d} ipad={ipad} />}
       {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
       {route.screen === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <Laden d={d} ipad={ipad} go={go} />)}
-      {route.screen === "huis" && (route.sub === "koppelen" ? <Koppelen d={d} go={go} /> : route.sub === "instellingen" ? <Instellingen d={d} go={go} /> : <Huis d={d} auth={auth} go={go} />)}
+      {route.screen === "huis" && <Huis d={d} auth={auth} go={go} />}
+      {route.screen === "instellingen" && <Instellingen d={d} go={go} sub={route.sub} auth={auth} theme={{ dark, toggle: toggleTheme }} />}
     </>
   );
 
   // iPad: menu links, inhoud in kolommen. Geen opgerekte iPhone-weergave.
   if (ipad) {
-    const cols = route.screen === "inzicht" || (route.screen === "huis" && route.sub !== "koppelen" && route.sub !== "instellingen");
+    const cols = route.screen === "inzicht" || route.screen === "huis";
     return (
       <div className="ipad">
         <aside className="side">
@@ -117,6 +125,10 @@ export default function App({ auth }) {
             ))}
           </nav>
           <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+            <button className="side-btn" onClick={() => go("instellingen")} aria-current={route.screen === "instellingen" ? "page" : "false"}>
+              <Gear />
+              <span>Instellingen</span>
+            </button>
             <button className="side-btn" onClick={() => go("wand")}>
               <Icon d={P.nu} />
               <span>Wandmodus</span>
@@ -156,8 +168,8 @@ export default function App({ auth }) {
           <button className="round" onClick={d.reload} aria-label="Ververs">
             <Icon d={P.refresh} size={18} style={d.loading ? { animation: "spin 1s linear infinite" } : null} />
           </button>
-          <button className="round" onClick={toggleTheme} aria-label="Wissel licht of donker">
-            {dark ? <Sun /> : <Moon />}
+          <button className="round" onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={route.screen === "instellingen"}>
+            <Gear />
           </button>
         </div>
       </header>

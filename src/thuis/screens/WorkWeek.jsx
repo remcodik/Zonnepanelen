@@ -71,9 +71,11 @@ function QuickDest({ n, week, onMore }) {
   );
 }
 
-export default function WorkWeek({ d }) {
+// setup = Instellingen › Werkweek en wekker: werkdagen, tijd en marges.
+// Zonder setup (Laden): wat er deze week gebeurt, bestemming per dag, vrij en vakantie.
+export default function WorkWeek({ d, setup, go }) {
   const week = useWerkweek();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!setup);
   const [picking, setPicking] = useState(null);
   const tr = useTravel(week);
   const [arr, setArr] = useState(toMin(week.arrive));
@@ -94,10 +96,12 @@ export default function WorkWeek({ d }) {
             {!week.on ? "Uit" : first ? `${dayName(first.date, first.dayOffset)}: vertrek ${first.depart}` : "Geen werkdagen gepland"}
           </span>
         </div>
-        <button className="switch" aria-label="Werkweek aan" aria-pressed={week.on} onClick={() => setWeek({ on: !week.on })}><span /></button>
+        {setup ? <button className="switch" aria-label="Werkweek aan" aria-pressed={week.on} onClick={() => setWeek({ on: !week.on })}><span /></button>
+          : go && <button className="badge" style={{ border: 0, cursor: "pointer" }} onClick={() => go("instellingen", "werk")}>Rooster</button>}
       </div>
 
-      {week.on && first && (
+      {!setup && !week.on && go && <button className="pill" onClick={() => go("instellingen", "werk")}>Werkweek aanzetten</button>}
+      {!setup && week.on && first && (
         <>
           <Timeline p={first} />
           <p className="note" style={{ fontSize: 13 }}>
@@ -110,7 +114,7 @@ export default function WorkWeek({ d }) {
         </>
       )}
 
-      {week.on && (
+      {week.on && setup && (
         <>
           <div className="seg" role="group" aria-label="Werkdagen" style={{ gridTemplateColumns: "repeat(7,minmax(0,1fr))" }}>
             {ORDER.map((i) => (
@@ -131,6 +135,10 @@ export default function WorkWeek({ d }) {
               onTouchEnd={() => setWeek({ arrive: fromMin(arr) })} />
             <div className="ticks"><span>06</span><span>07</span><span>08</span><span>09</span><span>10</span></div>
           </div>
+        </>
+      )}
+      {week.on && !setup && (
+        <>
 
           <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--line)" }}>
             {next.map((n) => (
@@ -175,7 +183,11 @@ export default function WorkWeek({ d }) {
             </div>
           </div>
 
-          <button className="badge" style={{ border: 0, cursor: "pointer" }} onClick={() => setOpen(!open)}>{open ? "Minder" : "Marges aanpassen"}</button>
+          <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>De laadplanner hierboven volgt dit rooster. Werkdagen, aankomsttijd en marges stel je in bij Instellingen › Werkweek en wekker.</span>
+        </>
+      )}
+      {week.on && setup && (
+        <>
           {open && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <Pick label="Marge op reistijd" value={week.buffer} options={[0, 5, 10, 15, 20]} onChange={(v) => setWeek({ buffer: v })} />
@@ -184,7 +196,7 @@ export default function WorkWeek({ d }) {
               <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Advies: 10 min marge, 15 min verwarmen rond 0–5 °C en 20–30 min bij vorst of ijs op de ruiten. Laden 15 min eerder klaar geeft de paal speling als het plan uitloopt.</span>
             </div>
           )}
-          <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>De laadplanner hierboven volgt dit rooster. Automatisch voorverwarmen en de paal aansturen gebeurt zodra Home Assistant draait; tot dan rekent de app alleen.</span>
+          <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>De laadplanner in Laden volgt dit rooster. Automatisch voorverwarmen en de paal aansturen gebeurt zodra Home Assistant draait; tot dan rekent de app alleen.</span>
         </>
       )}
     </div>

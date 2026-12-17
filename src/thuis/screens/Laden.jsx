@@ -66,15 +66,15 @@ export default function Laden({ d, ipad, go }) {
     return (
       <div className="two">
         <div className="col">{carCard}<PlanCard d={d} ctx={ctx} /></div>
-        <div className="col"><WorkWeek d={d} /><Wekker d={d} />{extra}</div>
+        <div className="col"><WorkWeek d={d} go={go} /><Wekker d={d} go={go} />{extra}</div>
       </div>
     );
   return (
     <>
       {carCard}
       <PlanCard d={d} ctx={ctx} />
-      <WorkWeek d={d} />
-      <Wekker d={d} />
+      <WorkWeek d={d} go={go} />
+      <Wekker d={d} go={go} />
       {extra}
     </>
   );
