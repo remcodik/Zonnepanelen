@@ -101,6 +101,7 @@ export function ZonWaarde({ d }) {
           <div style={{ display: "flex", gap: 3 }}>
             {hrs.map((h) => <span key={h.hour} className="num mute" style={{ flex: 1, textAlign: "center", fontSize: 9 }}>{h.hour % 3 === 0 ? hh(h.hour) : ""}</span>)}
           </div>
+          <span className="mute" style={{ fontSize: 11 }}>Verwachte kWh per uur. Fel = de beste uren, piek ~{nf(peak.kwh, 1)} kWh om {hh(peak.hour)}:00.</span>
         </>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: 13, lineHeight: 1.45 }}>

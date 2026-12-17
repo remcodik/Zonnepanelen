@@ -82,6 +82,7 @@ export default function Verbanden() {
           <path d={fit} fill="none" style={{ stroke: "var(--gas)" }} strokeWidth="2" strokeDasharray="5 4" />
           {pts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="4" style={{ fill: "var(--gas)" }} opacity=".75" />)}
           <text x="26" y="12" fontSize="10" textAnchor="end" style={{ fill: "var(--mute)" }}>8</text>
+          <text x="36" y="14" fontSize="10" style={{ fill: "var(--mute)" }}>m³ gas per dag</text>
           <text x="26" y="153" fontSize="10" textAnchor="end" style={{ fill: "var(--mute)" }}>0</text>
           <text x="30" y="166" fontSize="10" style={{ fill: "var(--mute)" }}>−5 °C</text>
           <text x="173" y="166" fontSize="10" textAnchor="middle" style={{ fill: "var(--mute)" }}>7,5 °C</text>
@@ -135,6 +136,7 @@ export default function Verbanden() {
           <span><i style={{ background: "var(--gas)" }} />gas</span>
           <span><i style={{ background: "var(--grid)" }} />stroom</span>
           <span>laden: vergoed, niet meegeteld</span>
+          <span>stroom onder de lijn = je kreeg geld terug</span>
         </div>
         <p className="note">In de zomer zakt stroom onder nul: je levert meer terug dan je gebruikt. Vanaf 2027 verdwijnt dat voordeel grotendeels.</p>
       </div>
