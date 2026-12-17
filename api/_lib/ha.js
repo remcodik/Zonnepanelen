@@ -79,3 +79,48 @@ export async function callService(domain, service, entityIds, data = {}) {
   const map = await getMap();
   return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
 }
+
+// Uurstatistieken (long-term statistics) via de HA-websocket: één aanroep geeft
+// per uur de toename van een kWh-teller, ook maanden terug. Werkt ook via
+// Nabu Casa en Tailscale Funnel. Geeft { [entity]: [{ start, change }] }.
+export async function haStatistics(entityIds, startMs, endMs) {
+  const map = await getMap();
+  const actual = entityIds.map((e) => toActual(map, e));
+  const url = `${process.env.HA_URL.replace(/\/+$/, '').replace(/^http/, 'ws')}/api/websocket`;
+  const result = await new Promise((resolve, reject) => {
+    let ws;
+    const timer = setTimeout(() => { try { ws?.close(); } catch { /* */ } reject(new HttpError(502, 'Home Assistant antwoordt niet (statistieken)')); }, 15000);
+    const done = (fn, v) => { clearTimeout(timer); try { ws.close(); } catch { /* */ } fn(v); };
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      return done(reject, new HttpError(502, 'Home Assistant niet bereikbaar'));
+    }
+    ws.onerror = () => done(reject, new HttpError(502, 'Home Assistant niet bereikbaar'));
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(String(ev.data));
+      if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: process.env.HA_TOKEN }));
+      else if (msg.type === 'auth_invalid') done(reject, new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)'));
+      else if (msg.type === 'auth_ok') {
+        ws.send(JSON.stringify({
+          id: 1,
+          type: 'recorder/statistics_during_period',
+          start_time: new Date(startMs).toISOString(),
+          end_time: new Date(endMs).toISOString(),
+          statistic_ids: actual,
+          period: 'hour',
+          types: ['change'],
+          units: { energy: 'kWh' },
+        }));
+      } else if (msg.type === 'result' && msg.id === 1) {
+        if (msg.success) done(resolve, msg.result || {});
+        else done(reject, new HttpError(502, `Home Assistant: ${msg.error?.message || 'statistieken mislukt'}`));
+      }
+    };
+  });
+  const out = {};
+  entityIds.forEach((e, i) => {
+    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), change: r.change }));
+  });
+  return out;
+}

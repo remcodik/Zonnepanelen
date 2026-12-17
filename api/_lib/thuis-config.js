@@ -17,6 +17,13 @@ export const POWER = {
   gasVandaag: 'sensor.gas_vandaag',
 };
 
+// Meterstanden (kWh-tellers van de HomeWizard P1) voor de vergelijking vast vs dynamisch.
+// De app leest hier de uurstatistieken van (verbruik/teruglevering per uur). [Gok]: standaardnamen.
+export const METER = {
+  import: 'sensor.p1_meter_energy_import',
+  export: 'sensor.p1_meter_energy_export',
+};
+
 // x/y in % van de plattegrond (zelfde ontwerp als het designconcept).
 // type: color (kleur + wittint) | ct (alleen wittint) | dim (alleen helderheid) | plug (aan/uit).
 // Echte entity-namen uit laptop-HA (16 dec). Wat een lamp kan, leest de app live uit HA
@@ -128,7 +135,7 @@ export const ALLOWED_SERVICES = {
 };
 
 export function allEntities() {
-  const out = new Set(Object.values(POWER));
+  const out = new Set([...Object.values(POWER), ...Object.values(METER)]);
   for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
   for (const s of SCENES) out.add(s.entity);
   out.add(DEVICES.presence);
@@ -146,7 +153,8 @@ const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeStat
 export function sourceGroups() {
   return [
     { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie, plus packages/bronnen.yaml uit het HA-pakket.', items: [
-      { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' }] },
+      { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' },
+      { e: METER.import, t: 'Teller afname (kWh)' }, { e: METER.export, t: 'Teller teruglevering (kWh)' }] },
     { key: 'lampen', label: 'Lampen (Hue)', how: 'In HA: Philips Hue-integratie, knop op de Bridge indrukken.', items: [
       ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name }))),
       ...SCENES.map((s) => ({ e: s.entity, t: `Scène ${s.label}` })), { e: 'script.alles_uit', t: 'Script alles uit' }] },
