@@ -34,13 +34,16 @@ function useClock() {
   return now;
 }
 
-const ipadMq = window.matchMedia("(min-width: 820px)");
+// iPad = breed én hoog genoeg. Een iPhone dwars is breed maar laag: die krijgt het wandscherm.
+const ipadMq = window.matchMedia("(min-width: 820px) and (min-height: 600px)");
+const phoneLandMq = window.matchMedia("(orientation: landscape) and (max-height: 520px)");
 
 export default function App({ auth }) {
   const d = useThuis();
   const now = useClock();
   const [route, setRoute] = useState(parseHash);
   const [ipad, setIpad] = useState(ipadMq.matches);
+  const [phoneLand, setPhoneLand] = useState(phoneLandMq.matches);
   const [dark, setDark] = useState(document.documentElement.classList.contains("dark"));
 
   useEffect(() => {
@@ -48,10 +51,12 @@ export default function App({ auth }) {
       setRoute(parseHash());
       window.scrollTo(0, 0);
     };
-    const onWide = () => setIpad(ipadMq.matches);
+    const onWide = () => { setIpad(ipadMq.matches); setPhoneLand(phoneLandMq.matches); };
     window.addEventListener("hashchange", onHash);
     ipadMq.addEventListener("change", onWide);
+    phoneLandMq.addEventListener("change", onWide);
     return () => {
+      phoneLandMq.removeEventListener("change", onWide);
       window.removeEventListener("hashchange", onHash);
       ipadMq.removeEventListener("change", onWide);
     };
@@ -68,6 +73,8 @@ export default function App({ auth }) {
   };
 
   // Wandmodus: schermvullend, zonder menu (iPad aan de muur). Tik op de klok om terug te gaan.
+  // iPhone dwars houden = wandscherm; weer rechtop = terug naar waar je was.
+  if (phoneLand && !ipad) return <Wand d={d} now={now} full onExit={() => {}} />;
   if (route.screen === "wand") return <Wand d={d} now={now} full onExit={() => go("nu")} />;
 
   const screen = (

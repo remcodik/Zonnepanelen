@@ -13,6 +13,21 @@ import { expectation, solarSeries, solarHeadline } from "../derive.js";
 import { power, kwh, euro, hh, time, longDate, nf } from "../format.js";
 
 const IDLE_MS = 90000;
+
+// iPhone dwars (~850x390): compacte tegels, minder grafieken op het overzicht.
+function useShort() {
+  const q = "(max-height: 520px)";
+  const [short, set] = useState(() => window.matchMedia(q).matches);
+  const [h, setH] = useState(window.innerHeight);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const f = () => { set(mq.matches); setH(window.innerHeight); };
+    mq.addEventListener("change", f);
+    window.addEventListener("resize", f);
+    return () => { mq.removeEventListener("change", f); window.removeEventListener("resize", f); };
+  }, []);
+  return [short, h];
+}
 const PERIODS = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"], ["jaar", "Jaar"]];
 
 function Tile({ cls, tag, onOpen, children }) {
@@ -48,6 +63,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
   const [scene, setScene] = useState(null);
   const [period, setPeriod] = useState("maand");
   const [touch, setTouch] = useState(0);
+  const [short, vh] = useShort();
 
   // Terug naar het overzicht na een tijdje niets doen (wandscherm).
   useEffect(() => {
@@ -110,9 +126,9 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
             <div><span style={{ color: "var(--grid)" }}>Net</span><b className="num">{n.v} {n.u}</b><small>{importing ? "afname" : "teruglevering"}</small></div>
             <div><span style={{ color: "var(--sunf)" }}>{s.year}</span><b className="num">{nf(s.ytd / 1000, 0)} kWh</b><small>{s.prevYtd ? `${s.ytd >= s.prevYtd ? "+" : ""}${Math.round(((s.ytd - s.prevYtd) / s.prevYtd) * 100)}% vs ${s.prevYear}` : "zon dit jaar"}</small></div>
           </div>
-          {s.all.length > 0 && (
+          {s.all.length > 0 && !short && (
             <div className="wv-trend">
-              <div className="wv-row"><span className="mute">Zon per maand</span>{month.kpi && <span className="num" style={{ color: month.kpi.pct >= 0 ? "var(--good)" : "var(--bad)", fontSize: 13 }}>{month.kpi.pct >= 0 ? "+" : "−"}{Math.abs(month.kpi.pct)}% {month.kpi.label}</span>}</div>
+              <div className="wv-row"><span className="mute">Zon per maand · <span style={{ fontSize: 11 }}>grijs = vorig jaar</span></span>{month.kpi && <span className="num" style={{ color: month.kpi.pct >= 0 ? "var(--good)" : "var(--bad)", fontSize: 13 }}>{month.kpi.pct >= 0 ? "+" : "−"}{Math.abs(month.kpi.pct)}% deze maand</span>}</div>
               <Bars bars={month.bars} height={64} fmt={(v) => (v == null ? "–" : `${kwh(v)} kWh`)} />
             </div>
           )}
@@ -120,7 +136,8 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
             <div className="wv-price">
               <div className="wv-row"><span className="mute">Stroomprijs nu</span><span style={{ color: "var(--grid)", fontSize: 12 }}>goedkoopst {pr.min.tomorrow ? "morgen " : ""}{hh(pr.min.hour)}:00 · {euro(pr.min.price)}</span></div>
               <span className="num wv-pnow">{pr.now ? euro(pr.now.price) : "–"}</span>
-              <PriceBars pr={pr} height={84} />
+              <PriceBars pr={pr} height={short ? 40 : 84} />
+              {!short && <span className="mute" style={{ fontSize: 11 }}>Per uur vandaag{pr.hasTomorrow ? " en morgen" : ""} · blauw = goedkoop, amber = duur, omrand = nu</span>}
             </div>
           )}
         </Tile>
@@ -128,20 +145,20 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
         <Tile cls="wv-auto" tag="🚗 Skoda" onOpen={() => open("auto")}>
           <p className="wv-concl">{plan.need < 0.5 ? <>Vol genoeg: <em>{nf(car.soc)}%</em>.</> : <>{hl.big.replace("Klaar om", "Klaar")} voor <em>{ctx.depLabel}</em>.</>}</p>
           <div className="wv-autorow">
-            <CarRing car={car} size={100} />
+            <CarRing car={car} size={short ? 66 : 100} />
             <div className="wv-kv">
               <div><span>Bereik</span><b className="num">{car.range != null ? `${nf(car.range)} km` : "–"}</b></div>
               <div><span>Zon</span><b className="num">{plan.sunShare}%</b></div>
               <div><span>Kabel</span><b>{car.plugged ? "erin" : "los"}</b></div>
             </div>
           </div>
-          <div className="wv-btns" onClick={(ev) => ev.stopPropagation()}>
+          {!short && <div className="wv-btns" onClick={(ev) => ev.stopPropagation()}>
             <button className={`wv-pill${car.climate ? " on" : ""}`} onClick={() => d.carAction("climate")}>{car.climate ? "Stop verwarmen" : "Voorverwarmen"}</button>
             <button className={`wv-pill${ctx.mode === "direct" ? " on" : ""}`} onClick={() => ctx.setMode(ctx.mode === "direct" ? "zon" : "direct")}>{ctx.mode === "direct" ? "Plan volgen" : "Nu vol"}</button>
-          </div>
+          </div>}
         </Tile>
 
-        <Tile cls="wv-morgen" tag="📅 Agenda">
+        <Tile cls="wv-morgen" tag="📅 Agenda" onOpen={() => open("agenda")}>
           <div className="wv-vrow"><span>Agenda</span><b>{agenda.start?.includes("T") ? agenda.start.split("T")[1].slice(0, 5) : agenda.start} {agenda.title}</b></div>
           <div className="wv-vrow"><span>Reistijd</span><b>{nf(reistijd.min)} min{wk ? ` · vertrek ${wk.depart}` : ""}</b></div>
           <div className="wv-vrow"><span>Laden klaar</span><b>{wk?.ready || time(ctx.readyBy)}</b></div>
@@ -151,10 +168,10 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
         <Tile cls="wv-lampen" tag="💡 Lampen" onOpen={() => open("lampen")}>
           <p className="wv-concl"><em>{countOn(d.lamps)}</em> van {countAll(d.lamps)} aan</p>
           <div className="wv-plan" onClick={(ev) => ev.stopPropagation()}>
-            <FloorPlan lamps={d.lamps} onPick={(id) => open("lampen", id)} maxHeight={430} />
+            <FloorPlan lamps={d.lamps} onPick={(id) => open("lampen", id)} maxHeight={short ? vh - 190 : 430} />
           </div>
           <div className="wv-btns" onClick={(ev) => ev.stopPropagation()}>
-            <button className="wv-pill" onClick={() => d.runScene("avond")}>Avond</button>
+            {!short && <button className="wv-pill" onClick={() => d.runScene("avond")}>Avond</button>}
             <button className="wv-pill" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button>
           </div>
         </Tile>
@@ -169,7 +186,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
       <Sheet tag="💡 Lampen · begane grond" cls="wv-lampen" now={now} onBack={back}>
         <div className="wv-body" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
           <div className="wv-panel" style={{ padding: 12, justifyContent: "center" }}>
-            <FloorPlan lamps={d.lamps} selId={selId} onPick={(id) => { setSel(selId === id ? null : id); setTouch((x) => x + 1); }} maxHeight={window.innerHeight - 130} maxWidth={560} />
+            <FloorPlan lamps={d.lamps} selId={selId} onPick={(id) => { setSel(selId === id ? null : id); setTouch((x) => x + 1); }} maxHeight={vh - (short ? 90 : 130)} maxWidth={560} />
           </div>
           <div className="wv-col">
             {lamp ? <LampPanel d={d} lamp={lamp} /> : <div className="wv-panel"><p className="mute" style={{ margin: 0, fontSize: 14 }}>Tik op een lamp in de plattegrond voor helderheid{d.lamps.some((l) => l.type === "color") ? ", kleur of wittint" : ""}. Lampen die alleen kunnen dimmen, krijgen alleen een helderheidsschuif.</p></div>}
@@ -188,7 +205,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
         <div className="wv-body" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1.25fr)" }}>
           <div className="wv-col">
             <div className="wv-panel" style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
-              <CarRing car={car} size={128} />
+              <CarRing car={car} size={short ? 84 : 128} />
               <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
                 <span style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em" }}>{hl.big}</span>
                 <span className="mute" style={{ fontSize: 13, lineHeight: 1.4 }}>{hl.small}</span>
@@ -214,6 +231,37 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
         </div>
       </Sheet>
     );
+  if (view === "agenda")
+    sheet = (
+      <Sheet tag="📅 Agenda · morgen" cls="wv-morgen" now={now} onBack={back}>
+        <div className="wv-body" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
+          <div className="wv-col">
+            <div className="wv-panel" style={{ gap: 4 }}>
+              <span className="mute" style={{ fontSize: 12 }}>Eerstvolgende afspraak{agenda.live ? "" : " · voorbeeld"}</span>
+              <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-.02em" }}>{agenda.start?.includes("T") ? agenda.start.split("T")[1].slice(0, 5) : agenda.start} {agenda.title}</span>
+            </div>
+            {wk && (
+              <div className="wv-steps">
+                <div><small>Laden klaar</small><b className="num">{wk.ready}</b></div>
+                <div><small>Voorverwarmen</small><b className="num">{wk.preheat}</b></div>
+                <div><small>Vertrek</small><b className="num">{wk.depart}</b></div>
+                <div><small>Op werk</small><b className="num">{wk.arrive}</b></div>
+              </div>
+            )}
+          </div>
+          <div className="wv-col">
+            <div className="wv-panel wv-kv" style={{ fontSize: 15, gap: 10 }}>
+              <div><span>Reistijd</span><b className="num">{nf(reistijd.min)} min</b></div>
+              <div><span>Vertrek</span><b>{ctx.depLabel}</b></div>
+              <div><span>Afval</span><b>{afvalText(afval)}</b></div>
+              <div><span>Regen</span><b>{r ? r.text : "–"}</b></div>
+              <div><span>Zon morgen</span><b className="num">{exp?.tomorrow != null ? `~${nf(exp.tomorrow, 0)} kWh` : "–"}</b></div>
+            </div>
+            <p className="mute" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>Vertrek en laadtijden komen uit je werkweek (Laden). De wekker gaat zoveel minuten vóór vertrek als je daar hebt ingesteld.</p>
+          </div>
+        </div>
+      </Sheet>
+    );
   if (view === "energie")
     sheet = (
       <Sheet tag="⚡ Energie · trends" cls="wv-energie" now={now} onBack={back}>
@@ -224,7 +272,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
               {PERIODS.map(([k, l]) => <button key={k} aria-pressed={period === k} onClick={() => setPeriod(k)}>{l}</button>)}
             </div>
             <p className="mute" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.4 }}>{series.text}</p>
-            <Bars bars={series.bars} height={Math.max(220, window.innerHeight - 420)} fmt={(v) => (v == null ? "–" : `${kwh(v)} kWh`)} showEvery={1} />
+            <Bars bars={series.bars} height={short ? 150 : Math.max(220, vh - 420)} fmt={(v) => (v == null ? "–" : `${kwh(v)} kWh`)} showEvery={1} />
             <div className="legend"><span><i style={{ background: "var(--sunf)" }} />{s.year}</span>{series.bars.some((b) => b.prev != null) && <span><i style={{ background: "var(--bar)" }} />vorig jaar</span>}</div>
           </div>
           <div className="wv-col">
@@ -240,7 +288,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
             {pr && (
               <div className="wv-panel" style={{ gap: 8, flex: 1 }}>
                 <div className="wv-row"><span className="mute" style={{ fontSize: 12 }}>Stroomprijs {pr.hasTomorrow ? "vandaag + morgen" : "vandaag"}</span><span className="num" style={{ fontSize: 13 }}>nu {pr.now ? euro(pr.now.price) : "–"}</span></div>
-                <div style={{ marginTop: "auto" }}><PriceBars pr={pr} height={Math.max(110, window.innerHeight - 560)} /></div>
+                <div style={{ marginTop: "auto" }}><PriceBars pr={pr} height={short ? 80 : Math.max(110, vh - 560)} /></div>
                 <span className="mute" style={{ fontSize: 12 }}>Blauw = goedkoop, amber = duur. Goedkoopst: {pr.min.tomorrow ? "morgen " : ""}{hh(pr.min.hour)}:00 ({euro(pr.min.price)}).</span>
               </div>
             )}
