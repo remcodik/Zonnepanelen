@@ -1,0 +1,117 @@
+// Instellingen in de Thuis-app: woonplaats, thuisadres en tarieven met ingangsdatum.
+// Zelfde opslag als het oude dashboard (/api/settings, Redis settings:v1), dus één plek:
+// wat je hier opslaat, gebruiken de app, het oude dashboard en Home Assistant.
+// Opslaan vraagt de pincode (env SETTINGS_PIN).
+import { useEffect, useState } from "react";
+import { postJson } from "../api.js";
+import { nlDate, euro } from "../format.js";
+
+const FIELDS = [
+  ["stroom", "Stroom", "€/kWh"],
+  ["terug", "Terug", "€/kWh, mag −"],
+  ["laad", "Laden", "€/kWh vergoed"],
+  ["gas", "Gas", "€/m³"],
+];
+const show = (v) => (v == null ? "" : String(v).replace(".", ","));
+const blank = () => ({ from: nlDate(), stroom: "", terug: "", laad: "", gas: "" });
+
+export default function Instellingen({ d, go }) {
+  const s = d.settings || {};
+  const [place, setPlace] = useState(s.place?.name || "");
+  const [home, setHome] = useState("");
+  const [rows, setRows] = useState(() => (s.tariffs || []).map((t) => ({ ...t, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  // Instellingen kwamen later binnen dan het scherm opende: alsnog invullen.
+  useEffect(() => {
+    if (!rows.length && s.tariffs?.length) setRows(s.tariffs.map((t) => ({ ...t, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
+    if (!place && s.place?.name) setPlace(s.place.name);
+  }, [s.tariffs, s.place]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const today = nlDate();
+  const sorted = [...rows].map((r, i) => ({ ...r, i })).sort((a, b) => (a.from < b.from ? -1 : 1));
+  const activeIdx = [...sorted].reverse().find((r) => r.from && r.from <= today)?.i;
+  const set = (i, k, v) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await postJson("/api/settings", { pin, place, home: home.trim() || undefined, tariffs: rows });
+      setMsg({ ok: true, t: "Opgeslagen. Het oude dashboard en Home Assistant gebruiken dezelfde tarieven." });
+      setHome("");
+      d.reload();
+    } catch (e) {
+      setMsg({ ok: false, t: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <span className="mute" style={{ fontSize: 12 }}>Nu geldig</span>
+        {activeIdx != null ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8, marginTop: 6 }}>
+            {FIELDS.map(([k, l]) => (
+              <div key={k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <span className="mute" style={{ fontSize: 11 }}>{l}</span>
+                <b className="num" style={{ fontSize: 16 }}>{rows[activeIdx][k] === "" ? "–" : euro(Number(String(rows[activeIdx][k]).replace(",", ".")), 3)}</b>
+              </div>
+            ))}
+          </div>
+        ) : <span style={{ fontSize: 14 }}>Nog geen tarief ingevuld.</span>}
+        <p className="note" style={{ marginTop: 8 }}>Eén plek voor je tarieven: de Thuis-app, het oude dashboard en Home Assistant lezen allemaal deze lijst. Een nieuwe regel geldt vanaf zijn datum, de oude blijft voor de periode daarvoor.</p>
+      </div>
+
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <h2 className="h2">Tarieven</h2>
+        {sorted.map((r) => (
+          <div key={r.i} className="set-row" style={{ border: r.i === activeIdx ? "1.5px solid var(--good)" : "1px solid var(--line)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label className="set-lbl" style={{ flex: 1 }}>
+                <span>Geldt vanaf{r.i === activeIdx ? <b style={{ color: "var(--good)" }}> · nu</b> : r.from > today ? <b style={{ color: "var(--sun)" }}> · toekomst</b> : null}</span>
+                <input className="set-in" type="date" value={r.from} onChange={(e) => set(r.i, "from", e.target.value)} />
+              </label>
+              <button className="pill" style={{ color: "var(--bad)", alignSelf: "flex-end" }} onClick={() => setRows((rs) => rs.filter((_, j) => j !== r.i))} aria-label="Regel verwijderen">Weg</button>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+              {FIELDS.map(([k, l, hint]) => (
+                <label key={k} className="set-lbl">
+                  <span>{l} <i>{hint}</i></span>
+                  <input className="set-in num" inputMode="decimal" placeholder="0,00" value={r[k]} onChange={(e) => set(r.i, k, e.target.value)} />
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+        <button className="pill" onClick={() => setRows((rs) => [...rs, blank()])}>+ Nieuw tarief (bijv. per 1 januari)</button>
+      </div>
+
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <h2 className="h2">Woonplaats en thuisadres</h2>
+        <label className="set-lbl">
+          <span>Woonplaats <i>voor zonverwachting en regen</i></span>
+          <input className="set-in" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Bemmel" />
+        </label>
+        <label className="set-lbl">
+          <span>Thuisadres <i>{s.route?.home ? "staat opgeslagen; leeg laten = zo houden" : "voor de reistijd"}</i></span>
+          <input className="set-in" value={home} onChange={(e) => setHome(e.target.value)} placeholder={s.route?.home ? "•••• (opgeslagen)" : "Straat 1, Plaats"} autoComplete="street-address" />
+        </label>
+      </div>
+
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <label className="set-lbl">
+          <span>Pincode <i>nodig om op te slaan</i></span>
+          <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
+        </label>
+        <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={save}>{busy ? "Opslaan…" : "Opslaan"}</button>
+        {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
+        <button className="mute" style={{ background: "none", border: 0, fontSize: 13, cursor: "pointer" }} onClick={() => go("huis")}>‹ Terug naar Huis</button>
+      </div>
+    </>
+  );
+}

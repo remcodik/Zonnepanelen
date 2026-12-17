@@ -251,3 +251,11 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
   .wv-steps b{font-size:15px}
   .wv-sheet .wv-concl{font-size:14px !important}
 }
+
+/* Instellingen */
+.set-row{border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.set-lbl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);min-width:0}
+.set-lbl i{font-style:normal;opacity:.75;font-size:11px}
+.set-in{height:42px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;width:100%;min-width:0}
+.set-in:focus{outline:2px solid var(--grid);outline-offset:1px}
+.pill:disabled{opacity:.5;cursor:default}

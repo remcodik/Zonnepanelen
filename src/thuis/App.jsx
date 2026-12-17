@@ -11,6 +11,7 @@ import Huis from "./screens/Huis.jsx";
 import Wand from "./screens/Wand.jsx";
 import Koppelen from "./screens/Koppelen.jsx";
 import Sessies from "./screens/Sessies.jsx";
+import Instellingen from "./screens/Instellingen.jsx";
 
 const TABS = [
   ["nu", "Nu"],
@@ -65,7 +66,7 @@ export default function App({ auth }) {
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
-  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const title = route.screen === "huis" && route.sub === "koppelen" ? "Aansluiten" : route.screen === "huis" && route.sub === "instellingen" ? "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
@@ -89,13 +90,13 @@ export default function App({ auth }) {
       {route.screen === "lampen" && <Lampen d={d} ipad={ipad} />}
       {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
       {route.screen === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <Laden d={d} ipad={ipad} go={go} />)}
-      {route.screen === "huis" && (route.sub === "koppelen" ? <Koppelen d={d} go={go} /> : <Huis d={d} auth={auth} go={go} />)}
+      {route.screen === "huis" && (route.sub === "koppelen" ? <Koppelen d={d} go={go} /> : route.sub === "instellingen" ? <Instellingen d={d} go={go} /> : <Huis d={d} auth={auth} go={go} />)}
     </>
   );
 
   // iPad: menu links, inhoud in kolommen. Geen opgerekte iPhone-weergave.
   if (ipad) {
-    const cols = route.screen === "inzicht" || (route.screen === "huis" && route.sub !== "koppelen");
+    const cols = route.screen === "inzicht" || (route.screen === "huis" && route.sub !== "koppelen" && route.sub !== "instellingen");
     return (
       <div className="ipad">
         <aside className="side">
