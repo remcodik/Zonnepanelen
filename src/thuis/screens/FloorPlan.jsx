@@ -57,7 +57,9 @@ export default function FloorPlan({ lamps, selId, onPick, maxWidth = 640, maxHei
           {lamps.map((l) => {
             const on = l.on && !l.off;
             const group = l.entities.length > 1;
-            const size = (group ? 40 : 34) * Math.max(1, k * 0.85);
+            // Bolletjes schalen mee met de plattegrond: klein op een kleine kaart, groter op het wandscherm.
+            const s = Math.min(1.4, Math.max(0.5, k));
+            const size = Math.round((group ? 40 : 34) * s);
             const style = {
               left: `${px(l.x)}%`,
               top: `${py(l.y)}%`,
@@ -66,14 +68,14 @@ export default function FloorPlan({ lamps, selId, onPick, maxWidth = 640, maxHei
               ...(l.off
                 ? { background: "var(--card)", border: "1.5px dashed var(--pm)" }
                 : on
-                  ? { background: l.c, border: "2px solid rgba(255,255,255,.9)", boxShadow: `0 0 0 4px ${l.c}40,0 0 ${8 + l.bri / 4}px ${l.c}` }
+                  ? { background: l.c, border: "2px solid rgba(255,255,255,.9)", boxShadow: `0 0 0 ${Math.round(4 * s)}px ${l.c}40,0 0 ${Math.round((8 + l.bri / 4) * s)}px ${l.c}` }
                   : { background: "var(--card)", border: "1.5px solid var(--pw)" }),
               ...(l.id === selId ? { outline: "2.5px solid var(--ink)", outlineOffset: 3 } : {}),
             };
             return (
               <button key={l.id} className="lamp" style={style} onClick={() => onPick(l.id)} aria-label={`${l.name}${l.off ? ", niet bereikbaar" : on ? ", aan" : ", uit"}`}>
                 {group && (
-                  <span className="num" style={{ fontSize: 11, fontWeight: 700, color: on ? "#111" : "var(--mute)" }}>
+                  <span className="num" style={{ fontSize: Math.max(8, Math.round(11 * s)), fontWeight: 700, color: on ? "#111" : "var(--mute)" }}>
                     {on ? `${l.onCount}/${l.entities.length}` : l.entities.length}
                   </span>
                 )}
