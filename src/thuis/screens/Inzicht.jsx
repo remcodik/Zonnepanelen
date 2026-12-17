@@ -145,7 +145,7 @@ export function PriceBars({ pr, height = 110 }) {
 function Prijzen({ d }) {
   const pr = useMemo(() => prices(d), [d.prices]);
   const days = salderingDays();
-  if (!pr) return <div className="banner">Nog geen prijzen geladen.</div>;
+  if (!pr) return <><div className="banner">Nog geen prijzen geladen.</div><Dynamisch /></>;
   const when = (h) => `${h.tomorrow ? "Morgen" : "Vandaag"} · ${euro(h.price)}/kWh`;
   return (
     <>
