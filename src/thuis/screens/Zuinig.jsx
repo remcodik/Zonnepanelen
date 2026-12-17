@@ -81,18 +81,20 @@ export default function Zuinig({ d }) {
             })}
           </div>
         </div>
+        <span className="mute" style={{ fontSize: 11, position: "relative", marginTop: -8 }}>Per maand: groen = zuiniger dan dezelfde maand vorig jaar, rood = meer. Hoe feller, hoe groter het verschil.</span>
         {!live && <span className="mute" style={{ fontSize: 10, position: "relative", display: "flex", alignItems: "center", gap: 5 }}><i style={{ width: 6, height: 6, borderRadius: 3, background: "var(--pm)" }} />voorbeeld tot HomeWizard een jaar meet</span>}
       </div>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-        <DeltaBar label="Stroom van het net" pct={pS} goal={goal} demo={!live} base={`${nf(DEMO.stroom.prev)} kWh`} />
-        <DeltaBar label="Gas" pct={pG} goal={goal} demo={!live} base={`${nf(DEMO.gas.prev)} m³`} />
+        <span className="mute" style={{ fontSize: 12, lineHeight: 1.4, marginBottom: -8 }}>Dit jaar tegen vorig jaar tot dezelfde dag. Midden = net zoveel als vorig jaar, het streepje is je doel. Links (groen) is zuiniger.</span>
+        <DeltaBar label="Stroom van het net" pct={pS} goal={goal} demo={!live} base={`vorig jaar ${nf(DEMO.stroom.prev)} kWh`} />
+        <DeltaBar label="Gas" pct={pG} goal={goal} demo={!live} base={`vorig jaar ${nf(DEMO.gas.prev)} m³`} />
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: -12 }}>
           <span className="mute" style={{ fontSize: 11 }}>gecorrigeerd voor het weer</span>
           <DeltaChip pct={DEMO.gas.corr} size={11} />
         </div>
-        <DeltaBar label="Sluipverbruik" pct={pL} goal={goal} demo={!live} base={`${DEMO.sluip.prev} W`} />
-        <DeltaBar label="Zonne-opbrengst" pct={zonPct} better="higher" base={`${s.prevYear}`} />
+        <DeltaBar label="Sluipverbruik" pct={pL} goal={goal} demo={!live} base={`vorig jaar ${DEMO.sluip.prev} W`} />
+        <DeltaBar label="Zonne-opbrengst" pct={zonPct} better="higher" base={`vorig jaar (${s.prevYear})`} />
       </div>
       <Verbruik d={d} />
     </>
