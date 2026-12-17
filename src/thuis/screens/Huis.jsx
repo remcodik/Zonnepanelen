@@ -132,9 +132,14 @@ export default function Huis({ d, auth, go }) {
         </span>
         <span className="mute" style={{ fontSize: 20 }}>›</span>
       </button>
-      <a href="/#instellingen" className="mute" style={{ fontSize: 13, textAlign: "center", padding: 8 }}>
-        Tarieven, woonplaats en thuisadres aanpassen
-      </a>
+      <button className="card" onClick={() => go("huis", "instellingen")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
+        <span style={{ width: 40, height: 40, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "var(--sunf)", color: "#111", fontSize: 18, fontWeight: 700 }}>€</span>
+        <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
+          <b style={{ fontSize: 15, fontWeight: 600 }}>Tarieven en instellingen</b>
+          <span className="mute" style={{ fontSize: 13 }}>Stroom, terug, laden, gas · woonplaats · thuisadres</span>
+        </span>
+        <span className="mute" style={{ fontSize: 20 }}>›</span>
+      </button>
       {auth?.required ? (
         <button onClick={logout} className="mute" style={{ fontSize: 13, background: "transparent", border: 0, padding: 8, cursor: "pointer" }}>Uitloggen</button>
       ) : (
