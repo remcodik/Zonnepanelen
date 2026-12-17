@@ -72,7 +72,25 @@ export const DEVICES = {
   tv: { player: 'media_player.samsung_tv' },
   vaat: { state: 'sensor.vaatwasser_machine_state', remote: 'binary_sensor.vaatwasser_remote_control' },
   ipad: { battery: 'sensor.ipad_battery_level' },
+  // Ring-deurbel zonder abonnement. HA maakt bij elke druk op de bel een foto in
+  // /media/deurbel (packages/deurbel.yaml); de Folder-integratie houdt de lijst bij.
+  // Namen [Gok]: standaard Ring-integratie met een bel die "Voordeur" heet.
+  deurbel: { ding: 'event.voordeur_ding', camera: 'camera.voordeur_live_view', fotos: 'sensor.deurbel' },
 };
+
+// Verbruik per (soort) apparaat. Een slimme meter meet alleen het hele huis, dus:
+// - meter: eigen meting (meetstekker, bv. HomeWizard Energy Socket) [Gok-namen]
+// - est:   schatting in de app als er geen meter is (gemiddeld vermogen in W)
+// Lampen worden in de app geschat uit helderheid × LAMP_W (of PowerCalc in HA).
+export const APPLIANCES = [
+  { id: 'koel', name: 'Koelkast en vriezer', meter: 'sensor.koelkast_vermogen', est: 45, c: '#2DD4BF' },
+  { id: 'vaat', name: 'Vaatwasser', meter: 'sensor.vaatwasser_vermogen', est: null, c: '#5E9BFF' },
+  { id: 'tv', name: 'TV-hoek', meter: 'sensor.tv_vermogen', est: null, c: '#A98CFF' },
+];
+// Maximaal vermogen per lamp(type) in W bij 100% helderheid (Hue-specificaties, afgerond).
+export const LAMP_W = { color: 9.5, ct: 8.5, dim: 9, plug: 20, go: 6, spot: 5.5, infuse: 30 };
+// Per-omvormer vermogen uit de lokale Envoy-integratie: sensor.inverter_<serienummer>.
+export const INVERTER_RE = /^sensor\.inverter_\d+$/;
 
 // Dagelijkse info. [Gok] namen tot HA draait:
 // - agenda: Google Agenda-integratie (calendar.*, volgende afspraak)
@@ -114,7 +132,8 @@ export function allEntities() {
   for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
   for (const s of SCENES) out.add(s.entity);
   out.add(DEVICES.presence);
-  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad']) Object.values(DEVICES[k]).forEach((e) => out.add(e));
+  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => out.add(e));
+  for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
   out.add('script.alles_uit');
@@ -136,6 +155,9 @@ export function sourceGroups() {
     { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, SmartThings (vaatwasser).', items: [
       { e: DEVICES.presence, t: 'Aanwezigheid' }, { e: DEVICES.roomba.vacuum, t: 'Roomba' }, { e: DEVICES.tv.player, t: 'Samsung TV' },
       { e: DEVICES.vaat.state, t: 'Vaatwasser status' }, { e: DEVICES.vaat.remote, t: 'Vaatwasser op afstand' }, { e: DEVICES.ipad.battery, t: 'iPad accu' }] },
+    { key: 'deurbel', label: 'Ring-deurbel (foto bij aanbellen)', how: 'In HA: Ring-integratie, Folder-integratie op /media/deurbel en packages/deurbel.yaml uit het HA-pakket.', items: [
+      { e: DEVICES.deurbel.ding, t: 'Bel ingedrukt' }, { e: DEVICES.deurbel.camera, t: 'Camera' }, { e: DEVICES.deurbel.fotos, t: 'Fotomap' }] },
+    { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: APPLIANCES.map((a) => ({ e: a.meter, t: a.name })) },
     { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
     { key: 'regels', label: 'Slimme regels', how: 'Komen mee met het HA-pakket (packages/), na installatie aanwezig.', items: RULES.map((r) => ({ e: r.entity, t: r.t })) },

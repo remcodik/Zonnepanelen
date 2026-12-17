@@ -65,6 +65,8 @@ export default function Huis({ d, auth, go }) {
         </div>
       </div>
 
+      <Deurbel d={d} />
+
       <Device
         name="Skoda" icon={P.laden} col="var(--car)"
         status={`${nf(car.soc)}% · ~${nf(car.range)} km${car.plugged ? " · aan de laadpaal" : ""}${car.unlocked ? " · niet op slot" : ""}`}
@@ -139,5 +141,49 @@ export default function Huis({ d, auth, go }) {
         <span className="mute" style={{ fontSize: 11, textAlign: "center", padding: "0 16px 8px", lineHeight: 1.5 }}>Inloggen staat nog uit. Zodra APP_PASSWORD in Vercel staat, vraagt de app om je wachtwoord en kan hij lampen en de auto bedienen.</span>
       )}
     </>
+  );
+}
+
+// Ring-deurbel zonder abonnement: Home Assistant maakt bij elke druk op de bel een
+// foto (packages/deurbel.yaml). Bestandsnaam = tijdstip: 20261217-071502.jpg.
+const fotoTijd = (f) => {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(f);
+  if (!m) return f;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+  return `${d} · ${m[4]}:${m[5]}`;
+};
+function Deurbel({ d }) {
+  const [open, setOpen] = useState(null);
+  const files = d.doorbell ? [...d.doorbell.files].reverse() : [];
+  return (
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ width: 44, height: 44, borderRadius: 14, display: "grid", placeItems: "center", flex: "none", background: "var(--chip)", color: "var(--grid)", fontSize: 22 }}>🔔</div>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <span style={{ fontSize: 16, fontWeight: 600 }}>Deurbel</span>
+          <span className="mute" style={{ fontSize: 13 }}>{d.doorbell ? (files.length ? `Laatst aangebeld: ${fotoTijd(files[0])}` : "Nog niemand aangebeld") : "Nog niet gekoppeld"}</span>
+        </div>
+      </div>
+      {open && (
+        <button onClick={() => setOpen(null)} style={{ border: 0, padding: 0, background: "none", cursor: "zoom-out", display: "flex", flexDirection: "column", gap: 6 }}>
+          <img src={`/api/thuis/deurbel?f=${encodeURIComponent(open)}`} alt={`Deurbel ${fotoTijd(open)}`} style={{ width: "100%", borderRadius: 16, background: "var(--chip)" }} />
+          <span className="mute" style={{ fontSize: 12 }}>{fotoTijd(open)} · tik om te sluiten</span>
+        </button>
+      )}
+      {files.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6 }}>
+          {files.slice(0, 9).map((f) => (
+            <button key={f} onClick={() => setOpen(f)} style={{ border: 0, padding: 0, background: "none", cursor: "zoom-in", display: "flex", flexDirection: "column", gap: 3 }}>
+              <img loading="lazy" src={`/api/thuis/deurbel?f=${encodeURIComponent(f)}`} alt="" style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 10, background: "var(--chip)", outline: f === open ? "2px solid var(--grid)" : "none" }} />
+              <span className="mute num" style={{ fontSize: 10, textAlign: "left" }}>{fotoTijd(f)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-start", borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+        <span style={chip("var(--grid)")}>Zonder abonnement</span>
+        <span className="mute" style={{ fontSize: 12, lineHeight: 1.4 }}>Bij elke druk op de bel maakt Home Assistant een foto uit het livebeeld en bewaart die 30 dagen. Werkt zodra Home Assistant op de Pi draait en de Ring gekoppeld is.</span>
+      </div>
+    </div>
   );
 }

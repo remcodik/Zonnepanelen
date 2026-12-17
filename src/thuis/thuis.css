@@ -189,3 +189,22 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .wv-steps b{font-size:20px;font-weight:600}
 .wv-sheet.wv-lampen,.wv-sheet.wv-energie,.wv-sheet.wv-auto{grid-row:auto;grid-column:auto}
 .wv-trend{display:flex;flex-direction:column;gap:4px}
+
+/* Wandscherm op de iPhone (staand): tegels onder elkaar, scrollen. */
+@media (max-width: 760px){
+  .wv{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .wv-stage{height:auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 16px)}
+  .wv-top{flex-direction:column;align-items:stretch;gap:10px}
+  .wv-glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .wv-gl{padding:7px 10px;max-width:none}
+  .wv-gl b{font-size:12.5px}
+  .wv-grid{display:flex;flex-direction:column;gap:12px}
+  .wv-tile{min-height:auto;overflow:visible}
+  .wv-lampen .wv-plan{max-height:360px}
+  .wv-energie .wv-price{margin-top:4px}
+  .wv-sheet{position:fixed;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 16px)}
+  .wv-body{grid-template-columns:minmax(0,1fr) !important;flex:none}
+  .wv-col{overflow:visible}
+  .wv-steps{grid-template-columns:repeat(2,1fr)}
+  .wv-clk{font-size:20px}
+}
