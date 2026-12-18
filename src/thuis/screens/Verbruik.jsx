@@ -3,11 +3,12 @@
 //   auto       laadpaal (of 0)
 //   lampen     schatting uit helderheid × vermogen per lamp (zoals PowerCalc)
 //   apparaten  meetstekker als die er is, anders een gemiddelde schatting
-//   overig     huis − de rest (oven, kookplaat, pc, wasmachine, sluipverbruik…)
+//   overig     (woning + auto) − de rest (oven, kookplaat, pc, wasmachine, sluipverbruik…)
 import { useMemo } from "react";
 import { APPLIANCES, LAMP_W } from "../../../api/_lib/thuis-config.js";
 import { tariffFor } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
+import { Q } from "../viz.jsx";
 
 function lampW(l) {
   if (l.off || !l.onCount) return 0;
@@ -19,9 +20,9 @@ function lampW(l) {
 export function useBreakdown(d) {
   return useMemo(() => {
     const e = d.energy;
-    const huis = e.huis ?? 0;
+    const huis = (e.huis ?? 0) + (e.auto ?? 0); // hier tellen we alles achter de meter: woning + auto
     const parts = [];
-    if (e.auto > 50) parts.push({ id: "auto", name: "Auto laden", w: e.auto, c: "var(--car)", how: "gemeten" });
+    if (e.auto > 50) parts.push({ id: "auto", name: "Auto laden", w: e.auto, c: "var(--car)", how: e.q?.auto?.q || "gemeten" });
     const lw = d.lamps.reduce((a, l) => a + lampW(l), 0);
     parts.push({ id: "lampen", name: "Lampen", w: lw, c: "#FFB866", how: "geschat" });
     for (const a of APPLIANCES) {
@@ -31,8 +32,10 @@ export function useBreakdown(d) {
     }
     const known = parts.reduce((a, p) => a + p.w, 0);
     const overig = Math.max(0, huis - known);
-    parts.push({ id: "overig", name: "Overig", w: overig, c: "var(--bar)", how: "rest" });
-    return { huis: Math.max(huis, known), parts, live: e.live };
+    parts.push({ id: "overig", name: "Overig", w: overig, c: "var(--bar)", how: "berekend" });
+    // Zonder Home Assistant is alles een voorbeeld: zeg dat dan ook.
+    const out = e.live ? parts : parts.map((p) => ({ ...p, how: "demo" }));
+    return { huis: Math.max(huis, known), parts: out, live: e.live };
   }, [d.energy, d.lamps, d.meters]);
 }
 
@@ -59,7 +62,7 @@ export default function Verbruik({ d }) {
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <span className="mute" style={{ fontSize: 12 }}>Waar gaat je stroom nu heen</span>
-          <span className="num" style={{ fontSize: 13 }}>{nf(b.huis)} W huis</span>
+          <span className="num" style={{ fontSize: 13 }}>{nf(b.huis)} W woning + auto</span>
         </div>
         <div style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", background: "var(--chip)" }} role="img" aria-label="Verbruik per soort apparaat">
           {b.parts.filter((p) => p.w > 0).map((p) => (
@@ -70,7 +73,7 @@ export default function Verbruik({ d }) {
           {b.parts.map((p) => (
             <div key={p.id} className="row" style={{ padding: "9px 0", gap: 10 }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: p.c, flex: "none" }} />
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 500, minWidth: 0 }}>{p.name}<span className="mute" style={{ fontSize: 11, fontWeight: 400 }}> · {p.how}</span></span>
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 500, minWidth: 0 }}>{p.name} <Q q={p.how} /></span>
               <span className="num" style={{ fontSize: 14, width: 64, textAlign: "right" }}>{nf(p.w)} W</span>
               <span className="num mute" style={{ fontSize: 12, width: 70, textAlign: "right" }}>{p.id === "auto" ? "vergoed" : perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
             </div>

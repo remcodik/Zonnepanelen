@@ -13,6 +13,7 @@ import { logout } from "../Login.jsx";
 import WorkWeek from "./WorkWeek.jsx";
 import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
+import Bronnen from "./Bronnen.jsx";
 import { useWerkweek } from "../werkweek.js";
 
 const FIELDS = [
@@ -193,6 +194,12 @@ function Item({ icon, bg, title, sub, onClick }) {
   );
 }
 
+const bronSub = (d) => {
+  const l = d.sources || [];
+  const bad = l.filter((s) => ["storing", "oud", "ontbreekt"].includes(s.status)).length;
+  return bad ? `${bad} ${bad === 1 ? "bron heeft" : "bronnen hebben"} een probleem` : "Laatst bijgewerkt per bron, storingen, energiebalans";
+};
+
 function Menu({ d, go, auth, theme }) {
   const s = d.settings || {};
   const week = useWerkweek();
@@ -219,6 +226,7 @@ function Menu({ d, go, auth, theme }) {
 
       <span className="set-sec">Koppelingen</span>
       <div className="card set-group">
+        <Item icon="●" bg="var(--chip)" title="Bronnen en status" onClick={() => go("instellingen", "bronnen")} sub={bronSub(d)} />
         <Item icon="✓" bg="var(--good)" title="Aansluiten" onClick={() => go("instellingen", "koppelen")} sub="Checklist per bron: wat werkt al, wat moet nog" />
       </div>
 
@@ -245,5 +253,6 @@ export default function Instellingen({ d, go, sub, auth, theme }) {
   if (sub === "adres") return <Adres d={d} go={go} />;
   if (sub === "werk") return <Werk d={d} go={go} />;
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
+  if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;
   return <Menu d={d} go={go} auth={auth} theme={theme} />;
 }

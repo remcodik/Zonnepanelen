@@ -1,5 +1,6 @@
 // Energiestroom: zon boven, huis midden, net links, auto rechts.
 import { power, kwh } from "../format.js";
+import { Q } from "../viz.jsx";
 
 const cls = (w, dir) => (!w ? "flow off" : `flow ${dir}${Math.abs(w) > 3000 ? " fast" : ""}`);
 const arc = (w, max) => `${Math.min(100, (Math.abs(w || 0) / max) * 100).toFixed(1)} 100`;
@@ -7,8 +8,8 @@ const arc = (w, max) => `${Math.min(100, (Math.abs(w || 0) / max) * 100).toFixed
 export default function Flow({ e, todayWh, autoLabel }) {
   const z = power(e.zon), h = power(e.huis), n = power(e.net), a = power(e.auto);
   return (
-    <div style={{ position: "relative", width: 356, height: 360, margin: "0 auto", maxWidth: "100%" }}>
-      <svg width="356" height="360" viewBox="0 0 356 360" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
+    <div style={{ position: "relative", width: 356, height: 378, margin: "0 auto", maxWidth: "100%" }}>
+      <svg width="356" height="378" viewBox="0 0 356 378" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
         <path d="M178 86 L178 122" stroke="var(--line)" strokeWidth="3.5" strokeLinecap="round" fill="none" />
         <path d="M86 254 L136 214" stroke="var(--line)" strokeWidth="3.5" strokeLinecap="round" fill="none" />
         <path d="M270 254 L220 214" stroke="var(--line)" strokeWidth="3.5" strokeLinecap="round" fill="none" />
@@ -39,7 +40,7 @@ export default function Flow({ e, todayWh, autoLabel }) {
         </g>
       </svg>
       <div style={{ position: "absolute", left: 226, top: 22, display: "flex", flexDirection: "column", gap: 1 }}>
-        <span className="mute" style={{ fontSize: 12, fontWeight: 500 }}>Zon</span>
+        <span className="mute" style={{ fontSize: 12, fontWeight: 500 }}>Zon <Q q={e.q?.zon} /></span>
         <span className="num" style={{ fontSize: 22, fontWeight: 500 }}>
           {z.v}
           <span className="mute" style={{ fontSize: 13, marginLeft: 3 }}>{z.u}</span>
@@ -54,7 +55,8 @@ export default function Flow({ e, todayWh, autoLabel }) {
           <path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5z" />
         </svg>
         <span className="num" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1.1, marginTop: 2 }}>{h.v}</span>
-        <span className="mute" style={{ fontSize: 11, letterSpacing: ".04em" }}>{h.u} · HUIS</span>
+        <span className="mute" style={{ fontSize: 11, letterSpacing: ".04em" }}>{h.u} · WONING</span>
+        <Q q={e.q?.huis} style={{ marginTop: 3 }} />
       </div>
       <div style={{ position: "absolute", left: 8, top: 322, width: 100, textAlign: "center", display: "flex", flexDirection: "column", gap: 1 }}>
         <span className="mute" style={{ fontSize: 12, fontWeight: 500 }}>{e.net > 0 ? "Net · import" : "Net · export"}</span>
@@ -62,6 +64,7 @@ export default function Flow({ e, todayWh, autoLabel }) {
           {n.v}
           <span className="mute" style={{ fontSize: 12, marginLeft: 3 }}>{n.u}</span>
         </span>
+        <span><Q q={e.q?.net} /></span>
       </div>
       <div style={{ position: "absolute", left: 248, top: 322, width: 100, textAlign: "center", display: "flex", flexDirection: "column", gap: 1 }}>
         <span className="mute" style={{ fontSize: 12, fontWeight: 500 }}>{autoLabel}</span>
@@ -69,6 +72,7 @@ export default function Flow({ e, todayWh, autoLabel }) {
           {a.v}
           <span className="mute" style={{ fontSize: 12, marginLeft: 3 }}>{a.u}</span>
         </span>
+        <span><Q q={e.q?.auto} /></span>
       </div>
     </div>
   );

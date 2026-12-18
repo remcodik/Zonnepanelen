@@ -6,16 +6,18 @@ import { usePlanCtx } from "./Planner.jsx";
 import { tariffFor } from "../../calc.js";
 import { nf, euro, kwh, nlDate, time } from "../format.js";
 import { SelfBar } from "../viz.jsx";
+import { BronRegel } from "./Bronnen.jsx";
 
 export function flowNote(e, tariff) {
-  const zon = e.zon || 0, huis = e.huis || 0, net = e.net || 0;
+  const zon = e.zon || 0, huis = e.huis || 0, net = e.net || 0, auto = e.auto || 0;
   const prijs = tariff?.stroom != null ? ` voor ${euro(tariff.stroom)} per kWh` : "";
-  if (zon < 20) return `Er komt nu geen zonnestroom binnen. Je huis vraagt ${nf(huis)} W, dat komt van het net${prijs}.`;
+  const car = auto > 50 ? ` en de auto ${nf(auto)} W` : "";
+  if (zon < 20) return `Er komt nu geen zonnestroom binnen. Je woning vraagt ${nf(huis)} W${car}; dat komt van het net${prijs}.`;
   if (net < 0) {
     const self = Math.round(((zon + net) / zon) * 100);
     return `${self}% van je zonnestroom gebruik je nu zelf. Er gaat ${nf(-net)} W naar het net.`;
   }
-  return `De zon levert ${nf(zon)} W, je huis vraagt meer. ${nf(net)} W komt van het net${prijs}.`;
+  return `De zon levert ${nf(zon)} W, je woning${car ? " en auto vragen" : " vraagt"} meer. ${nf(net)} W komt van het net${prijs}.`;
 }
 
 export default function Nu({ d, go }) {
@@ -32,11 +34,11 @@ export default function Nu({ d, go }) {
       <div className="card" style={{ padding: "8px 0 18px" }}>
         <Flow e={e} todayWh={s.todayWh} autoLabel={e.auto > 0 ? "Auto · laadt" : "Auto · wacht"} />
         <div style={{ margin: "14px 22px 0" }}><SelfBar zon={e.zon || 0} huis={e.huis || 0} /></div>
-        <div className="mute" style={{ margin: "8px 22px 0", fontSize: 11 }}>
-          {e.live
-            ? `Live uit Home Assistant · zon via ${e.zonSource}.`
-            : "Zon is echt (Enphase, tot 15 min oud). Huis, net en auto zijn een voorbeeld tot Home Assistant live data levert."}
+        {e.balans?.msg && <div className="banner" style={{ margin: "10px 18px 0", fontSize: 12 }}>{e.balans.msg}</div>}
+        <div className="mute" style={{ margin: "8px 22px 0", fontSize: 11, lineHeight: 1.45 }}>
+          Woning = zon + net − auto: de laadpaal zit achter de slimme meter, dus de auto telt niet mee in je woningverbruik.
         </div>
+        <BronRegel d={d} go={go} style={{ margin: "10px 18px 0" }} />
       </div>
 
       <Vandaag d={d} />
