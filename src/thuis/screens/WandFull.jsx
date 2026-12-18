@@ -8,7 +8,7 @@ import { CarRing } from "./Laden.jsx";
 import { PriceBars } from "./Inzicht.jsx";
 import { PlanCard, headline } from "./Planner.jsx";
 import Bars from "./Bars.jsx";
-import { DeltaBar } from "../viz.jsx";
+import { DeltaBar , Q } from "../viz.jsx";
 import { expectation, solarSeries, solarHeadline } from "../derive.js";
 import { power, kwh, euro, hh, time, longDate, nf } from "../format.js";
 
@@ -110,7 +110,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
       <div className="wv-grid">
         <Tile cls="wv-energie" tag="⚡ Energie" onOpen={() => open("energie")}>
           <p className="wv-concl">{energyLine}</p>
-          <div className="wv-big"><span className="num">{h.v}</span><span className="mute">{h.u} huis{e.live ? "" : " · voorbeeld"}</span></div>
+          <div className="wv-big"><span className="num">{h.v}</span><span className="mute">{h.u} woning <Q q={e.q?.huis} /></span></div>
           <svg className="wv-flow" width="100%" height="56" viewBox="0 0 400 56" aria-hidden="true">
             <circle cx="28" cy="28" r="20" fill="none" stroke="var(--sunf)" strokeWidth="2" opacity={e.zon > 20 ? 1 : 0.35} />
             <text x="28" y="32" textAnchor="middle" fontSize="11" fill="var(--sunf)">zon</text>

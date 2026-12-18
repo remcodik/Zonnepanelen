@@ -81,6 +81,7 @@ export function useThuis() {
   const [demoRules, setDemoRules] = useState({});
   const { customScenes, saveScene, deleteScene } = useScenes();
   const [toast, setToast] = useState(null);
+  const [errMap, setErrMap] = useState({});
   const toastTimer = useRef();
 
   const say = useCallback((msg) => {
@@ -97,10 +98,12 @@ export function useThuis() {
     const res = await Promise.allSettled(paths.map(getJson));
     const next = {};
     const errs = [];
+    const em = {};
     res.forEach((r, i) => {
       if (r.status === "fulfilled") next[names[i]] = r.value;
-      else errs.push(`${labels[i]}: ${r.reason.message}`);
+      else { errs.push(`${labels[i]}: ${r.reason.message}`); em[names[i]] = r.reason.message; }
     });
+    setErrMap(em);
     if (next.history?.warning) errs.push(next.history.warning);
     setCore((c) => ({ ...c, ...next }));
     setErrors(errs);
@@ -140,20 +143,91 @@ export function useThuis() {
   const states = live ? ha.states || {} : null;
 
   // ---- Energie nu ----
+  // De P1-meter ziet huis én laadpaal samen (de paal zit achter de meter). Dus:
+  //   woning = zon + net − auto      (net: + = afname, − = teruglevering)
+  // Elk getal krijgt een label: gemeten | berekend | geschat | demo | ontbreekt,
+  // plus de bron en het tijdstip. Balanscontrole: woning mag niet negatief uitkomen.
   const energy = useMemo(() => {
     const enphaseW = core.summary?.current_power_w ?? null;
+    const enphaseAt = core.summary?.last_report_at ?? null;
+    const at = (e) => (states?.[e]?.updated ? Date.parse(states[e].updated) : null);
+    const q = {};
     if (live) {
-      const zon = num(states, POWER.zon) ?? enphaseW;
+      const zonHa = num(states, POWER.zon);
+      const zon = zonHa ?? enphaseW;
+      q.zon = zonHa != null ? { q: "gemeten", src: "Envoy, lokaal", at: at(POWER.zon) }
+        : enphaseW != null ? { q: "gemeten", src: "Enphase-cloud, tot 15 min oud", at: enphaseAt } : { q: "ontbreekt", src: "geen zonmeting" };
       const net = num(states, POWER.net);
-      const huis = num(states, POWER.huis) ?? (zon != null && net != null ? Math.max(0, zon + net) : null);
-      const auto = num(states, POWER.auto) ?? 0;
-      return { zon, net, huis, auto, live: true, zonSource: num(states, POWER.zon) != null ? "Envoy" : "Enphase-cloud" };
+      q.net = net != null ? { q: "gemeten", src: "HomeWizard P1", at: at(POWER.net) } : { q: "ontbreekt", src: "HomeWizard P1 geeft niets" };
+      const k = DEVICES.skoda;
+      const carLive = num(states, k.soc) != null;
+      const carCharging = carLive && states[k.charging]?.state === "on";
+      let auto = num(states, POWER.auto);
+      if (auto != null) q.auto = { q: "gemeten", src: "Alfen laadpaal", at: at(POWER.auto) };
+      else if (carCharging) {
+        // Geen paalmeting: aannemen dat de auto 11 kW trekt, maar nooit meer dan zon + net − 200 W basis.
+        auto = Math.max(0, Math.min(11000, (zon ?? 0) + (net ?? 0) - 200));
+        q.auto = { q: "geschat", src: "Škoda meldt laden; paal nog niet gemeten, 11 kW aangenomen", at: at(k.charging) };
+      } else {
+        auto = 0;
+        q.auto = carLive ? { q: "berekend", src: "Škoda meldt: laadt niet", at: at(k.charging) } : { q: "geschat", src: "paal en auto nog niet gekoppeld, 0 aangenomen" };
+      }
+      let huis = null, balans = null;
+      if (zon != null && net != null) {
+        const raw = zon + net - auto;
+        huis = Math.max(0, Math.round(raw));
+        const exact = q.zon.q === "gemeten" && q.auto.q !== "geschat";
+        q.huis = { q: exact ? "berekend" : "geschat", src: "zon + net − auto" };
+        const skew = q.zon.at && q.net.at ? Math.abs(q.zon.at - q.net.at) / 60000 : 0;
+        balans = { zon, net, auto, huis, raw, ok: raw >= -150, skew };
+        if (raw < -150) balans.msg = `Balans klopt niet: zon + net is ${Math.round(-raw)} W minder dan de auto. ${skew > 5 ? `Zon en net zijn ${Math.round(skew)} min uit elkaar gemeten.` : "Waarschijnlijk is de laadschatting te hoog."}`;
+        else if (skew > 10) balans.msg = `Zon en net zijn ${Math.round(skew)} min uit elkaar gemeten; het woningverbruik is dan minder precies.`;
+      } else q.huis = { q: "ontbreekt", src: "zon of net ontbreekt" };
+      return { zon, net, huis, auto, live: true, zonSource: q.zon.src, q, balans };
     }
     const zon = enphaseW ?? 0;
     const huis = DEMO_POWER.huis;
     const auto = DEMO_POWER.auto;
-    return { zon, huis, auto, net: huis + auto - zon, live: false, zonSource: "Enphase-cloud" };
+    q.zon = enphaseW != null ? { q: "gemeten", src: "Enphase-cloud, tot 15 min oud", at: enphaseAt } : { q: "ontbreekt", src: "Enphase gaf niets" };
+    q.net = { q: "demo", src: "voorbeeld tot Home Assistant" };
+    q.huis = { q: "demo", src: "voorbeeld tot Home Assistant" };
+    q.auto = { q: "demo", src: "voorbeeld tot Home Assistant" };
+    return { zon, huis, auto, net: huis + auto - zon, live: false, zonSource: "Enphase-cloud", q, balans: null };
   }, [live, states, core.summary]);
+
+  // ---- Bronnen: wanneer kwam er voor het laatst iets binnen, en is er een storing? ----
+  const sources = useMemo(() => {
+    const ago = (t) => (t ? (Date.now() - t) / 60000 : null);
+    const mk = (key, label, at, maxMin, extra = {}) => {
+      const age = ago(at);
+      const status = extra.err ? "storing" : extra.demo ? "demo" : at == null ? (extra.has ? "ok" : "ontbreekt") : age > maxMin ? "oud" : "ok";
+      return { key, label, at, age, maxMin, status, ...extra };
+    };
+    const haAt = (e) => (states?.[e]?.updated ? Date.parse(states[e].updated) : null);
+    // HA-bron: niet in HA = nog niet gekoppeld; "unavailable" = storing; anders op tijd beoordelen.
+    const haSrc = (key, label, e, maxMin, note) => {
+      const st = states?.[e];
+      if (!st) return mk(key, label, null, maxMin, { demo: true, note: note || "Nog niet gekoppeld in Home Assistant." });
+      if (["unavailable", "unknown"].includes(st.state)) return mk(key, label, haAt(e), maxMin, { err: "Home Assistant meldt: niet bereikbaar", note });
+      return mk(key, label, haAt(e), maxMin, { has: true, note });
+    };
+    const out = [
+      mk("enphase", "Zon · Enphase-cloud", core.summary?.last_report_at, 90, { err: errMap.summary, has: core.summary?.current_power_w != null, note: "Enphase meldt elke 15 min; 's nachts staat hij stil." }),
+    ];
+    if (live) {
+      out.push(mk("ha", "Home Assistant", ha.fetched_at, 5));
+      out.push(haSrc("p1", "Net · HomeWizard P1", POWER.net, 5));
+      out.push(haSrc("envoy", "Zon · Envoy lokaal", POWER.zon, 10));
+      out.push(haSrc("skoda", "Škoda", DEVICES.skoda.soc, 90, "Škoda geeft max. ~20 updates per uur."));
+      out.push(haSrc("alfen", "Laadpaal · Alfen", POWER.auto, 10, "Komt pas na Modbus via E-Flux; tot dan wordt laden geschat."));
+    } else {
+      out.push(mk("ha", "Home Assistant", null, 5, { err: ha.mode === "fout" ? ha.error : null, demo: ha.mode !== "fout", note: ha.reason || "Nog niet gekoppeld: huis, net, auto en lampen zijn een voorbeeld." }));
+    }
+    out.push(mk("prijzen", "Stroomprijzen · EnergyZero", core.prices?.fetched_at, 26 * 60, { err: errMap.prices, has: Boolean(core.prices) }));
+    out.push(mk("verwachting", "Zonverwachting · Open-Meteo", core.forecast?.fetched_at, 12 * 60, { err: errMap.forecast, has: Boolean(core.forecast) }));
+    out.push(mk("regen", "Regen · Buienradar", core.rain?.fetched_at, 30, { err: errMap.rain, has: Boolean(core.rain) }));
+    return out;
+  }, [core, errMap, ha, live, states]);
 
   // ---- Lampen (per entity; groepen zoals 4 spots ook per lamp) ----
   const ent = useMemo(() => {
@@ -353,6 +427,7 @@ export function useThuis() {
   return {
     ...core,
     ...extra,
+    sources,
     car,
     carAction,
     daily,

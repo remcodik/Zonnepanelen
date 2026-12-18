@@ -149,3 +149,18 @@ export function SelfBar({ zon, huis }) {
     </div>
   );
 }
+
+// Herkomst van een getal: gemeten | berekend | geschat | demo | ontbreekt.
+export const Q_NL = { gemeten: "gemeten", berekend: "berekend", geschat: "geschat", demo: "voorbeeld", ontbreekt: "ontbreekt" };
+export const Q_UITLEG = {
+  gemeten: "Rechtstreeks van een meter (P1, Envoy, Enphase, laadpaal, meetstekker).",
+  berekend: "Uitgerekend uit gemeten getallen, bijvoorbeeld woning = zon + net − auto.",
+  geschat: "Aanname of gemiddelde, omdat er (nog) geen meter is.",
+  demo: "Voorbeeldwaarde tot de bron gekoppeld is.",
+  ontbreekt: "De bron gaf niets door.",
+};
+export function Q({ q, title, style }) {
+  const k = q?.q || q;
+  if (!k) return null;
+  return <span className={`q q-${k}`} title={title || q?.src} style={style}>{Q_NL[k] || k}</span>;
+}

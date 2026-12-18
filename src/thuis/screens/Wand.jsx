@@ -6,7 +6,7 @@ import Vandaag from "./Vandaag.jsx";
 import { CarRing } from "./Laden.jsx";
 import { PriceBars } from "./Inzicht.jsx";
 import { prices, solar } from "../derive.js";
-import { DeltaBar } from "../viz.jsx";
+import { DeltaBar , Q } from "../viz.jsx";
 import { usePlanCtx } from "./Planner.jsx";
 import { power, kwh, euro, hh, time, longDate } from "../format.js";
 import WandFull from "./WandFull.jsx";
@@ -24,10 +24,10 @@ export default function Wand({ d, now, full, onExit }) {
 
   const energyCard = (
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <span className="mute" style={{ fontSize: 13 }}>Energie nu{e.live ? "" : " · huis/net voorbeeld"}</span>
+          <span className="mute" style={{ fontSize: 13 }}>Energie nu <Q q={e.q?.huis} /></span>
           <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
             <span className="num" style={{ fontSize: 56, lineHeight: 1 }}>{h.v}</span>
-            <span className="mute" style={{ fontSize: 18 }}>{h.u} huis</span>
+            <span className="mute" style={{ fontSize: 18 }}>{h.u} woning</span>
           </div>
           <svg width="100%" height="16" viewBox="0 0 288 16" preserveAspectRatio="none" aria-hidden="true">
             <path d="M8 8 H280" stroke="var(--line)" strokeWidth="4" strokeLinecap="round" />

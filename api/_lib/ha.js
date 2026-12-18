@@ -52,6 +52,7 @@ export async function getStates() {
       friendly_name: a.friendly_name,
       days: a.days_until ?? a.days,
       changed: s.last_changed,
+      updated: s.last_reported || s.last_updated, // laatste keer dat de bron iets doorgaf (ook bij gelijke waarde)
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
