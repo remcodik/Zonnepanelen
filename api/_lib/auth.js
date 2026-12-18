@@ -99,3 +99,14 @@ export function wakeTokenValid(t) {
   const want = wakeToken();
   return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
 }
+
+// Eigen sleutel voor de widgets (Scriptable op de iPhone kan geen cookie meesturen).
+// Geeft alleen de widgetcijfers vrij (zon, vertrek, werkweek), niets schakelen.
+export function widgetToken() {
+  if (!loginRequired()) return null;
+  return crypto.createHmac('sha256', secret()).update('widget').digest('base64url').slice(0, 24);
+}
+export function widgetTokenValid(t) {
+  const want = widgetToken();
+  return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
+}

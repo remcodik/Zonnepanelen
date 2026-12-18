@@ -1,0 +1,41 @@
+// Open-Meteo voor de woonplaats: instraling per dag (31 dagen terug om te ijken op de
+// echte opbrengst, plus vandaag en morgen), per uur instraling en neerslag, en
+// zonsop- en ondergang. Gratis, geen sleutel. Cache 1 uur in Redis.
+import { getJson, setJson, HttpError } from './enphase.js';
+
+const CACHE_KEY = 'forecast:cache:v2';
+const MAX_AGE_MS = 60 * 60 * 1000;
+
+export async function loadForecast(place) {
+  const cached = await getJson(CACHE_KEY);
+  if (cached && cached.lat === place.lat && Date.now() - cached.fetched_at < MAX_AGE_MS) return cached;
+  const url = new URL('https://api.open-meteo.com/v1/forecast');
+  url.search = new URLSearchParams({
+    latitude: place.lat,
+    longitude: place.lon,
+    daily: 'shortwave_radiation_sum,sunrise,sunset',
+    hourly: 'shortwave_radiation,precipitation,precipitation_probability',
+    past_days: '31',
+    forecast_days: '3',
+    timezone: 'Europe/Amsterdam',
+  });
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) {
+    if (cached) return cached;
+    throw new HttpError(502, `Weerdienst gaf status ${r.status}`);
+  }
+  const j = await r.json();
+  const dl = j.daily || {};
+  const hm = (s) => (typeof s === 'string' ? s.slice(11, 16) : null);
+  const days = (dl.time || []).map((date, i) => ({ date, rad_mj: dl.shortwave_radiation_sum[i], sunrise: hm(dl.sunrise?.[i]), sunset: hm(dl.sunset?.[i]) }));
+  // Uurwaarden alleen vanaf vandaag. Tijden zijn NL-lokale tijd ('YYYY-MM-DDTHH:00');
+  // instraling = gemiddelde over het voorgaande uur, neerslag = som over het voorgaande uur.
+  const today = days[days.length - 3]?.date;
+  const H = j.hourly || {};
+  const hours = (H.time || [])
+    .map((t, i) => ({ t, w: H.shortwave_radiation[i], mm: H.precipitation?.[i] ?? null, pp: H.precipitation_probability?.[i] ?? null }))
+    .filter((h) => today && h.t >= today);
+  const out = { place, lat: place.lat, days, hours, fetched_at: Date.now() };
+  await setJson(CACHE_KEY, out);
+  return out;
+}

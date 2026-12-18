@@ -38,7 +38,7 @@ export function currentTariff(tariffs, today = new Date().toLocaleDateString('sv
 export async function saveSettings(s) {
   await redis(['SET', KEY, JSON.stringify(s)]);
   // Woonplaats gewijzigd: weercache ongeldig maken.
-  await redis(['DEL', 'forecast:cache']);
+  await redis(['DEL', 'forecast:cache', 'forecast:cache:v2']);
   return s;
 }
 
