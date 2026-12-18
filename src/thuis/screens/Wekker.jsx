@@ -14,19 +14,20 @@ const STEPS = [
   ["Actie: Maak wekker", "Tijd = Inhoud van URL, label Werk. Zet hem binnen Als."],
 ];
 
-export default function Wekker({ d }) {
+// setup = Instellingen: minuten voor vertrek + automatisering. Anders (Laden): wektijd + knop.
+export default function Wekker({ d, setup, go }) {
   const week = useWerkweek();
   const tr = useTravel(week);
   const [url, setUrl] = useState(null);
-  const [help, setHelp] = useState(false);
+  const [help, setHelp] = useState(!!setup);
   useEffect(() => { syncWeek().then((r) => setUrl(r?.wakeUrl || null)); }, []);
   if (!week.on) return null;
 
   const fallback = d.daily.reistijd?.min ?? week.fallbackMin;
   const nowMin = toMin(time(Date.now()));
   const next = upcoming(week, tr.map, fallback, 3, nowMin).find((u) => u.dayOffset > 0 || toMin(u.depart) - week.wake > nowMin);
-  if (!next) return null;
-  const wake = fromMin(toMin(next.depart) - week.wake);
+  if (!next && !setup) return null;
+  const wake = next ? fromMin(toMin(next.depart) - week.wake) : "–";
   const run = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent(wake)}`;
   const copy = () => navigator.clipboard?.writeText(url).then(() => d.say("Wekker-link gekopieerd"));
 
@@ -37,28 +38,27 @@ export default function Wekker({ d }) {
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--sun)" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 1.5M5 4 2.5 6.5M19 4l2.5 2.5" /></svg>
         </span>
         <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-          <span className="mute" style={{ fontSize: 12 }}>Wekker {dayLabel(next)}</span>
+          <span className="mute" style={{ fontSize: 12 }}>{next ? `Wekker ${dayLabel(next)}` : "Wekker"}</span>
           <span className="num" style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1 }}>{wake}</span>
         </div>
-        <span className="mute" style={{ fontSize: 12, textAlign: "right", lineHeight: 1.4 }}>vertrek {next.depart}<br />{week.wake} min ervoor</span>
+        <span className="mute" style={{ fontSize: 12, textAlign: "right", lineHeight: 1.4 }}>{next && <>vertrek {next.depart}<br /></>}{week.wake} min ervoor</span>
       </div>
 
-      <div className="seg" role="radiogroup" aria-label="Wekker voor vertrek" style={{ display: "flex", gap: 6 }}>
+      {setup && <div className="seg" role="radiogroup" aria-label="Wekker voor vertrek" style={{ display: "flex", gap: 6 }}>
         {[20, 30, 45, 60].map((m) => (
           <button key={m} className={`badge${week.wake === m ? " on" : ""}`} aria-pressed={week.wake === m} onClick={() => setWeek({ wake: m })}
             style={{ flex: 1, border: 0, cursor: "pointer", padding: "8px 0", fontSize: 13, background: week.wake === m ? "var(--ink)" : "var(--chip)", color: week.wake === m ? "var(--bg)" : "var(--ink)" }}>{m} min</button>
         ))}
-      </div>
+      </div>}
 
-      <a className="pill" href={run} style={{ textAlign: "center", textDecoration: "none" }}>Zet wekker op {wake}</a>
-      <span className="mute" style={{ fontSize: 11, lineHeight: 1.45, marginTop: -6 }}>
-        Opent de opdracht "{SHORTCUT}" op je iPhone (eenmalig aanmaken: Ontvang tekst als invoer, actie Maak wekker met Opdrachtinvoer). De wekker gaat ook op je Apple Watch.
-      </span>
+      {!setup && next && <a className="pill" href={run} style={{ textAlign: "center", textDecoration: "none" }}>Zet wekker op {wake}</a>}
+      {!setup && go && <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "flex-start" }} onClick={() => go("instellingen", "werk")}>Wekker instellen</button>}
+      {setup && <span className="mute" style={{ fontSize: 11, lineHeight: 1.45, marginTop: -6 }}>
+        De knop "Zet wekker" staat in Laden en opent de opdracht "{SHORTCUT}" op je iPhone (eenmalig aanmaken: Ontvang tekst als invoer, actie Maak wekker met Opdrachtinvoer). De wekker gaat ook op je Apple Watch.
+      </span>}
 
-      <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "flex-start" }} onClick={() => setHelp(!help)} aria-expanded={help}>
-        {help ? "Minder" : "Elke avond vanzelf instellen"}
-      </button>
-      {help && (
+      {setup && <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Elke avond vanzelf instellen</b>}
+      {setup && help && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {STEPS.map(([t, s], i) => (
             <div key={t} style={{ display: "flex", gap: 12 }}>

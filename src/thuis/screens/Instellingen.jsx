@@ -1,10 +1,19 @@
-// Instellingen in de Thuis-app: woonplaats, thuisadres en tarieven met ingangsdatum.
+// Instellingen: één plek voor alles wat je één keer instelt en dan vergeet.
+// Indeling per onderwerp (menu), met per onderwerp een eigen scherm:
+//   tarieven · adres (woonplaats + thuisadres) · werk (werkweek + wekker) · koppelen (aansluiten).
+// Wat je vaak verandert (laadmodus, vertrek per dag, scènes, besparingsdoel, slimme regels)
+// blijft bij de functie zelf; het menu wijst daarheen.
 // Zelfde opslag als het oude dashboard (/api/settings, Redis settings:v1), dus één plek:
 // wat je hier opslaat, gebruiken de app, het oude dashboard en Home Assistant.
 // Opslaan vraagt de pincode (env SETTINGS_PIN).
 import { useEffect, useState } from "react";
 import { postJson } from "../api.js";
 import { nlDate, euro } from "../format.js";
+import { logout } from "../Login.jsx";
+import WorkWeek from "./WorkWeek.jsx";
+import Wekker from "./Wekker.jsx";
+import Koppelen from "./Koppelen.jsx";
+import { useWerkweek } from "../werkweek.js";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -15,10 +24,8 @@ const FIELDS = [
 const show = (v) => (v == null ? "" : String(v).replace(".", ","));
 const blank = () => ({ from: nlDate(), stroom: "", terug: "", laad: "", gas: "" });
 
-export default function Instellingen({ d, go }) {
+function Tarieven({ d, go }) {
   const s = d.settings || {};
-  const [place, setPlace] = useState(s.place?.name || "");
-  const [home, setHome] = useState("");
   const [rows, setRows] = useState(() => (s.tariffs || []).map((t) => ({ ...t, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +34,6 @@ export default function Instellingen({ d, go }) {
   // Instellingen kwamen later binnen dan het scherm opende: alsnog invullen.
   useEffect(() => {
     if (!rows.length && s.tariffs?.length) setRows(s.tariffs.map((t) => ({ ...t, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
-    if (!place && s.place?.name) setPlace(s.place.name);
   }, [s.tariffs, s.place]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = nlDate();
@@ -39,9 +45,8 @@ export default function Instellingen({ d, go }) {
     setBusy(true);
     setMsg(null);
     try {
-      await postJson("/api/settings", { pin, place, home: home.trim() || undefined, tariffs: rows });
+      await postJson("/api/settings", { pin, place: s.place?.name || "", tariffs: rows });
       setMsg({ ok: true, t: "Opgeslagen. Het oude dashboard en Home Assistant gebruiken dezelfde tarieven." });
-      setHome("");
       d.reload();
     } catch (e) {
       setMsg({ ok: false, t: e.message });
@@ -52,6 +57,7 @@ export default function Instellingen({ d, go }) {
 
   return (
     <>
+      <Back go={go} />
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span className="mute" style={{ fontSize: 12 }}>Nu geldig</span>
         {activeIdx != null ? (
@@ -91,8 +97,62 @@ export default function Instellingen({ d, go }) {
         <button className="pill" onClick={() => setRows((rs) => [...rs, blank()])}>+ Nieuw tarief (bijv. per 1 januari)</button>
       </div>
 
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <label className="set-lbl">
+          <span>Pincode <i>nodig om op te slaan</i></span>
+          <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
+        </label>
+        <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={save}>{busy ? "Opslaan…" : "Opslaan"}</button>
+        {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
+      </div>
+    </>
+  );
+}
+
+const back = { alignSelf: "flex-start", background: "transparent", border: 0, padding: "2px 0", color: "var(--grid)", font: "inherit", fontSize: 15, cursor: "pointer" };
+function Back({ go }) {
+  return <button onClick={() => go("instellingen")} style={back}>‹ Instellingen</button>;
+}
+
+function Opslaan({ busy, pin, setPin, onSave, msg }) {
+  return (
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <label className="set-lbl">
+        <span>Pincode <i>nodig om op te slaan</i></span>
+        <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
+      </label>
+      <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={onSave}>{busy ? "Opslaan…" : "Opslaan"}</button>
+      {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
+    </div>
+  );
+}
+
+function Adres({ d, go }) {
+  const s = d.settings || {};
+  const [place, setPlace] = useState(s.place?.name || "");
+  const [home, setHome] = useState("");
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  useEffect(() => { if (!place && s.place?.name) setPlace(s.place.name); }, [s.place]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await postJson("/api/settings", { pin, place, home: home.trim() || undefined });
+      setMsg({ ok: true, t: "Opgeslagen." });
+      setHome("");
+      d.reload();
+    } catch (e) {
+      setMsg({ ok: false, t: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Back go={go} />
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <h2 className="h2">Woonplaats en thuisadres</h2>
         <label className="set-lbl">
           <span>Woonplaats <i>voor zonverwachting en regen</i></span>
           <input className="set-in" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Bemmel" />
@@ -101,17 +161,89 @@ export default function Instellingen({ d, go }) {
           <span>Thuisadres <i>{s.route?.home ? "staat opgeslagen; leeg laten = zo houden" : "voor de reistijd"}</i></span>
           <input className="set-in" value={home} onChange={(e) => setHome(e.target.value)} placeholder={s.route?.home ? "•••• (opgeslagen)" : "Straat 1, Plaats"} autoComplete="street-address" />
         </label>
+        <p className="note">Het thuisadres blijft op de server en wordt alleen gebruikt om de rijtijd naar je werk te berekenen.</p>
       </div>
-
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <label className="set-lbl">
-          <span>Pincode <i>nodig om op te slaan</i></span>
-          <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-        </label>
-        <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={save}>{busy ? "Opslaan…" : "Opslaan"}</button>
-        {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
-        <button className="mute" style={{ background: "none", border: 0, fontSize: 13, cursor: "pointer" }} onClick={() => go("huis")}>‹ Terug naar Huis</button>
-      </div>
+      <Opslaan busy={busy} pin={pin} setPin={setPin} onSave={save} msg={msg} />
     </>
   );
+}
+
+function Werk({ d, go }) {
+  return (
+    <>
+      <Back go={go} />
+      <WorkWeek d={d} setup />
+      <Wekker d={d} setup />
+      <p className="note" style={{ padding: "0 4px" }}>Per dag een andere bestemming kiezen, vrij nemen of vakantie zetten doe je in Laden, bij de werkweek.</p>
+    </>
+  );
+}
+
+// Eén regel in het menu.
+function Item({ icon, bg, title, sub, onClick }) {
+  return (
+    <button className="set-item" onClick={onClick}>
+      <span className="set-ico" style={{ background: bg }}>{icon}</span>
+      <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <b style={{ fontSize: 15, fontWeight: 600 }}>{title}</b>
+        <span className="mute" style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</span>
+      </span>
+      <span className="mute" style={{ fontSize: 20 }}>›</span>
+    </button>
+  );
+}
+
+function Menu({ d, go, auth, theme }) {
+  const s = d.settings || {};
+  const week = useWerkweek();
+  const cur = s.current;
+  const dagen = week.on ? ["zo", "ma", "di", "wo", "do", "vr", "za"].filter((_, i) => week.days[i]) : [];
+  const dagTxt = !week.on ? "uit" : dagen.join(" ");
+  return (
+    <>
+      <p className="note" style={{ padding: "0 4px" }}>Hier staat alles wat je één keer instelt. Wat je vaker aanpast, zoals laadmodus of scènes, staat bij de functie zelf (onderaan).</p>
+
+      <span className="set-sec">Geld</span>
+      <div className="card set-group">
+        <Item icon="€" bg="var(--sunf)" title="Tarieven" onClick={() => go("instellingen", "tarieven")}
+          sub={cur ? `Stroom ${euro(cur.stroom, 3)} · terug ${euro(cur.terug, 3)} · laden ${euro(cur.laad, 2)}` : "Stroom, terug, laden, gas"} />
+      </div>
+
+      <span className="set-sec">Huis en werk</span>
+      <div className="card set-group">
+        <Item icon="⌂" bg="var(--chip)" title="Woonplaats en thuisadres" onClick={() => go("instellingen", "adres")}
+          sub={`${s.place?.name || "Woonplaats niet ingevuld"} · thuisadres ${s.route?.home ? "opgeslagen" : "ontbreekt"}`} />
+        <Item icon="⏰" bg="var(--chip)" title="Werkweek en wekker" onClick={() => go("instellingen", "werk")}
+          sub={week.on ? `${dagTxt} · op werk ${week.arrive} · wekker ${week.wake} min voor vertrek` : "Werkweek staat uit"} />
+      </div>
+
+      <span className="set-sec">Koppelingen</span>
+      <div className="card set-group">
+        <Item icon="✓" bg="var(--good)" title="Aansluiten" onClick={() => go("instellingen", "koppelen")} sub="Checklist per bron: wat werkt al, wat moet nog" />
+      </div>
+
+      <span className="set-sec">Staat bij de functie</span>
+      <div className="card set-group">
+        <Item icon="⚡" bg="var(--chip)" title="Laadmodus en vertrek" onClick={() => go("laden")} sub="Laden: zon, slim of direct · bestemming per dag" />
+        <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen")} sub="Lampen: eigen scènes maken en wissen" />
+        <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Zuinig" />
+        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis")} sub="Huis: regels aan of uit" />
+      </div>
+
+      <span className="set-sec">App</span>
+      <div className="card set-group">
+        <Item icon={theme?.dark ? "☀" : "☾"} bg="var(--chip)" title={theme?.dark ? "Licht thema" : "Donker thema"} onClick={theme?.toggle} sub="Wissel tussen licht en donker" />
+      </div>
+
+      {auth?.required && <button onClick={logout} className="pill" style={{ alignSelf: "center", color: "var(--bad)" }}>Uitloggen</button>}
+    </>
+  );
+}
+
+export default function Instellingen({ d, go, sub, auth, theme }) {
+  if (sub === "tarieven") return <Tarieven d={d} go={go} />;
+  if (sub === "adres") return <Adres d={d} go={go} />;
+  if (sub === "werk") return <Werk d={d} go={go} />;
+  if (sub === "koppelen") return <Koppelen d={d} go={go} />;
+  return <Menu d={d} go={go} auth={auth} theme={theme} />;
 }

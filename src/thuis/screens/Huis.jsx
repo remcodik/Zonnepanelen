@@ -1,4 +1,3 @@
-import { logout } from "../Login.jsx";
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
@@ -124,25 +123,15 @@ export default function Huis({ d, auth, go }) {
           </div>
         ))}
       </div>
-      <button className="card" onClick={() => go("huis", "koppelen")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
-        <span style={{ width: 40, height: 40, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "var(--good)", color: "#fff", fontSize: 18 }}>✓</span>
+      <button className="card" onClick={() => go("instellingen")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
+        <span style={{ width: 40, height: 40, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "var(--chip)", fontSize: 18 }}>⚙</span>
         <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-          <b style={{ fontSize: 15, fontWeight: 600 }}>Aansluiten</b>
-          <span className="mute" style={{ fontSize: 13 }}>Checklist per bron: wat werkt al, wat moet nog</span>
+          <b style={{ fontSize: 15, fontWeight: 600 }}>Instellingen</b>
+          <span className="mute" style={{ fontSize: 13 }}>Tarieven · adres · werkweek en wekker · aansluiten</span>
         </span>
         <span className="mute" style={{ fontSize: 20 }}>›</span>
       </button>
-      <button className="card" onClick={() => go("huis", "instellingen")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
-        <span style={{ width: 40, height: 40, borderRadius: 12, flex: "none", display: "grid", placeItems: "center", background: "var(--sunf)", color: "#111", fontSize: 18, fontWeight: 700 }}>€</span>
-        <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-          <b style={{ fontSize: 15, fontWeight: 600 }}>Tarieven en instellingen</b>
-          <span className="mute" style={{ fontSize: 13 }}>Stroom, terug, laden, gas · woonplaats · thuisadres</span>
-        </span>
-        <span className="mute" style={{ fontSize: 20 }}>›</span>
-      </button>
-      {auth?.required ? (
-        <button onClick={logout} className="mute" style={{ fontSize: 13, background: "transparent", border: 0, padding: 8, cursor: "pointer" }}>Uitloggen</button>
-      ) : (
+      {auth?.required ? null : (
         <span className="mute" style={{ fontSize: 11, textAlign: "center", padding: "0 16px 8px", lineHeight: 1.5 }}>Inloggen staat nog uit. Zodra APP_PASSWORD in Vercel staat, vraagt de app om je wachtwoord en kan hij lampen en de auto bedienen.</span>
       )}
     </>
