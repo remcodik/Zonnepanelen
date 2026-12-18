@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, HOME } from "../werkweek.js";
 import DestPicker from "./DestPicker.jsx";
+import { mapsLinks } from "../../../api/_lib/maps.js";
 import { time, nf } from "../format.js";
 
 const DAYNAMES = ["Zo", "Ma", "Di", "Wo", "Do", "Vr", "Za"];
@@ -22,6 +23,22 @@ function Pick({ label, value, options, onChange, unit = "min" }) {
       <div className="seg" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length},minmax(0,1fr))` }}>
         {options.map((o) => <button key={o} aria-pressed={value === o} onClick={() => onChange(o)}>{o} {unit}</button>)}
       </div>
+    </div>
+  );
+}
+
+// Route klaarzetten vóór je instapt: Google Maps of Apple Maps. Met CarPlay komt de
+// route daarna vanzelf op het autoscherm. Rechtstreeks naar de Škoda-navigatie sturen
+// kan de officiële Škoda-koppeling niet.
+export function RouteKnoppen({ dest, compact }) {
+  const l = mapsLinks(dest);
+  if (!l) return null;
+  const st = { flex: 1, textAlign: "center", textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, height: compact ? 32 : 40, fontSize: compact ? 13 : 14 };
+  return (
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <span className="mute" style={{ fontSize: 12, flex: "none" }}>Route</span>
+      <a className="pill on" href={l.google} target="_blank" rel="noopener" style={st}>Google Maps</a>
+      <a className="pill" href={l.apple} target="_blank" rel="noopener" style={st}>Apple Maps</a>
     </div>
   );
 }
@@ -111,6 +128,7 @@ export default function WorkWeek({ d, setup, go }) {
                 ? `${first.travel} min reistijd naar ${first.dest.name} (schatting; Google-rijtijd volgt zodra de sleutel en je thuisadres zijn ingesteld)`
                 : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (voorbeeld)"}`}{week.buffer ? ` + ${week.buffer} min marge.` : " (geen marge)."} De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
           </p>
+          <RouteKnoppen dest={first.dest} />
         </>
       )}
 
