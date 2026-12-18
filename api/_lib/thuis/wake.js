@@ -8,6 +8,9 @@ import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor, dayPlan, toMin, fromMin } 
 import { getRoute, travelFor } from '../route.js';
 import { nlTs } from './travel.js';
 import { WEEK_KEY } from './week.js';
+import { redis } from '../enphase.js';
+import { notify } from '../notify.js';
+import { mapsLinks } from '../maps.js';
 
 export async function nextWake(now = Date.now()) {
   const stored = await getJson(WEEK_KEY);
@@ -27,7 +30,7 @@ export async function nextWake(now = Date.now()) {
     const wakeMin = toMin(p.depart) - week.wake;
     const wakeTs = nlTs(date, fromMin(wakeMin));
     if (wakeTs <= now || wakeTs - now > 24 * 3600000) continue;
-    return { wake: fromMin(wakeMin), date, depart: p.depart, arrive: p.arrive, travel: p.travel, google: Boolean(travel?.min), dest: dest?.name || null, before: week.wake };
+    return { wake: fromMin(wakeMin), date, depart: p.depart, arrive: p.arrive, travel: p.travel, google: Boolean(travel?.min), dest: dest?.name || null, destObj: dest || null, before: week.wake };
   }
   return { wake: null, reason: 'Geen werkdag in de komende 24 uur.' };
 }
@@ -38,7 +41,10 @@ export default async function wake(req, res) {
     if (!loginRequired()) throw new HttpError(403, 'Zet eerst APP_PASSWORD in Vercel');
     if (!wakeTokenValid(req.query?.t) && !isAuthed(req)) throw new HttpError(401, 'Sleutel klopt niet');
     const r = await nextWake();
-    if (req.query?.format === 'json') return res.status(200).json(r);
+    // De 21:00-automatisering (met sleutel) zet ook een melding klaar met de route,
+    // zodat je vóór het instappen kiest: Google Maps of Apple Maps (via CarPlay naar het autoscherm).
+    if (r.wake && wakeTokenValid(req.query?.t)) await routeMelding(r).catch(() => {});
+    if (req.query?.format === 'json') { const { destObj, ...rest } = r; return res.status(200).json(rest); }
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.status(200).end(r.wake || 'geen');
   } catch (err) {
@@ -46,4 +52,19 @@ export default async function wake(req, res) {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.status(err.status || 500).end('fout');
   }
+}
+
+// Eén melding per werkdag (ntfy), met de route als knoppen. Mislukt stil.
+async function routeMelding(r) {
+  const links = mapsLinks(r.destObj);
+  if (!links) return;
+  const key = `wake:route:${r.date}`;
+  if (await redis(['GET', key])) return;
+  const dag = r.date === nlDate() ? 'vandaag' : 'morgen';
+  const reis = r.google ? `${r.travel} min rijden met verwacht verkeer` : `~${r.travel} min rijden`;
+  const out = await notify(`Vertrek ${dag} ${r.depart}`, `Naar ${links.label}. ${reis}, wekker ${r.wake}. Tik voor de route in Google Maps, of kies Apple Maps.`, {
+    priority: 'default', tags: 'car', click: links.google,
+    actions: `view, Google Maps, ${links.google}; view, Apple Maps, ${links.apple}`,
+  });
+  if (out.sent) await redis(['SET', key, '1', 'EX', '172800']);
 }
