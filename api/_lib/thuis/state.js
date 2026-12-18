@@ -11,7 +11,8 @@ export default async function handler(req, res) {
   // Huisdata (aanwezigheid, auto-locatie, lampen) nooit zonder inlog.
   if (!loginRequired()) return res.status(200).json({ mode: 'demo', reason: 'Zet eerst APP_PASSWORD in Vercel' });
   try {
-    return res.status(200).json({ mode: 'live', states: await getStates(), fetched_at: Date.now() });
+    const { states, devices } = await getStates();
+    return res.status(200).json({ mode: 'live', states, devices, fetched_at: Date.now() });
   } catch (err) {
     return sendError(res, err);
   }
