@@ -3,6 +3,7 @@ import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import { nf } from "../format.js";
+import Vaatwasser from "./Vaatwasser.jsx";
 
 const chip = (c) => ({ flex: "none", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 8, whiteSpace: "nowrap", color: c, background: `color-mix(in srgb,${c} 14%,transparent)` });
 
@@ -94,10 +95,7 @@ export default function Huis({ d, auth, go }) {
         }
         tag="Lokaal" tagColor="var(--good)" note="Aan/uit, volume en bron. Filmavond zet meteen de Hue-lampen op de scène Film."
       />
-      <Device
-        name="Vaatwasser" icon={P.vaat} col="var(--gas)" status={live ? vaatTxt(dv.vaat) : "Gevuld · wacht"}
-        tag="Cloud · deels" tagColor="var(--sun)" note="Siemens via Home Connect: status, programma en klaar-melding. Op afstand starten kan alleen als je Remote Start op de machine aanzet."
-      />
+      <Vaatwasser d={d} />
       <Device
         name="iPad wandscherm" icon={P.ipad} col="var(--ink)" status={`Woonkamer · accu ${nf(dv.ipad)}%`}
         tag="Lokaal" tagColor="var(--good)" note="Open deze app op de iPad: liggend toont hij het wandscherm. Een slimme stekker laadt hem alleen tussen 20 en 80%."
