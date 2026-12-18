@@ -11,6 +11,7 @@
 //   /api/thuis/sessions laadsessies (voorbeeld, import of later HA)
 //   /api/thuis/deurbel  één deurbelfoto uit HA (alleen ingelogd)
 //   /api/thuis/dynamisch vast vs dynamisch contract per maand (schaduwberekening)
+//   /api/thuis/leren   verbruik per apparaat afgeleid uit de sprong in woningverbruik
 import { sendError, HttpError } from '../_lib/enphase.js';
 import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
 import state from '../_lib/thuis/state.js';
@@ -24,6 +25,7 @@ import wake from '../_lib/thuis/wake.js';
 import sessions from '../_lib/thuis/sessions.js';
 import deurbel from '../_lib/thuis/deurbel.js';
 import dynamisch from '../_lib/thuis/dynamisch.js';
+import leren from '../_lib/thuis/leren.js';
 
 async function auth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -44,7 +46,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];

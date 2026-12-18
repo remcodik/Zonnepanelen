@@ -416,7 +416,7 @@ export function useThuis() {
   const extra = useMemo(() => {
     // Voorbeeld van wat HA straks automatisch vindt (apparaten uit je laptop-HA, 18 dec).
     const DEMO_APP = [
-      { id: "sensor.vaatwasser_operation_state", name: "Vaatwasser (Siemens)", w: 0, how: "geschat", kind: "vaatwasser" },
+      { id: "sensor.vaatwasser_operation_state", name: "Vaatwasser (Siemens)", w: 1210, how: "afgeleid", kind: "vaatwasser", demoSub: "geleerd uit 6× aan · ~1.210 W, 1,8 kWh per keer", demoKwh: 1.8 },
       { id: "sensor.kookplaat_operation_state", name: "Kookplaat (Siemens)", w: 0, how: "geschat", kind: "kookplaat" },
       { id: "media_player.samsung_tv", name: "Samsung TV", w: 80, how: "geschat", kind: "tv" },
       { id: "vacuum.roomba", name: "Roomba", w: 3, how: "geschat", kind: "stofzuiger" },

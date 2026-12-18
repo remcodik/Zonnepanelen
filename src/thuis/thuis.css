@@ -317,3 +317,5 @@ button.nk-li{cursor:pointer}
 
 .nk-flow .flow{stroke-width:3}
 .set-link{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--chip);border:0;border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;margin-top:10px}
+
+.q-afgeleid{color:var(--car);background:color-mix(in srgb,var(--car) 14%,transparent)}.qd.q-afgeleid{background:var(--car)}
