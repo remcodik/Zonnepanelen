@@ -12,6 +12,8 @@
 //   /api/thuis/deurbel  één deurbelfoto uit HA (alleen ingelogd)
 //   /api/thuis/dynamisch vast vs dynamisch contract per maand (schaduwberekening)
 //   /api/thuis/leren   verbruik per apparaat afgeleid uit de sprong in woningverbruik
+//   /api/thuis/widget  alle widgetcijfers (ingelogd of ?t=widgetsleutel)
+//   /api/thuis/zon     alleen zonnecijfers, openbaar (Claude-widgets op de iPhone)
 import { sendError, HttpError } from '../_lib/enphase.js';
 import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
 import state from '../_lib/thuis/state.js';
@@ -26,7 +28,7 @@ import sessions from '../_lib/thuis/sessions.js';
 import deurbel from '../_lib/thuis/deurbel.js';
 import dynamisch from '../_lib/thuis/dynamisch.js';
 import leren from '../_lib/thuis/leren.js';
-import widget from '../_lib/thuis/widget.js';
+import widget, { zonPublic } from '../_lib/thuis/widget.js';
 
 async function auth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -47,7 +49,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, zon: zonPublic };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];
