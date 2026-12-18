@@ -43,13 +43,14 @@ export function iconFor(kwh, ref) {
   return q >= 0.6 ? 'zon' : q >= 0.3 ? 'half' : 'wolk';
 }
 
-export async function buildWidgets(now = Date.now()) {
+// solarOnly: alleen zon/verwachting/daglicht/week (geen werkweek, rit of geld) en geen Google-calls.
+export async function buildWidgets(now = Date.now(), { solarOnly = false } = {}) {
   const today = nlDate(now);
   const [summary, daily, settings, stored] = await Promise.all([
     getSummary().catch(() => null),
     getDaily().catch(() => ({ days: [] })),
     getSettings().catch(() => ({})),
-    getJson(WEEK_KEY).catch(() => null),
+    solarOnly ? null : getJson(WEEK_KEY).catch(() => null),
   ]);
   const place = settings.place || null;
   const fc = place ? await loadForecast(place).catch(() => null) : null;
@@ -117,6 +118,8 @@ export async function buildWidgets(now = Date.now()) {
     tomorrow: tmw?.sunrise ? { sunrise: tmw.sunrise, sunset: tmw.sunset, day_min: len(tmw) } : null,
   } : null;
 
+  if (solarOnly) return { at: now, at_hm: nlHourMin(now), zon, morgen, licht, week7 };
+
   // 7 Vertrek: eerstvolgende werkdag met rit (ook na het weekend) + regen rond vertrek (Open-Meteo per uur)
   const week = { ...WEEK_DEFAULT, ...(stored?.week || {}) };
   const route = process.env.GOOGLE_MAPS_API_KEY ? await getRoute().catch(() => ({})) : {};
@@ -175,5 +178,20 @@ export default async function widget(req, res) {
     return res.status(200).json(out);
   } catch (err) {
     return sendError(res, err instanceof HttpError ? err : new HttpError(500, 'Widgetcijfers mislukten'));
+  }
+}
+
+// GET /api/thuis/zon — openbaar (geen inlog), voor de Claude-widgets op de iPhone, die geen
+// cookie of geheime sleutel mogen meesturen. Alleen zonnecijfers: geen woonplaats, werkweek,
+// vertrektijden, bedragen of bediening. Kort gecachet aan de rand, Enphase blijft max 1x/uur.
+export async function zonPublic(req, res) {
+  try {
+    if (req.method !== 'GET') throw new HttpError(405, 'Alleen GET');
+    const out = await buildWidgets(Date.now(), { solarOnly: true });
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.status(200).json(out);
+  } catch (err) {
+    return sendError(res, err instanceof HttpError ? err : new HttpError(500, 'Zoncijfers mislukten'));
   }
 }
