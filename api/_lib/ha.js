@@ -117,6 +117,11 @@ export async function callService(domain, service, entityIds, data = {}) {
     if (!Number.isFinite(v) || v < 50 || v > 100) throw new HttpError(400, 'Laadlimiet moet tussen 50 en 100% liggen');
     clean.value = v;
   }
+  if (domain === 'script' && data.wacht_s != null) {
+    const v = Math.round(Number(data.wacht_s));
+    if (!Number.isFinite(v) || v < 0 || v > 86400) throw new HttpError(400, 'Starttijd moet binnen 24 uur liggen');
+    clean.variables = { wacht_s: v };
+  }
   const map = await getMap();
   return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
 }
