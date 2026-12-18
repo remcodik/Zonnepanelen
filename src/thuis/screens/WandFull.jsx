@@ -1,3 +1,5 @@
+import { NuTegels } from "./NuKort.jsx";
+import { tariffFor } from "../../calc.js";
 // Wandscherm (iPad aan de muur, /thuis/#wand): vier tegels per onderwerp.
 // Tik op een tegel voor het schermvullende detail; na 90 s zonder tik terug naar het overzicht.
 import { useEffect, useMemo, useState } from "react";
@@ -10,7 +12,7 @@ import { PlanCard, headline } from "./Planner.jsx";
 import Bars from "./Bars.jsx";
 import { DeltaBar , Q } from "../viz.jsx";
 import { expectation, solarSeries, solarHeadline } from "../derive.js";
-import { power, kwh, euro, hh, time, longDate, nf } from "../format.js";
+import { power, kwh, euro, hh, time, longDate, nf, nlDate } from "../format.js";
 
 const IDLE_MS = 90000;
 
@@ -110,21 +112,8 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
       <div className="wv-grid">
         <Tile cls="wv-energie" tag="⚡ Energie" onOpen={() => open("energie")}>
           <p className="wv-concl">{energyLine}</p>
-          <div className="wv-big"><span className="num">{h.v}</span><span className="mute">{h.u} woning <Q q={e.q?.huis} /></span></div>
-          <svg className="wv-flow" width="100%" height="56" viewBox="0 0 400 56" aria-hidden="true">
-            <circle cx="28" cy="28" r="20" fill="none" stroke="var(--sunf)" strokeWidth="2" opacity={e.zon > 20 ? 1 : 0.35} />
-            <text x="28" y="32" textAnchor="middle" fontSize="11" fill="var(--sunf)">zon</text>
-            <circle cx="200" cy="28" r="24" fill="var(--chip)" stroke="var(--ink)" strokeOpacity=".5" strokeWidth="2" />
-            <text x="200" y="32" textAnchor="middle" fontSize="11" fill="var(--ink)">huis</text>
-            <circle cx="372" cy="28" r="20" fill="none" stroke="var(--grid)" strokeWidth="2" />
-            <text x="372" y="32" textAnchor="middle" fontSize="11" fill="var(--grid)">net</text>
-            <path className={e.zon > 20 ? "flow" : ""} d="M50 28 H174" style={{ stroke: e.zon > 20 ? "var(--sunf)" : "var(--bar)", strokeWidth: 3 }} strokeDasharray="2 7" strokeLinecap="round" />
-            <path className={`flow${importing ? "" : " out"}`} d={importing ? "M350 28 H226" : "M226 28 H350"} style={{ stroke: importing ? "var(--grid)" : "var(--sunf)", strokeWidth: 3 }} />
-          </svg>
-          <div className="wv-trio">
-            <div><span style={{ color: "var(--sunf)" }}>Zon</span><b className="num">{z.v} {z.u}</b><small>{kwh(s.todayWh)} kWh vandaag</small></div>
-            <div><span style={{ color: "var(--grid)" }}>Net</span><b className="num">{n.v} {n.u}</b><small>{importing ? "afname" : "teruglevering"}</small></div>
-            <div><span style={{ color: "var(--sunf)" }}>{s.year}</span><b className="num">{nf(s.ytd / 1000, 0)} kWh</b><small>{s.prevYtd ? `${s.ytd >= s.prevYtd ? "+" : ""}${Math.round(((s.ytd - s.prevYtd) / s.prevYtd) * 100)}% vs ${s.prevYear}` : "zon dit jaar"}</small></div>
+          <div className="wv-tegels" onClick={(ev) => ev.stopPropagation()}>
+            <NuTegels d={d} e={e} s={s} pr={pr} tariff={tariffFor(d.settings?.tariffs, nlDate())} go={() => open("energie")} flow={!short} />
           </div>
           {s.all.length > 0 && !short && (
             <div className="wv-trend">
@@ -132,7 +121,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
               <Bars bars={month.bars} height={64} fmt={(v) => (v == null ? "–" : `${kwh(v)} kWh`)} />
             </div>
           )}
-          {pr && (
+          {false && pr && (
             <div className="wv-price">
               <div className="wv-row"><span className="mute">Stroomprijs nu</span><span style={{ color: "var(--grid)", fontSize: 12 }}>goedkoopst {pr.min.tomorrow ? "morgen " : ""}{hh(pr.min.hour)}:00 · {euro(pr.min.price)}</span></div>
               <span className="num wv-pnow">{pr.now ? euro(pr.now.price) : "–"}</span>
