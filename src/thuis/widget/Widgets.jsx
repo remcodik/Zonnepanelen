@@ -1,0 +1,211 @@
+// De zeven widgets. Elke widget is een vierkant dat meeschaalt (container-eenheden),
+// zodat hij er als los venster op de pc en als beginschermpagina op de iPhone hetzelfde uitziet.
+const nf = (v, d = 0) => (v == null ? "–" : v.toLocaleString("nl-NL", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const eur = (v) => (v == null ? "–" : `€${nf(v, v >= 100 ? 0 : 2)}`);
+const dur = (m) => (m == null ? "–" : `${Math.floor(m / 60)}u${String(m % 60).padStart(2, "0")}`);
+const longDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" });
+
+export const WIDGETS = [
+  { id: "zon", title: "Zon nu", sub: "Vermogen, vandaag en wat er nog komt", emoji: "☀", color: "var(--sun)" },
+  { id: "vertrek", title: "Vertrek", sub: "Wekker, vertrek, reistijd en regen", emoji: "⏰", color: "var(--grid)" },
+  { id: "euro", title: "Zon in euro", sub: "Vandaag, deze maand, dit jaar", emoji: "€", color: "var(--good)" },
+  { id: "morgen", title: "Zon morgen", sub: "Verwachte opbrengst morgen", emoji: "⛅", color: "var(--sun)" },
+  { id: "licht", title: "Zon op en onder", sub: "Zonsopkomst, ondergang en daglengte", emoji: "◐", color: "var(--sun)" },
+  { id: "week", title: "Week in één blik", sub: "Zon per dag, beste dag uitgelicht", emoji: "▮", color: "var(--sun)" },
+  { id: "werkweek", title: "Werkweek", sub: "Bestemming en reistijd per dag", emoji: "🚗", color: "var(--car)" },
+];
+
+const SunIco = ({ size = "1em" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none" /><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" /></svg>
+);
+
+function Weather({ kind }) {
+  const sun = <g stroke="var(--sun)" strokeWidth="3" strokeLinecap="round"><circle cx="24" cy="24" r="10" fill="var(--sun)" stroke="none" /><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5" /></g>;
+  const cloud = (x, y, s, op) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M14 36h22a9 9 0 0 0 0-18 12 12 0 0 0-23 3 7.5 7.5 0 0 0 1 15z" fill="#C9D4EC" opacity={op} />;
+  return (
+    <svg viewBox="0 0 64 56" width="100%" height="100%" aria-hidden="true">
+      {kind === "zon" && <g transform="translate(8 4)">{sun}</g>}
+      {kind === "half" && <><g transform="translate(-2 -4)">{sun}</g>{cloud(12, 10, 1, 0.95)}</>}
+      {kind === "wolk" && <>{cloud(2, 2, 1, 0.55)}{cloud(12, 12, 1, 0.95)}</>}
+    </svg>
+  );
+}
+
+function Head({ ico, color, children, right }) {
+  return (
+    <div className="wg-head">
+      <span className="wg-ico" style={{ color }}>{ico}</span>
+      <span className="wg-label">{children}</span>
+      {right && <span className="wg-right">{right}</span>}
+    </div>
+  );
+}
+
+function Zon({ data }) {
+  const z = data.zon || {};
+  const kw = z.w == null ? null : z.w >= 1000 ? `${nf(z.w / 1000, 1)}` : nf(z.w);
+  const unit = z.w == null ? "" : z.w >= 1000 ? "kW" : "W";
+  const done = z.today_kwh ?? 0;
+  const total = done + (z.rest_kwh ?? 0);
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  return (
+    <>
+      <Head ico={<SunIco />} color="var(--sun)">Zon nu</Head>
+      <div className="wg-big num">{kw ?? "–"}<small>{unit}</small></div>
+      <div className="wg-bar"><i style={{ width: `${pct}%` }} /></div>
+      <div className="wg-rows">
+        <div><span>Vandaag</span><b className="num">{nf(z.today_kwh, 1)} kWh</b></div>
+        <div><span>Nog verwacht</span><b className="num">{z.rest_kwh == null ? "–" : `${nf(z.rest_kwh, 1)} kWh`}</b></div>
+      </div>
+      <div className="wg-foot">Enphase {z.report_hm || "–"}{z.status && z.status !== "normal" ? ` · ${z.status}` : ""}</div>
+    </>
+  );
+}
+
+function Vertrek({ data }) {
+  const v = data.vertrek;
+  if (!v || v.none) {
+    return (
+      <>
+        <Head ico="⏰" color="var(--grid)">Vertrek</Head>
+        <div className="wg-big num" style={{ fontSize: "17cqmin" }}>Vrij</div>
+        <div className="wg-note">{v?.reason || "Geen werkdag in de komende 24 uur."}</div>
+      </>
+    );
+  }
+  const wet = (v.rain_mm ?? 0) >= 0.2 || (v.rain_pct ?? 0) >= 50;
+  return (
+    <>
+      <Head ico="⏰" color="var(--grid)" right={v.day}>Wekker</Head>
+      <div className="wg-big num">{v.wake}</div>
+      <div className="wg-rows">
+        <div><span>Vertrek</span><b className="num">{v.depart}</b></div>
+        <div><span>Rijtijd</span><b className="num">{v.travel_min} min{v.google ? "" : "*"}</b></div>
+        <div><span>Regen</span><b className={wet ? "wg-wet" : ""}>{v.rain_pct == null ? "–" : wet ? `☂ ${nf(v.rain_mm, 1)} mm · ${v.rain_pct}%` : `droog · ${v.rain_pct}%`}</b></div>
+      </div>
+      <div className="wg-foot wg-ell">→ {v.dest || "geen bestemming"} · aankomst {v.arrive}</div>
+    </>
+  );
+}
+
+function Euro({ data }) {
+  const e = data.euro || {};
+  return (
+    <>
+      <Head ico="€" color="var(--good)">Zon in euro</Head>
+      <div className="wg-big num" style={{ color: "var(--good)" }}>{eur(e.today)}</div>
+      <div className="wg-sub">vandaag</div>
+      <div className="wg-rows">
+        <div><span>Deze maand</span><b className="num">{eur(e.month)}</b></div>
+        <div><span>Dit jaar</span><b className="num">{eur(e.year)}</b></div>
+      </div>
+      <div className="wg-foot">{e.tariff != null ? `tegen €${nf(e.tariff, 2)}/kWh · ${nf(e.kwh_year)} kWh dit jaar` : "Vul je stroomtarief in bij Instellingen"}</div>
+    </>
+  );
+}
+
+function Morgen({ data }) {
+  const m = data.morgen || {};
+  const diff = m.kwh != null && m.today_kwh ? Math.round((m.kwh / m.today_kwh - 1) * 100) : null;
+  return (
+    <>
+      <Head ico="⛅" color="var(--sun)" right={m.date ? longDay(m.date) : null}>Zon morgen</Head>
+      <div className="wg-morgen">
+        <div className="wg-wx"><Weather kind={m.icon} /></div>
+        <div className="wg-big num" style={{ fontSize: "19cqmin" }}>{nf(m.kwh, 1)}<small>kWh</small></div>
+      </div>
+      <div className="wg-note">
+        {diff == null ? "Verwachting volgt zodra er genoeg dagen zijn om te ijken." : Math.abs(diff) < 10 ? `Ongeveer zoals vandaag (${nf(m.today_kwh, 1)} kWh).` : `${Math.abs(diff)}% ${diff > 0 ? "meer" : "minder"} dan vandaag (${nf(m.today_kwh, 1)} kWh).`}
+      </div>
+      <div className="wg-foot">Open-Meteo, geijkt op je eigen panelen</div>
+    </>
+  );
+}
+
+function Licht({ data }) {
+  const l = data.licht;
+  if (!l) return <><Head ico="◐" color="var(--sun)">Zon op en onder</Head><div className="wg-note">Vul je woonplaats in bij Instellingen.</div></>;
+  const toM = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  const now = new Date(data.at || Date.now());
+  const nowM = Number(now.toLocaleTimeString("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", hourCycle: "h23" })) * 60 + now.getMinutes();
+  const p = Math.max(0, Math.min(1, (nowM - toM(l.sunrise)) / (toM(l.sunset) - toM(l.sunrise))));
+  const up = nowM > toM(l.sunrise) && nowM < toM(l.sunset);
+  const a = Math.PI * (1 - p);
+  const cx = 50 + 40 * Math.cos(a), cy = 46 - 34 * Math.sin(a);
+  return (
+    <>
+      <Head ico={<SunIco />} color="var(--sun)">Zon op en onder</Head>
+      <svg viewBox="0 0 100 52" className="wg-arc" aria-hidden="true">
+        <path d="M10 46 A40 34 0 0 1 90 46" fill="none" stroke="var(--line)" strokeWidth="1.6" strokeDasharray="2 2.4" />
+        {up && <path d={`M10 46 A40 34 0 0 1 ${cx.toFixed(1)} ${cy.toFixed(1)}`} fill="none" stroke="var(--sun)" strokeWidth="2" />}
+        <line x1="4" x2="96" y1="46" y2="46" stroke="var(--line)" strokeWidth="1" />
+        {up && <circle cx={cx} cy={cy} r="4.5" fill="var(--sun)" />}
+      </svg>
+      <div className="wg-sunrow num">
+        <span>↑ {l.sunrise}</span>
+        <span>↓ {l.sunset}</span>
+      </div>
+      <div className="wg-rows">
+        <div><span>Daglengte</span><b className="num">{dur(l.day_min)}</b></div>
+        <div><span>T.o.v. gisteren</span><b className="num">{l.delta_min == null ? "–" : `${l.delta_min > 0 ? "+" : l.delta_min < 0 ? "−" : "±"}${Math.abs(l.delta_min)} min`}</b></div>
+      </div>
+    </>
+  );
+}
+
+function Week({ data }) {
+  const w = data.week7 || { days: [] };
+  const max = Math.max(0.1, ...w.days.map((x) => x.kwh || 0));
+  return (
+    <>
+      <Head ico={<SunIco />} color="var(--sun)" right={`${nf(w.total_kwh, 0)} kWh`}>Week in één blik</Head>
+      <div className="wg-bars">
+        {w.days.map((x) => {
+          const best = x.date === w.best;
+          return (
+            <div key={x.date} className={`wg-col${best ? " best" : ""}${x.today ? " today" : ""}`}>
+              <span className="wg-val num">{x.kwh == null ? "" : nf(x.kwh, x.kwh < 10 ? 1 : 0)}</span>
+              <i style={{ height: `${Math.max(3, ((x.kwh || 0) / max) * 100)}%` }} />
+              <span className="wg-day">{x.today ? "nu" : x.d}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="wg-foot">{w.best ? `Beste dag: ${longDay(w.best)}` : "Nog geen dagen"}</div>
+    </>
+  );
+}
+
+function Werkweek({ data }) {
+  const w = data.werkweek || { days: [] };
+  return (
+    <>
+      <Head ico="🚗" color="var(--car)" right={w.arrive ? `om ${w.arrive}` : null}>Werkweek</Head>
+      <div className="wg-ww">
+        {w.days.map((x) => (
+          <div key={x.date} className={`wg-wrow${x.today ? " today" : ""}${x.past ? " past" : ""}`}>
+            <span className="wg-wd">{x.d}</span>
+            <span className="wg-wdest">{!x.work ? "vrij" : x.home ? "Thuis" : x.dest || "geen bestemming"}</span>
+            <span className="wg-wmin num">{x.work && !x.home && x.dest ? (x.travel_min != null ? `${x.travel_min}′` : "") : ""}</span>
+          </div>
+        ))}
+      </div>
+      {!w.stored && <div className="wg-foot">Open de app één keer ingelogd om je werkweek te delen.</div>}
+    </>
+  );
+}
+
+const MAP = { zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek };
+
+export function Widget({ id, data, err, solo }) {
+  const C = MAP[id];
+  return (
+    <section className={`wg${solo ? " solo" : ""}`} aria-label={WIDGETS.find((w) => w.id === id)?.title}>
+      <div className="wg-in">
+        {data ? <C data={data} /> : <div className="wg-note">{err || "Laden…"}</div>}
+        {data && err && <span className="wg-stale" title={err}>!</span>}
+      </div>
+      {solo && <a className="wg-back" href="#" aria-label="Alle widgets">⋯</a>}
+    </section>
+  );
+}

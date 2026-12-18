@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         thuis: resolve(import.meta.dirname, "thuis/index.html"),
+        widget: resolve(import.meta.dirname, "thuis/w.html"),
       },
     },
   },
