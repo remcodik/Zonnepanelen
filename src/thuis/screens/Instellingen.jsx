@@ -15,6 +15,7 @@ import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
 import { useWerkweek } from "../werkweek.js";
+import { usePlanCtx, LaadSetup } from "./Planner.jsx";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -169,13 +170,17 @@ function Adres({ d, go }) {
   );
 }
 
+function Laad({ d, go }) {
+  const ctx = usePlanCtx(d);
+  return (<><Back go={go} /><LaadSetup d={d} ctx={ctx} /></>);
+}
+
 function Werk({ d, go }) {
   return (
     <>
       <Back go={go} />
       <WorkWeek d={d} setup />
       <Wekker d={d} setup />
-      <p className="note" style={{ padding: "0 4px" }}>Per dag een andere bestemming kiezen, vrij nemen of vakantie zetten doe je in Laden, bij de werkweek.</p>
     </>
   );
 }
@@ -221,7 +226,9 @@ function Menu({ d, go, auth, theme }) {
         <Item icon="⌂" bg="var(--chip)" title="Woonplaats en thuisadres" onClick={() => go("instellingen", "adres")}
           sub={`${s.place?.name || "Woonplaats niet ingevuld"} · thuisadres ${s.route?.home ? "opgeslagen" : "ontbreekt"}`} />
         <Item icon="⏰" bg="var(--chip)" title="Werkweek en wekker" onClick={() => go("instellingen", "werk")}
-          sub={week.on ? `${dagTxt} · op werk ${week.arrive} · wekker ${week.wake} min voor vertrek` : "Werkweek staat uit"} />
+          sub={week.on ? `${dagTxt} · op werk ${week.arrive} · bestemming per dag · wekker` : "Werkweek staat uit"} />
+        <Item icon="⚡" bg="var(--chip)" title="Slim laden" onClick={() => go("instellingen", "laden")}
+          sub={`Laadlimiet ${d.car?.target ?? 80}% · zon voorrang ${(localStorage.getItem("thuis:laadmodus") || "zon") === "goedkoop" ? "uit" : "aan"}`} />
       </div>
 
       <span className="set-sec">Koppelingen</span>
@@ -232,7 +239,7 @@ function Menu({ d, go, auth, theme }) {
 
       <span className="set-sec">Staat bij de functie</span>
       <div className="card set-group">
-        <Item icon="⚡" bg="var(--chip)" title="Laadmodus en vertrek" onClick={() => go("laden")} sub="Laden: zon, slim of direct · bestemming per dag" />
+        <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Laden: vertrektijd, nu vol, voorverwarmen" />
         <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen")} sub="Lampen: eigen scènes maken en wissen" />
         <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Zuinig" />
         <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis")} sub="Huis: regels aan of uit" />
@@ -252,6 +259,7 @@ export default function Instellingen({ d, go, sub, auth, theme }) {
   if (sub === "tarieven") return <Tarieven d={d} go={go} />;
   if (sub === "adres") return <Adres d={d} go={go} />;
   if (sub === "werk") return <Werk d={d} go={go} />;
+  if (sub === "laden") return <Laad d={d} go={go} />;
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
   if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;
   return <Menu d={d} go={go} auth={auth} theme={theme} />;

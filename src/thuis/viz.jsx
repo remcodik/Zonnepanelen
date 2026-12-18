@@ -151,10 +151,11 @@ export function SelfBar({ zon, huis }) {
 }
 
 // Herkomst van een getal: gemeten | berekend | geschat | demo | ontbreekt.
-export const Q_NL = { gemeten: "gemeten", berekend: "berekend", geschat: "geschat", demo: "voorbeeld", ontbreekt: "ontbreekt" };
+export const Q_NL = { gemeten: "gemeten", afgeleid: "afgeleid", berekend: "berekend", geschat: "geschat", demo: "voorbeeld", ontbreekt: "ontbreekt" };
 export const Q_UITLEG = {
   gemeten: "Rechtstreeks van een meter (P1, Envoy, Enphase, laadpaal, meetstekker).",
   berekend: "Uitgerekend uit gemeten getallen, bijvoorbeeld woning = zon + net − auto.",
+  afgeleid: "Geleerd uit de sprong in je woningverbruik als een apparaat aan gaat (gemiddelde van eerdere keren).",
   geschat: "Aanname of gemiddelde, omdat er (nog) geen meter is.",
   demo: "Voorbeeldwaarde tot de bron gekoppeld is.",
   ontbreekt: "De bron gaf niets door.",

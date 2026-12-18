@@ -56,7 +56,47 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return states;
+  return { states, devices: discoverDevices(list, wanted) };
+}
+
+// Verbruik per apparaat, automatisch: alles in HA met een vermogenssensor (W/kW),
+// plus apparaten zonder meter waarvan de stand een redelijke schatting geeft
+// (tv aan, robotstofzuiger, Home Connect-programma loopt). Nieuw in HA = meteen zichtbaar.
+const SKIP_RE = /(envoy|inverter|omvormer|p1|zon_|net_|huis_|productie|production|opwek|grid|laadpaal|teruglever)/i;
+const RUN_RE = /(run|running|actief|active|bezig|inuse|programma)/i;
+function estimateFor(s) {
+  const id = s.entity_id, st = String(s.state).toLowerCase(), a = s.attributes || {};
+  if (id.startsWith('media_player.') && (a.device_class === 'tv' || /tv/i.test(id))) return { kind: 'tv', w: ['on', 'playing', 'paused', 'idle'].includes(st) ? 80 : 0 };
+  if (id.startsWith('vacuum.')) return { kind: 'stofzuiger', w: st === 'cleaning' ? 30 : st === 'docked' ? 3 : 0 };
+  if (id.startsWith('sensor.') && /operation_state/.test(id)) {
+    const on = RUN_RE.test(st);
+    if (/(vaat|dish)/i.test(id)) return { kind: 'vaatwasser', w: on ? 700 : 0 };
+    if (/(kook|cooktop|hob)/i.test(id)) return { kind: 'kookplaat', w: on ? 1500 : 0 };
+    if (/(was|washer)/i.test(id)) return { kind: 'wasmachine', w: on ? 500 : 0 };
+    if (/(droog|dryer)/i.test(id)) return { kind: 'droger', w: on ? 1000 : 0 };
+    if (/(oven)/i.test(id)) return { kind: 'oven', w: on ? 1200 : 0 };
+  }
+  return null;
+}
+export function discoverDevices(list, wanted = new Set()) {
+  const out = [];
+  for (const s of list) {
+    const id = s.entity_id, a = s.attributes || {};
+    if (wanted.has(id) || INVERTER_RE.test(id) || SKIP_RE.test(id)) continue;
+    const name = a.friendly_name || id;
+    if (id.startsWith('sensor.') && a.device_class === 'power' && /^k?W$/.test(a.unit_of_measurement || '')) {
+      const v = Number(s.state);
+      if (!Number.isFinite(v)) continue;
+      const w = a.unit_of_measurement === 'kW' ? v * 1000 : v;
+      // PowerCalc zet source_entity/source_domain: dat is een schatting, geen meting.
+      const est = !!a.source_entity || /powercalc/i.test(id);
+      out.push({ id, name, w: Math.round(w), how: est ? 'geschat' : 'gemeten', lamp: a.source_domain === 'light' || /^light\./.test(a.source_entity || ''), at: s.last_reported || s.last_updated });
+      continue;
+    }
+    const e = estimateFor(s);
+    if (e) out.push({ id, name: name.replace(/ ?operation ?state| ?programmastatus/i, ''), w: e.w, how: 'geschat', kind: e.kind, at: s.last_reported || s.last_updated });
+  }
+  return out;
 }
 
 export async function callService(domain, service, entityIds, data = {}) {

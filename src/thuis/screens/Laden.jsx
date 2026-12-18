@@ -65,14 +65,14 @@ export default function Laden({ d, ipad, go }) {
   if (ipad)
     return (
       <div className="two">
-        <div className="col">{carCard}<PlanCard d={d} ctx={ctx} /></div>
+        <div className="col">{carCard}<PlanCard d={d} ctx={ctx} go={go} /></div>
         <div className="col"><WorkWeek d={d} go={go} /><Wekker d={d} go={go} />{extra}</div>
       </div>
     );
   return (
     <>
       {carCard}
-      <PlanCard d={d} ctx={ctx} />
+      <PlanCard d={d} ctx={ctx} go={go} />
       <WorkWeek d={d} go={go} />
       <Wekker d={d} go={go} />
       {extra}

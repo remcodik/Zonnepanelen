@@ -48,32 +48,49 @@ function Kpi({ label, icon, color, v, u, q, sub, spark, onClick }) {
   );
 }
 
-// Stroom als kaartjes, zoals in het voorbeeld.
+// Stroom als lichtsporen tussen cirkels (zoals het eerdere Nu-plaatje), maar compact.
 function Stroom({ e, selfPct }) {
-  const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20, zonOn = (e.zon || 0) > 20, carOn = (e.auto || 0) > 50;
-  const p = (v) => { const x = power(v); return `${x.v} ${x.u}`; };
-  const netC = exp ? "var(--sunf)" : "var(--grid)";
-  const box = (x, y, w, icon, label, val, color, on, big) => (
-    <g transform={`translate(${x} ${y})`} opacity={on ? 1 : 0.55}>
-      <rect width={w} height={big ? 54 : 44} rx="12" className="nk-node" style={{ stroke: on ? color : undefined }} />
-      <g transform={`translate(9 ${big ? 9 : 7})`}><path d={ICON[icon]} transform="scale(.75)" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></g>
-      <text x="31" y={big ? 21 : 18} fontSize="9.5" fill="var(--mute)" fontWeight="600">{label}</text>
-      <text x={big ? w / 2 : 9} y={big ? 45 : 37} textAnchor={big ? "middle" : "start"} fontSize={big ? 13 : 11.5} fontWeight="650" fill="var(--ink)" className="num">{val}</text>
+  const zonOn = (e.zon || 0) > 20, carOn = (e.auto || 0) > 50, netOn = Math.abs(e.net || 0) > 20;
+  const p = (v) => power(v);
+  const fl = (on, w, dir) => (!on ? "flow off" : `flow ${dir}${Math.abs(w) > 3000 ? " fast" : ""}`);
+  const arc = (w, max) => `${Math.min(100, (Math.abs(w || 0) / max) * 100).toFixed(1)} 100`;
+  const sat = (cx, cy, col, w, max, icon) => (
+    <g>
+      <circle cx={cx} cy={cy} r="24" style={{ fill: "var(--bg)", stroke: "var(--line)" }} />
+      <circle cx={cx} cy={cy} r="24" pathLength="100" fill="none" style={{ stroke: col }} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={arc(w, max)} transform={`rotate(-90 ${cx} ${cy})`} />
+      <g transform={`translate(${cx - 9} ${cy - 9}) scale(.75)`}><path d={ICON[icon]} fill="none" stroke={col} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></g>
     </g>
   );
+  const val = (x, y, v, label, anchor = "middle") => (
+    <text x={x} y={y} textAnchor={anchor} fill="var(--ink)">
+      <tspan fontSize="13" fontWeight="600" className="num">{v.v}</tspan><tspan fontSize="9.5" fill="var(--mute)"> {v.u}</tspan>
+      {label && <tspan x={x} dy="13" fontSize="9.5" fill="var(--mute)">{label}</tspan>}
+    </text>
+  );
+  const h = p(e.huis);
   return (
-    <svg className="nk-flow" viewBox="0 0 340 152" aria-hidden="true">
-      <path d="M170 46 V62" className={zonOn ? "nk-beam on" : "nk-beam"} style={{ stroke: "var(--sunf)" }} />
-      <path d={exp ? "M134 90 H96" : "M96 90 H134"} className={imp || exp ? "nk-beam on" : "nk-beam"} style={{ stroke: netC }} markerEnd="url(#nkArr)" />
-      <path d="M206 90 H244" className={carOn ? "nk-beam on" : "nk-beam"} style={{ stroke: "var(--car)" }} />
-      {box(118, 2, 104, "zon", "Zonnepanelen", p(e.zon), "var(--sunf)", zonOn)}
-      {box(4, 68, 92, "net", exp ? "Naar net" : "Net", p(Math.abs(e.net ?? 0)), netC, imp || exp)}
-      {box(134, 63, 72, "huis", "Woning", p(e.huis), "var(--grid)", true, true)}
-      {box(244, 68, 92, "auto", "Auto laden", p(e.auto), "var(--car)", carOn)}
+    <svg className="nk-flow" viewBox="0 0 340 176" aria-hidden="true">
+      <path d="M170 56 V70" stroke="var(--line)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M78 128 L134 108" stroke="var(--line)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M262 128 L206 108" stroke="var(--line)" strokeWidth="3" strokeLinecap="round" />
+      <path className={fl(zonOn, e.zon, "in")} d="M170 56 V70" style={{ stroke: "var(--sunf)" }} />
+      <path className={fl(netOn, e.net, (e.net || 0) > 0 ? "in" : "out")} d="M78 128 L134 108" style={{ stroke: "var(--grid)" }} />
+      <path className={fl(carOn, e.auto, "out")} d="M262 128 L206 108" style={{ stroke: "var(--car)" }} />
+      {sat(170, 30, "var(--sunf)", e.zon, 6480, "zon")}
+      {sat(56, 136, "var(--grid)", e.net, 17250, "net")}
+      {sat(284, 136, "var(--car)", e.auto, 11040, "auto")}
+      <circle cx="170" cy="106" r="36" style={{ fill: "var(--bg)", stroke: "var(--line)" }} />
+      <circle cx="170" cy="106" r="42" fill="none" style={{ stroke: "var(--line)" }} strokeDasharray="1 5" />
+      <g transform="translate(162 80) scale(.67)"><path d={ICON.huis} fill="none" stroke="var(--ink)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></g>
+      <text x="170" y="114" textAnchor="middle" fontSize="19" fontWeight="600" fill="var(--ink)" className="num">{h.v}</text>
+      <text x="170" y="127" textAnchor="middle" fontSize="8.5" fill="var(--mute)" letterSpacing=".05em">{h.u} · WONING</text>
+      {val(202, 28, p(e.zon), "zon", "start")}
+      {val(98, 160, p(Math.abs(e.net ?? 0)), (e.net || 0) > 0 ? "van net" : "naar net", "start")}
+      {val(242, 160, p(e.auto), carOn ? "auto laadt" : "auto", "end")}
       {selfPct != null && (
-        <g transform="translate(170 136)">
-          <rect x="-62" y="-11" width="124" height="22" rx="11" className="nk-pill" />
-          <text y="4" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--good)">Zelfverbruik {selfPct}%</text>
+        <g transform="translate(4 8)">
+          <rect width="104" height="22" rx="11" className="nk-pill" />
+          <text x="52" y="15" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--good)">Zelfverbruik {selfPct}%</text>
         </g>
       )}
     </svg>
@@ -159,10 +176,10 @@ export function NuTegels({ d, e, s, pr, tariff, go, flow = true }) {
     <>
       <div className="nk-grid">
         <Kpi label="Woning" icon="huis" color="var(--grid)" {...power(e.huis)} q={e.q?.huis} sub="verbruik nu" />
-        <Kpi label="Zon" icon="zon" color="var(--sunf)" {...power(e.zon)} q={e.q?.zon} spark={<Spark vals={zonVals.length > 3 ? zonVals : null} color="var(--sunf)" />} onClick={() => go("inzicht", "zon")} />
+        <Kpi label="Zon" icon="zon" color="var(--sunf)" {...power(e.zon)} q={e.q?.zon} sub="opwek nu" onClick={() => go("inzicht", "zon")} />
         <Kpi label={imp ? "Afname" : exp ? "Terug" : "Net"} icon={exp ? "terug" : "af"} color={exp ? "var(--good)" : "var(--grid)"} {...power(Math.abs(e.net ?? 0))} q={e.q?.net} sub={exp ? "naar het net" : imp ? "van het net" : "in balans"} />
         <Kpi label="Laden" icon="auto" color="var(--car)" {...power(e.auto)} q={e.q?.auto} sub={d.car?.soc != null ? `accu ${nf(d.car.soc)}%` : null} onClick={() => go("laden")} />
-        <Kpi label="Stroom" icon="euro" color="var(--good)" v={pr?.now ? euro(pr.now.price) : "–"} u="" q={{ q: "gemeten", src: "EPEX-uurprijs" }} spark={<Spark vals={priceVals} color="var(--good)" mark={pr?.idx >= 0 ? pr.idx : null} />} onClick={() => go("inzicht", "prijzen")} />
+        <Kpi label="Stroom" icon="euro" color="var(--good)" v={pr?.now ? euro(pr.now.price) : "–"} u="" q={{ q: "gemeten", src: "EPEX-uurprijs" }} sub={pr?.now ? (pr.now.price <= pr.avg ? "onder gemiddeld" : "boven gemiddeld") : null} onClick={() => go("inzicht", "prijzen")} />
         <Kpi label="Bespaard" icon="blad" color="var(--good)" v={waard != null ? euro(waard) : "–"} u="" q={{ q: "berekend", src: "opbrengst × stroomtarief" }} sub="vandaag" />
       </div>
 

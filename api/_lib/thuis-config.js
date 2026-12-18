@@ -77,7 +77,7 @@ export const DEVICES = {
   },
   roomba: { vacuum: 'vacuum.roomba' },
   tv: { player: 'media_player.samsung_tv' },
-  vaat: { state: 'sensor.vaatwasser_machine_state', remote: 'binary_sensor.vaatwasser_remote_control' },
+  vaat: { state: 'sensor.vaatwasser_operation_state', remote: 'binary_sensor.vaatwasser_remote_start' }, // Siemens via Home Connect
   ipad: { battery: 'sensor.ipad_battery_level' },
   // Ring-deurbel zonder abonnement. HA maakt bij elke druk op de bel een foto in
   // /media/deurbel (packages/deurbel.yaml); de Folder-integratie houdt de lijst bij.
@@ -160,7 +160,7 @@ export function sourceGroups() {
       ...SCENES.map((s) => ({ e: s.entity, t: `Scène ${s.label}` })), { e: 'script.alles_uit', t: 'Script alles uit' }] },
     { key: 'skoda', label: 'Škoda', how: 'In HA: integratie "Škoda" (HA 2026.11+), API-sleutel uit MyŠkoda > Profiel > Smart Home + VIN.', items: Object.entries(DEVICES.skoda).map(([k, e]) => ({ e, t: SKODA_NL[k] || k })) },
     { key: 'laadpaal', label: 'Laadpaal (Alfen via Modbus)', how: 'Modbus TCP op de Alfen aan (installateur/E-Flux), dan Modbus-config in HA. Pas daarna stuurt het laadplan de paal echt.', items: [{ e: POWER.auto, t: 'Laadpaal vermogen' }] },
-    { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, SmartThings (vaatwasser).', items: [
+    { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, Home Connect (Siemens vaatwasser en kookplaat).', items: [
       { e: DEVICES.presence, t: 'Aanwezigheid' }, { e: DEVICES.roomba.vacuum, t: 'Roomba' }, { e: DEVICES.tv.player, t: 'Samsung TV' },
       { e: DEVICES.vaat.state, t: 'Vaatwasser status' }, { e: DEVICES.vaat.remote, t: 'Vaatwasser op afstand' }, { e: DEVICES.ipad.battery, t: 'iPad accu' }] },
     { key: 'deurbel', label: 'Ring-deurbel (foto bij aanbellen)', how: 'In HA: Ring-integratie, Folder-integratie op /media/deurbel en packages/deurbel.yaml uit het HA-pakket.', items: [

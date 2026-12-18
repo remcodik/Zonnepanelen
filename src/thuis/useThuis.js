@@ -414,15 +414,22 @@ export function useThuis() {
 
   // ---- Zon per omvormer (Envoy lokaal), meetstekkers, deurbelfoto's ----
   const extra = useMemo(() => {
-    if (!live) return { inverters: null, meters: {}, doorbell: null };
+    // Voorbeeld van wat HA straks automatisch vindt (apparaten uit je laptop-HA, 18 dec).
+    const DEMO_APP = [
+      { id: "sensor.vaatwasser_operation_state", name: "Vaatwasser (Siemens)", w: 1210, how: "afgeleid", kind: "vaatwasser", demoSub: "geleerd uit 6× aan · ~1.210 W, 1,8 kWh per keer", demoKwh: 1.8 },
+      { id: "sensor.kookplaat_operation_state", name: "Kookplaat (Siemens)", w: 0, how: "geschat", kind: "kookplaat" },
+      { id: "media_player.samsung_tv", name: "Samsung TV", w: 80, how: "geschat", kind: "tv" },
+      { id: "vacuum.roomba", name: "Roomba", w: 3, how: "geschat", kind: "stofzuiger" },
+    ];
+    if (!live) return { inverters: null, meters: {}, doorbell: null, verbruikers: DEMO_APP };
     const inverters = Object.entries(states)
       .filter(([k]) => INVERTER_RE.test(k))
       .map(([k]) => ({ id: k.replace("sensor.inverter_", ""), w: num(states, k) }))
       .filter((x) => x.w != null);
     const meters = Object.fromEntries(APPLIANCES.map((a) => [a.id, num(states, a.meter)]));
     const fotos = states[DEVICES.deurbel.fotos];
-    return { inverters: inverters.length ? inverters : null, meters, doorbell: fotos ? { files: fotos.files || [] } : null };
-  }, [live, states]);
+    return { inverters: inverters.length ? inverters : null, meters, doorbell: fotos ? { files: fotos.files || [] } : null, verbruikers: ha.devices || [] };
+  }, [live, states, ha.devices]);
 
   return {
     ...core,

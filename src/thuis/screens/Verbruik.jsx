@@ -4,7 +4,8 @@
 //   lampen     schatting uit helderheid × vermogen per lamp (zoals PowerCalc)
 //   apparaten  meetstekker als die er is, anders een gemiddelde schatting
 //   overig     (woning + auto) − de rest (oven, kookplaat, pc, wasmachine, sluipverbruik…)
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getJson } from "../api.js";
 import { APPLIANCES, LAMP_W } from "../../../api/_lib/thuis-config.js";
 import { tariffFor } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
@@ -17,30 +18,53 @@ function lampW(l) {
   return l.onCount * per * Math.max(0.1, bri / 100);
 }
 
+// Geleerd verbruik per apparaat (sprong in woningverbruik bij aan/uit), uit /api/thuis/leren.
+function useLeren(live) {
+  const [l, setL] = useState(null);
+  useEffect(() => { if (live) getJson("/api/thuis/leren").then((r) => setL(r?.devices || null)).catch(() => {}); }, [live]);
+  return l;
+}
+
 export function useBreakdown(d) {
+  const leer = useLeren(d.energy.live);
   return useMemo(() => {
     const e = d.energy;
     const huis = (e.huis ?? 0) + (e.auto ?? 0); // hier tellen we alles achter de meter: woning + auto
     const parts = [];
     if (e.auto > 50) parts.push({ id: "auto", name: "Auto laden", w: e.auto, c: "var(--car)", how: e.q?.auto?.q || "gemeten" });
-    const lw = d.lamps.reduce((a, l) => a + lampW(l), 0);
-    parts.push({ id: "lampen", name: "Lampen", w: lw, c: "#FFB866", how: "geschat" });
+    // Lampen: één groep, uit te klappen per lamp. Heeft HA een vermogenssensor per lamp
+    // (PowerCalc of echte meting), dan die; anders schatting uit helderheid.
+    const devs = d.verbruikers || [];
+    const lampDevs = devs.filter((x) => x.lamp);
+    const lampKids = lampDevs.length
+      ? lampDevs.map((x) => ({ id: x.id, name: x.name, w: x.w, how: x.how }))
+      : d.lamps.map((l) => ({ id: l.id, name: l.name, w: Math.round(lampW(l)), how: "geschat" }));
+    const lw = lampKids.reduce((a, k) => a + k.w, 0);
+    parts.push({ id: "lampen", name: `Lampen (${lampKids.length})`, w: lw, c: "#FFB866", how: lampKids.some((k) => k.how === "gemeten") ? "gemeten" : "geschat", kids: lampKids.sort((a, b) => b.w - a.w) });
     for (const a of APPLIANCES) {
       const m = d.meters?.[a.id];
       if (m != null) parts.push({ id: a.id, name: a.name, w: m, c: a.c, how: "gemeten" });
       else if (a.est) parts.push({ id: a.id, name: a.name, w: a.est, c: a.c, how: "geschat" });
     }
+    const PAL = ["#5E9BFF", "#2DD4BF", "#A98CFF", "#F472B6", "#FACC15", "#34D399", "#FB923C", "#94A3B8"];
+    devs.filter((x) => !x.lamp).forEach((x, i) => {
+      const g = leer?.[x.id];
+      const learned = g?.ok && x.w > 0; // aan, en we hebben een betrouwbare sprong geleerd
+      parts.push({ id: x.id, name: x.name, w: learned ? g.w : x.w, c: PAL[i % PAL.length], how: learned ? "afgeleid" : x.how, auto: !!x.kind, kwh: g?.ok ? g.kwhPerRun : x.demoKwh,
+        sub: g?.ok ? `geleerd uit ${g.runs}× aan · ~${nf(g.w)} W, ${nf(g.kwhPerRun, 1)} kWh per keer` : g?.runs ? `${g.runs}× aan gezien, te klein om uit de meter te halen` : x.demoSub || null });
+    });
     const known = parts.reduce((a, p) => a + p.w, 0);
     const overig = Math.max(0, huis - known);
     parts.push({ id: "overig", name: "Overig", w: overig, c: "var(--bar)", how: "berekend" });
     // Zonder Home Assistant is alles een voorbeeld: zeg dat dan ook.
     const out = e.live ? parts : parts.map((p) => ({ ...p, how: "demo" }));
     return { huis: Math.max(huis, known), parts: out, live: e.live };
-  }, [d.energy, d.lamps, d.meters]);
+  }, [d.energy, d.lamps, d.meters, d.verbruikers, leer]);
 }
 
 export default function Verbruik({ d }) {
   const b = useBreakdown(d);
+  const [openLamp, setOpenLamp] = useState(false);
   const t = tariffFor(d.settings?.tariffs, nlDate());
   const perJaar = (w) => (t?.stroom != null ? (w / 1000) * 8760 * t.stroom : null);
   const total = Math.max(1, b.parts.reduce((a, p) => a + p.w, 0));
@@ -70,17 +94,34 @@ export default function Verbruik({ d }) {
           ))}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {b.parts.map((p) => (
-            <div key={p.id} className="row" style={{ padding: "9px 0", gap: 10 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 3, background: p.c, flex: "none" }} />
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 500, minWidth: 0 }}>{p.name} <Q q={p.how} /></span>
-              <span className="num" style={{ fontSize: 14, width: 64, textAlign: "right" }}>{nf(p.w)} W</span>
-              <span className="num mute" style={{ fontSize: 12, width: 70, textAlign: "right" }}>{p.id === "auto" ? "vergoed" : perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
+          {[...b.parts].sort((x, y) => (x.id === "overig") - (y.id === "overig") || y.w - x.w).map((p) => (
+            <div key={p.id}>
+              <div className="row" style={{ padding: "9px 0", gap: 10, opacity: p.w > 0 || p.id === "overig" ? 1 : 0.55, cursor: p.kids ? "pointer" : undefined }} onClick={p.kids ? () => setOpenLamp(!openLamp) : undefined}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: p.c, flex: "none" }} />
+                <span style={{ flex: 1, fontSize: 14, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span className={`qd q-${p.how}`} title={p.how} style={{ marginRight: 6, verticalAlign: "middle" }} />{p.name}{p.kids && <span className="mute" style={{ fontSize: 12 }}> {openLamp ? "▴" : "▾"}</span>}
+                </span>
+                <span className="num" style={{ fontSize: 14, width: 64, textAlign: "right" }}>{p.w > 0 || p.id === "overig" ? `${nf(p.w)} W` : "uit"}</span>
+                <span className="num mute" style={{ fontSize: 12, width: 70, textAlign: "right" }}>{p.id === "auto" ? "vergoed" : p.auto ? (p.kwh != null && t?.stroom != null ? `${euro(p.kwh * t.stroom)}/keer` : "") : p.w > 0 && perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
+              </div>
+              {p.sub && <div className="mute" style={{ fontSize: 11.5, margin: "-6px 0 6px 20px" }}>{p.sub}</div>}
+              {p.kids && openLamp && (
+                <div style={{ display: "flex", flexDirection: "column", padding: "0 0 8px 20px", gap: 2 }}>
+                  {p.kids.map((k) => (
+                    <div key={k.id} className="row" style={{ padding: "4px 0", gap: 10, fontSize: 13, opacity: k.w > 0 ? 1 : 0.5 }}>
+                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span className={`qd q-${b.live ? k.how : "demo"}`} style={{ marginRight: 6, verticalAlign: "middle" }} />{k.name}</span>
+                      <span className="num" style={{ width: 64, textAlign: "right" }}>{k.w > 0 ? `${nf(k.w)} W` : "uit"}</span>
+                      <span style={{ width: 70 }} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
+        <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
         <p className="note">
-          {b.live ? "" : "Voorbeeld tot Home Assistant meet. "}Je slimme meter ziet alleen het totaal. Lampen schat de app uit helderheid, apparaten met een meetstekker worden echt gemeten, de rest is "Overig". €/jr = als het een jaar zo bleef.
+          {b.live ? "" : "Voorbeeld tot Home Assistant meet. "}Je slimme meter ziet alleen het totaal. Lampen schat de app uit helderheid (tik voor per lamp). Elk apparaat in Home Assistant met een vermogensmeting verschijnt hier vanzelf; tv, Roomba, vaatwasser en kookplaat schat de app eerst uit hun stand; daarna leert de app per apparaat hoeveel je woningverbruik springt als het aan gaat ("afgeleid"). Dat werkt goed bij grote verbruikers, niet bij kleine of als er veel tegelijk aan gaat. De rest is "Overig". €/jr = als het een jaar zo bleef.
         </p>
       </div>
 

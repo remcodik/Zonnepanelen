@@ -7,7 +7,9 @@ import { nf } from "../format.js";
 const chip = (c) => ({ flex: "none", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 8, whiteSpace: "nowrap", color: c, background: `color-mix(in srgb,${c} 14%,transparent)` });
 
 const ROOMBA = { docked: "Gedockt", cleaning: "Zuigt", returning: "Terug naar dock", idle: "Staat stil", paused: "Gepauzeerd", error: "Storing" };
-const VAAT = { ready: "Klaar voor gebruik", run: "Draait", stop: "Gestopt", pause: "Gepauzeerd", end: "Klaar" };
+const VAAT = { ready: "Klaar voor gebruik", run: "Draait", stop: "Gestopt", pause: "Gepauzeerd", end: "Klaar", finished: "Klaar", inactive: "Uit", delayedstart: "Start later", actionrequired: "Actie nodig", error: "Storing" };
+// Home Connect geeft soms "BSH.Common.EnumType.OperationState.Run": neem het laatste stuk.
+const vaatTxt = (v) => { const k = String(v || "").split(".").pop().toLowerCase(); return VAAT[k] || v; };
 
 function Device({ name, icon, col, status, action, onAct, active, tag, tagColor, note }) {
   return (
@@ -93,8 +95,8 @@ export default function Huis({ d, auth, go }) {
         tag="Lokaal" tagColor="var(--good)" note="Aan/uit, volume en bron. Filmavond zet meteen de Hue-lampen op de scène Film."
       />
       <Device
-        name="Vaatwasser" icon={P.vaat} col="var(--gas)" status={live ? VAAT[dv.vaat] || dv.vaat : "Gevuld · wacht"}
-        tag="Cloud · deels" tagColor="var(--sun)" note="Via SmartThings: status en klaar-melding. Op afstand starten kan alleen als je Remote Start op de machine aanzet."
+        name="Vaatwasser" icon={P.vaat} col="var(--gas)" status={live ? vaatTxt(dv.vaat) : "Gevuld · wacht"}
+        tag="Cloud · deels" tagColor="var(--sun)" note="Siemens via Home Connect: status, programma en klaar-melding. Op afstand starten kan alleen als je Remote Start op de machine aanzet."
       />
       <Device
         name="iPad wandscherm" icon={P.ipad} col="var(--ink)" status={`Woonkamer · accu ${nf(dv.ipad)}%`}

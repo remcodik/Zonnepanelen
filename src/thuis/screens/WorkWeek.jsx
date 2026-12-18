@@ -69,7 +69,8 @@ function Timeline({ p }) {
 function QuickDest({ n, week, onMore }) {
   const cur = n.dest?.id;
   const top = (week.places || []).slice(0, 2);
-  const favs = n.dest && !n.home && !top.some((p) => p.id === cur) ? [n.dest, ...top] : top;
+  // Gekozen plaats direct na Thuis, daarna de andere favorieten.
+  const favs = n.dest && !n.home ? [n.dest, ...top.filter((p) => p.id !== cur)] : top;
   const chip = (on) => ({ border: 0, cursor: "pointer", flex: "none", display: "flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 999, fontSize: 13, font: "inherit", background: on ? "var(--ink)" : "var(--chip)", color: on ? "var(--bg)" : "var(--ink)", maxWidth: 160 });
   return (
     <div style={{ display: "flex", gap: 6, overflowX: "auto", padding: "4px 0 12px", scrollbarWidth: "none" }}>
@@ -155,8 +156,9 @@ export default function WorkWeek({ d, setup, go }) {
           </div>
         </>
       )}
-      {week.on && !setup && (
+      {week.on && setup && (
         <>
+          <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Komende werkdagen: bestemming, vrij, vakantie</b>
 
           <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--line)" }}>
             {next.map((n) => (
@@ -201,8 +203,20 @@ export default function WorkWeek({ d, setup, go }) {
             </div>
           </div>
 
-          <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>De laadplanner hierboven volgt dit rooster. Werkdagen, aankomsttijd en marges stel je in bij Instellingen › Werkweek en wekker.</span>
         </>
+      )}
+      {week.on && !setup && next.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--line)" }}>
+          {next.map((n) => (
+            <div key={n.date} className="row" style={{ justifyContent: "space-between", gap: 10, padding: "9px 0" }}>
+              <span style={{ fontSize: 14, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {dayName(n.date, n.dayOffset)} <span className="mute">· {n.home ? "thuis" : n.dest?.name || "werk"}</span>
+              </span>
+              <span className="num" style={{ fontSize: 14, flex: "none", color: n.home ? "var(--mute)" : undefined }}>{n.home ? "–" : n.depart}</span>
+            </div>
+          ))}
+          {go && <button className="pill" style={{ marginTop: 10 }} onClick={() => go("instellingen", "werk")}>Bestemming, vrij of vakantie aanpassen</button>}
+        </div>
       )}
       {week.on && setup && (
         <>

@@ -282,11 +282,11 @@ input[type=range]{width:100%;accent-color:var(--sunf);height:28px;margin:0}
 .nk-banner.ok{background:color-mix(in srgb,var(--good) 11%,var(--card));border-color:color-mix(in srgb,var(--good) 35%,transparent)}
 .nk-bi{width:28px;height:28px;border-radius:14px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,currentColor 0%,var(--chip))}
 .nk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.nk-kpi{position:relative;display:flex;flex-direction:column;gap:3px;padding:9px 10px 0;height:76px;border-radius:14px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--c) 22%,var(--line));overflow:hidden;min-width:0;text-align:left;font:inherit;color:inherit;cursor:default;box-sizing:border-box}
+.nk-kpi{position:relative;display:flex;flex-direction:column;gap:1px;padding:9px 10px 0;height:auto;border-radius:14px;padding-bottom:8px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 9%,var(--card)),var(--card));border:1px solid color-mix(in srgb,var(--c) 22%,var(--line));overflow:hidden;min-width:0;text-align:left;font:inherit;color:inherit;cursor:default;box-sizing:border-box}
 button.nk-kpi{cursor:pointer}
 .nk-l{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap}
 .nk-l .qd{margin-left:auto}
-.nk-v{font-size:16px;font-weight:650;letter-spacing:-.03em;line-height:1.15;white-space:nowrap}
+.nk-v{font-size:14.5px;font-weight:600;letter-spacing:-.03em;line-height:1.15;white-space:nowrap}
 .nk-v small{font-size:11px;font-weight:500;color:var(--mute);margin-left:2px;letter-spacing:0}
 .nk-s{font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nk-spark{display:block;width:calc(100% + 20px);height:22px;margin:auto -10px 0}
@@ -314,3 +314,8 @@ button.nk-li{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.nk-beam.on{animation:none}}
 .wv-tegels{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .nk-l svg{flex:none}.wv-tegels .nk-flow{max-height:150px}
+
+.nk-flow .flow{stroke-width:3}
+.set-link{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--chip);border:0;border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;margin-top:10px}
+
+.q-afgeleid{color:var(--car);background:color-mix(in srgb,var(--car) 14%,transparent)}.qd.q-afgeleid{background:var(--car)}
