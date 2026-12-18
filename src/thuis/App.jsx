@@ -72,7 +72,7 @@ export default function App({ auth }) {
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
-  const SET_T = { menu: "Instellingen", tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", bronnen: "Bronnen en status" };
+  const SET_T = { menu: "Instellingen", tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status" };
   const title = route.screen === "instellingen" ? SET_T[route.sub] || "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");

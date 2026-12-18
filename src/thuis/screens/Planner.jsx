@@ -185,7 +185,7 @@ function DepartureControl({ ctx }) {
   );
 }
 
-function LimitSlider({ d, car }) {
+export function LimitSlider({ d, car }) {
   const [v, setV] = useState(car.target);
   const timer = useRef();
   useEffect(() => setV(car.target), [car.target]);
@@ -212,7 +212,20 @@ function LimitSlider({ d, car }) {
   );
 }
 
-export function PlanCard({ d, ctx }) {
+// Eenmalige laadinstellingen (Instellingen › Slim laden).
+export function LaadSetup({ d, ctx }) {
+  return (
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <Row icon={IC.sun} color="var(--sunf)" title="Zon voorrang" sub={ctx.mode === "goedkoop" ? "Uit: laadt in de goedkoopste uren" : "Eerst laden op eigen zon, rest in goedkope uren"}>
+          <Switch label="Zon voorrang" on={ctx.mode === "zon"} disabled={ctx.mode === "direct"} onChange={() => ctx.setMode(ctx.mode === "zon" ? "goedkoop" : "zon")} />
+        </Row>
+      <LimitSlider d={d} car={d.car} />
+      <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Nu vol laden en voorverwarmen staan bij Laden, omdat je die vaak aanpast.</span>
+    </div>
+  );
+}
+
+export function PlanCard({ d, ctx, go }) {
   const { plan, alt } = ctx;
   const car = d.car;
   const h = headline(plan, ctx, car);
@@ -279,9 +292,6 @@ export function PlanCard({ d, ctx }) {
       )}
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 2 }}>
-        <Row icon={IC.sun} color="var(--sunf)" title="Zon voorrang" sub={ctx.mode === "goedkoop" ? "Uit: laadt in de goedkoopste uren" : "Eerst laden op eigen zon, rest in goedkope uren"}>
-          <Switch label="Zon voorrang" on={ctx.mode === "zon"} disabled={ctx.mode === "direct"} onChange={() => ctx.setMode(ctx.mode === "zon" ? "goedkoop" : "zon")} />
-        </Row>
         <Row icon={IC.bolt} color="var(--car)" title="Nu vol laden" sub={ctx.mode === "direct" ? "Laadt meteen op 11 kW, negeert het plan" : "Overrulet het plan als je snel weg moet"}>
           <Switch
             label="Nu vol laden"
@@ -299,7 +309,11 @@ export function PlanCard({ d, ctx }) {
         </Row>
       </div>
 
-      <LimitSlider d={d} car={car} />
+      {go && (
+        <button className="set-link" onClick={() => go("instellingen", "laden")}>
+          <span>Laadlimiet {car.target}% · zon voorrang {ctx.mode === "goedkoop" ? "uit" : "aan"}</span><span className="mute">Instellingen ›</span>
+        </button>
+      )}
 
       <p className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>
         De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven. De paal volgt het plan pas als Home Assistant de Alfen via Modbus aanstuurt.
