@@ -341,3 +341,12 @@ button.nk-li{cursor:pointer}
 .afv-list div span:nth-child(2){flex:1}
 .top-btns{display:flex;gap:6px;flex:none}
 .top-btns .round{width:40px;height:40px}
+/* Eigen knoppen */
+.kn-ed{display:flex;flex-direction:column;gap:12px;padding:10px 0 12px}
+.kn-in{font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--chip);color:var(--ink);outline:none}
+.kn-in:focus{border-color:var(--grid)}
+.kn-kl{width:30px;height:30px;border-radius:15px;border:3px solid transparent;cursor:pointer;padding:0}
+.kn-kl.on{border-color:var(--ink)}
+.kn-st{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.kn-st.on{background:color-mix(in srgb,var(--grid) 18%,var(--card));border-color:var(--grid)}
+.kn-st b{width:18px;height:18px;border-radius:9px;background:var(--grid);color:#fff;font-size:11px;display:grid;place-items:center}
