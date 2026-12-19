@@ -13,6 +13,7 @@
 //   /api/thuis/dynamisch vast vs dynamisch contract per maand (schaduwberekening)
 //   /api/thuis/leren   verbruik per apparaat afgeleid uit de sprong in woningverbruik
 //   /api/thuis/widget  alle widgetcijfers (ingelogd of ?t=widgetsleutel)
+//   /api/thuis/afval   afvalkalender Lingewaard (volgende ophaaldag)
 //   /api/thuis/zon     alleen zonnecijfers, openbaar (Claude-widgets op de iPhone)
 import { sendError, HttpError } from '../_lib/enphase.js';
 import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
@@ -29,6 +30,7 @@ import deurbel from '../_lib/thuis/deurbel.js';
 import dynamisch from '../_lib/thuis/dynamisch.js';
 import leren from '../_lib/thuis/leren.js';
 import widget, { zonPublic } from '../_lib/thuis/widget.js';
+import afval from '../_lib/thuis/afval.js';
 
 async function auth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -49,7 +51,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, afval, zon: zonPublic };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];

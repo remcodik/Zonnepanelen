@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
-import { haService } from "../api.js";
-import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import { nf } from "../format.js";
-import Vaatwasser from "./Vaatwasser.jsx";
+import Afval from "./Afval.jsx";
 
 const chip = (c) => ({ flex: "none", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 8, whiteSpace: "nowrap", color: c, background: `color-mix(in srgb,${c} 14%,transparent)` });
 
@@ -24,7 +22,7 @@ function Device({ name, icon, col, status, action, onAct, active, tag, tagColor,
           <span className="mute" style={{ fontSize: 13 }}>{status}</span>
         </div>
         {action && (
-          <button className={`pill${active ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, padding: "0 14px" }} onClick={onAct}>
+          <button className="act-link" style={{ fontSize: 13, fontWeight: 600, color: active ? "var(--good)" : "var(--mute)" }} onClick={onAct}>
             {action}
           </button>
         )}
@@ -38,24 +36,13 @@ function Device({ name, icon, col, status, action, onAct, active, tag, tagColor,
 }
 
 export default function Huis({ d, auth, go }) {
-  const [demo, setDemo] = useState({});
   const dv = d.devices;
   const car = d.car;
   const live = d.live;
   const home = dv.presence === "home";
 
-  // Live: via HA. Demo: alleen de knop omzetten.
-  const act = async (key, fn) => {
-    if (!live) return setDemo((x) => ({ ...x, [key]: !x[key] }));
-    try {
-      await fn();
-      setTimeout(d.reload, 1500);
-    } catch (e) {
-      d.say(e.message);
-    }
-  };
-  const roombaBusy = live ? dv.roomba === "cleaning" : demo.roomba;
-  const tvOn = live ? dv.tv === "on" : demo.tv;
+  const roombaBusy = live && dv.roomba === "cleaning";
+  const tvOn = live && dv.tv === "on";
 
   return (
     <>
@@ -67,35 +54,33 @@ export default function Huis({ d, auth, go }) {
         </div>
       </div>
 
+      <Afval d={d} />
+
       <Deurbel d={d} />
 
       <Device
         name="Skoda" icon={P.laden} col="var(--car)"
         status={`${nf(car.soc)}% · ~${nf(car.range)} km${car.plugged ? " · aan de laadpaal" : ""}${car.unlocked ? " · niet op slot" : ""}`}
-        action={car.climate ? "Stop" : "Voorverwarmen"} active={car.climate} onAct={() => d.carAction("climate")}
+        action={car.climate ? "Warmt op · Acties ›" : "Acties ›"} active={car.climate} onAct={() => go("acties")}
         tag="Cloud" tagColor="var(--grid)"
         note="Officiële Škoda-integratie: accu, bereik, slot/deuren/ramen, locatie; voorverwarmen, laden en laadlimiet. Op slot doen kan niet op afstand."
       />
       <Device
         name="Roomba" icon={P.roomba} col="var(--good)"
         status={live ? ROOMBA[dv.roomba] || dv.roomba : roombaBusy ? "Zuigt woonkamer" : "Gedockt · accu 100%"}
-        action={roombaBusy ? "Naar dock" : "Start"} active={roombaBusy}
-        onAct={() => act("roomba", () => haService("vacuum", roombaBusy ? "return_to_base" : "start", DEVICES.roomba.vacuum))}
+        action="Acties ›" active={roombaBusy} onAct={() => go("acties")}
         tag="Lokaal" tagColor="var(--good)" note="Rechtstreeks via je wifi, geen cloud nodig. Mooiste combinatie: zuigen zodra niemand thuis is."
       />
       <Device
         name="Samsung TV" icon={P.tv} col="var(--ink)"
-        status={tvOn ? "Aan" : "Uit"} action={tvOn ? "Uit" : "Filmavond"} active={tvOn}
-        onAct={() =>
-          act("tv", async () => {
-            if (tvOn) return haService("media_player", "turn_off", DEVICES.tv.player);
-            await haService("media_player", "turn_on", DEVICES.tv.player);
-            await d.runScene("film");
-          })
-        }
+        status={tvOn ? "Aan" : "Uit"} action="Acties ›" active={tvOn} onAct={() => go("acties")}
         tag="Lokaal" tagColor="var(--good)" note="Aan/uit, volume en bron. Filmavond zet meteen de Hue-lampen op de scène Film."
       />
-      <Vaatwasser d={d} />
+      <Device
+        name="Vaatwasser" icon={P.vaat} col="var(--gas)" status={live ? vaatTxt(dv.vaat) : "Klaar voor gebruik · voorbeeld"}
+        action="Starten ›" onAct={() => go("acties")}
+        tag="Cloud" tagColor="var(--grid)" note="Siemens via Home Connect. Starten nu, op zon of in het goedkoopste uur staat bij Acties."
+      />
       <Device
         name="iPad wandscherm" icon={P.ipad} col="var(--ink)" status={`Woonkamer · accu ${nf(dv.ipad)}%`}
         tag="Lokaal" tagColor="var(--good)" note="Open deze app op de iPad: liggend toont hij het wandscherm. Een slimme stekker laadt hem alleen tussen 20 en 80%."

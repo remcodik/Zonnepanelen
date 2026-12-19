@@ -11,6 +11,7 @@ import Huis from "./screens/Huis.jsx";
 import Wand from "./screens/Wand.jsx";
 import Sessies from "./screens/Sessies.jsx";
 import Instellingen from "./screens/Instellingen.jsx";
+import Acties from "./screens/Acties.jsx";
 
 const TABS = [
   ["nu", "Nu"],
@@ -73,7 +74,7 @@ export default function App({ auth }) {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
   const SET_T = { menu: "Instellingen", tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status" };
-  const title = route.screen === "instellingen" ? SET_T[route.sub] || "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const title = route.screen === "instellingen" ? SET_T[route.sub] || "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : route.screen === "acties" ? "Acties" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
@@ -98,6 +99,7 @@ export default function App({ auth }) {
       {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
       {route.screen === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <Laden d={d} ipad={ipad} go={go} />)}
       {route.screen === "huis" && <Huis d={d} auth={auth} go={go} />}
+      {route.screen === "acties" && <Acties d={d} go={go} />}
       {route.screen === "instellingen" && <Instellingen d={d} go={go} sub={route.sub} auth={auth} theme={{ dark, toggle: toggleTheme }} />}
     </>
   );
@@ -125,6 +127,10 @@ export default function App({ auth }) {
             ))}
           </nav>
           <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+            <button className="side-btn" onClick={() => go("acties")} aria-current={route.screen === "acties" ? "page" : "false"}>
+              <Icon d={P.grid} />
+              <span>Acties</span>
+            </button>
             <button className="side-btn" onClick={() => go("instellingen")} aria-current={route.screen === "instellingen" ? "page" : "false"}>
               <Gear />
               <span>Instellingen</span>
@@ -162,8 +168,8 @@ export default function App({ auth }) {
           <h1>{title}</h1>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button className="round" onClick={() => go("wand")} aria-label="Wandscherm">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="8" height="10" rx="2" /><rect x="13" y="3" width="8" height="6" rx="2" /><rect x="13" y="11" width="8" height="10" rx="2" /><rect x="3" y="15" width="8" height="6" rx="2" /></svg>
+          <button className="round" onClick={() => go("acties")} aria-label="Alle acties" aria-pressed={route.screen === "acties"}>
+            <Icon d={P.grid} size={18} />
           </button>
           <button className="round" onClick={d.reload} aria-label="Ververs">
             <Icon d={P.refresh} size={18} style={d.loading ? { animation: "spin 1s linear infinite" } : null} />

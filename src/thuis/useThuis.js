@@ -105,6 +105,8 @@ export function useThuis() {
     });
     setErrMap(em);
     if (next.history?.warning) errs.push(next.history.warning);
+    // Afvalkalender (Lingewaard): stil mislukken, de app valt terug op HA of voorbeeld.
+    next.afval = await getJson("/api/thuis/afval").catch(() => null);
     setCore((c) => ({ ...c, ...next }));
     setErrors(errs);
     setLoading(false);
@@ -391,14 +393,16 @@ export function useThuis() {
   // ---- Dag: agenda, reistijd, afval (HA) ----
   const daily = useMemo(() => {
     const out = { ...DEMO_DAILY, live: false };
-    if (!live) return out;
+    const ak = core.afval?.next;
+    if (ak) out.afval = { what: ak.text, days: ak.days, when: ak.when, date: ak.date, soorten: ak.soorten, upcoming: core.afval.upcoming || [], live: true, src: "Afvalwijzer Lingewaard" };
+    if (!live) return { ...out, live: Boolean(ak) };
     const a = states[DAILY.agenda], r = states[DAILY.reistijd], f = states[DAILY.afval];
     if (a?.message) out.agenda = { title: a.message, start: a.start_time, live: true };
     if (r && num(states, DAILY.reistijd) != null) out.reistijd = { min: Math.round(num(states, DAILY.reistijd)), live: true };
-    if (f && f.state && f.state !== "unavailable") out.afval = { what: f.state, days: f.days ?? null, live: true };
+    if (!ak && f && f.state && f.state !== "unavailable") out.afval = { what: f.state, days: f.days ?? null, live: true };
     out.live = Boolean(out.agenda.live || out.reistijd.live || out.afval.live);
     return out;
-  }, [live, states]);
+  }, [live, states, core.afval]);
 
   const devices = useMemo(() => {
     if (!live) return DEMO_DEVICES;

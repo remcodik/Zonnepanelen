@@ -319,3 +319,23 @@ button.nk-li{cursor:pointer}
 .set-link{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--chip);border:0;border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;margin-top:10px}
 
 .q-afgeleid{color:var(--car);background:color-mix(in srgb,var(--car) 14%,transparent)}.qd.q-afgeleid{background:var(--car)}
+/* Acties: knoppen op één plek + vaste strook op Nu */
+.act-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none}
+.act-star{width:32px;height:32px;border:0;border-radius:10px;background:transparent;color:var(--bar);font-size:18px;cursor:pointer;flex:none}
+.act-star.on{color:var(--sunf)}
+.act-link{border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer;padding:0}
+.act-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.act-tile{--ac:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 2px 9px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:11px;font-weight:600;line-height:1.15;text-align:center;cursor:pointer;min-width:0}
+.act-tile .act-ic{width:34px;height:34px;border-radius:12px;color:var(--ac);background:color-mix(in srgb,var(--ac) 15%,transparent)}
+.act-tile.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--card))}
+.act-tile.more .act-ic{color:var(--mute);background:var(--chip)}
+.act-ios{display:flex;flex-direction:column;gap:10px;padding:8px 0 10px}
+.act-ios div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--chip)}
+.act-ios b{font-size:13px}.act-ios span{font-size:12px;color:var(--mute);line-height:1.4}
+/* Afvalkaart */
+.afv-bin{width:14px;height:14px;border-radius:4px;flex:none}
+.afv-next{display:flex;align-items:center;gap:14px}
+.afv-big{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;flex:none;color:#fff}
+.afv-list{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:6px}
+.afv-list div{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px}
+.afv-list div span:nth-child(2){flex:1}
