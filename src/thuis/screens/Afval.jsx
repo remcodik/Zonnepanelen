@@ -1,10 +1,13 @@
 // Afvalkalender Lingewaard: welke bak morgen aan de weg, en wanneer de rest komt.
+import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 
 const dagTxt = (x) => (x.days === 0 ? "vandaag" : x.days === 1 ? "morgen" : new Date(`${x.date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }));
 
 export default function Afval({ d }) {
   const a = d.daily.afval;
+  const [open, setOpen] = useState(false);
+  const rest = (a.upcoming || []).filter((x) => x.date !== a.date);
   const kleur = a.soorten?.[0]?.color || "var(--good)";
   const urgent = a.days != null && a.days <= 1;
   const kop = a.days === 0 ? `Vandaag ${a.what}` : a.days === 1 ? `Morgen ${a.what}` : a.days != null ? `${a.what} ${a.when}` : a.what;
@@ -21,9 +24,9 @@ export default function Afval({ d }) {
           <span className="mute" style={{ fontSize: 13 }}>{sub}</span>
         </div>
       </div>
-      {a.upcoming?.length > 0 && (
+      {open && rest.length > 0 && (
         <div className="afv-list">
-          {a.upcoming.map((x) => (
+          {rest.map((x) => (
             <div key={x.key}>
               <span className="afv-bin" style={{ background: x.color }} />
               <span>{x.label}</span>
@@ -32,7 +35,11 @@ export default function Afval({ d }) {
           ))}
         </div>
       )}
-      <span className="mute" style={{ fontSize: 11 }}>Bron: afvalwijzer gemeente Lingewaard · melding om ±19:00 de avond ervoor (ntfy)</span>
+      {rest.length > 0 && (
+        <button className="act-link" style={{ alignSelf: "flex-start" }} onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? "Minder ▴" : "Alle ophaaldagen ▾"}
+        </button>
+      )}
     </div>
   );
 }
