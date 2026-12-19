@@ -18,12 +18,25 @@ export const SOORTEN = {
   5: { key: 'kerstboom', label: 'Kerstboom', kort: 'Kerstboom', bak: 'kerstboom zonder versiering', color: '#2E9E5B' },
 };
 
-// "Dorpsstraat 12a, 6681 AB Bemmel" → { postcode: '6681AB', nr: 12, toev: 'a' }
+// "Dorpsstraat 12a, 6681 AB Bemmel" → { postcode: '6681AB', nr: 12, toev: 'a' }.
+// Zonder postcode (bijv. "Dorpsstraat 12a, Bemmel" uit Google): postcode = null.
 export function parseAddress(s) {
   const pc = String(s || '').toUpperCase().match(/\b(\d{4})\s?([A-Z]{2})\b/);
   const nr = String(s || '').match(/\b[A-Za-z][A-Za-z.'\- ]*\s(\d{1,5})\s?([A-Za-z]{1,2}\b|-\s?\d{1,3})?/);
-  if (!pc || !nr) return null;
-  return { postcode: pc[1] + pc[2], nr: Number(nr[1]), toev: (nr[2] || '').replace(/[-\s]/g, '').toLowerCase() };
+  if (!nr) return null;
+  return { postcode: pc ? pc[1] + pc[2] : null, nr: Number(nr[1]), toev: (nr[2] || '').replace(/[-\s]/g, '').toLowerCase() };
+}
+
+// Postcode opzoeken bij het Kadaster (PDOK Locatieserver, open, geen sleutel).
+export async function lookupPostcode(home, addr, fetchImpl = fetch) {
+  const q = String(home).replace(/,?\s*(Nederland|Netherlands)\s*$/i, '');
+  const url = `https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=${encodeURIComponent(q)}&fq=type:adres&rows=5&fl=postcode,huisnummer,huisletter,huisnummertoevoeging`;
+  const r = await fetchImpl(url, { signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new HttpError(502, `Adres opzoeken (PDOK): ${r.status}`);
+  const docs = (await r.json())?.response?.docs || [];
+  const hit = docs.find((x) => x.huisnummer === addr.nr) || docs[0];
+  if (!hit?.postcode) throw new HttpError(404, 'Postcode van je thuisadres niet gevonden');
+  return hit.postcode;
 }
 
 async function get(url, fetchImpl) {
@@ -65,7 +78,12 @@ export async function fetchAfval(addr, fetchImpl = fetch, today = nlDate()) {
 export async function getAfval({ force = false, fetchImpl = fetch } = {}) {
   const route = await getRoute().catch(() => ({}));
   const addr = parseAddress(route.home);
-  if (!addr) return { none: true, reason: route.home ? 'Geen postcode + huisnummer in je thuisadres' : 'Vul je thuisadres in bij Instellingen' };
+  if (!addr) return { none: true, reason: route.home ? 'Geen huisnummer gevonden in je thuisadres' : 'Vul je thuisadres in bij Instellingen' };
+  if (!addr.postcode) {
+    const pcKey = `afval:pc:${route.home}`.slice(0, 200);
+    addr.postcode = (await getJson(pcKey).catch(() => null)) || (await lookupPostcode(route.home, addr, fetchImpl));
+    await setJson(pcKey, addr.postcode).catch(() => {});
+  }
   const sig = `${addr.postcode}-${addr.nr}${addr.toev}`;
   const today = nlDate();
   const c = await getJson(CACHE).catch(() => null);

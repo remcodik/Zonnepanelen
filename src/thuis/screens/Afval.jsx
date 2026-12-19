@@ -10,7 +10,7 @@ export default function Afval({ d }) {
   const kop = a.days === 0 ? `Vandaag ${a.what}` : a.days === 1 ? `Morgen ${a.what}` : a.days != null ? `${a.what} ${a.when}` : a.what;
   const sub = a.live
     ? a.days === 1 ? `Vanavond ${a.soorten.map((x) => x.bak).join(" en ")} aan de straat` : a.days === 0 ? "Voor 7:30 aan de straat" : "Je krijgt de avond ervoor een melding"
-    : "Voorbeeld · vul je thuisadres in";
+    : `Voorbeeld · ${a.reason || "afvalkalender nog niet geladen"}`;
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12, ...(urgent ? { borderColor: kleur } : null) }}>
       <div className="afv-next">

@@ -106,7 +106,7 @@ export function useThuis() {
     setErrMap(em);
     if (next.history?.warning) errs.push(next.history.warning);
     // Afvalkalender (Lingewaard): stil mislukken, de app valt terug op HA of voorbeeld.
-    next.afval = await getJson("/api/thuis/afval").catch(() => null);
+    next.afval = await getJson("/api/thuis/afval").catch((e) => ({ none: true, reason: e.message }));
     setCore((c) => ({ ...c, ...next }));
     setErrors(errs);
     setLoading(false);
@@ -394,6 +394,7 @@ export function useThuis() {
   const daily = useMemo(() => {
     const out = { ...DEMO_DAILY, live: false };
     const ak = core.afval?.next;
+    if (core.afval?.none) out.afval = { ...out.afval, reason: core.afval.reason };
     if (ak) out.afval = { what: ak.text, days: ak.days, when: ak.when, date: ak.date, soorten: ak.soorten, upcoming: core.afval.upcoming || [], live: true, src: "Afvalwijzer Lingewaard" };
     if (!live) return { ...out, live: Boolean(ak) };
     const a = states[DAILY.agenda], r = states[DAILY.reistijd], f = states[DAILY.afval];
