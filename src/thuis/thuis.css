@@ -12,7 +12,7 @@ h1,h2,p{margin:0}
 .mute{color:var(--mute)}
 .app{overflow-x:clip;min-height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
 .top{display:flex;justify-content:space-between;align-items:flex-end;padding:calc(env(safe-area-inset-top) + 18px) 20px 14px;position:sticky;top:0;background:var(--bg);z-index:5}
-.top h1{font-size:32px;line-height:1.05;font-weight:600;letter-spacing:-.035em}
+.top h1{font-size:clamp(24px,7.5vw,32px);line-height:1.05;font-weight:600;letter-spacing:-.035em}
 .round{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;padding:0}
 .main{flex:1;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
 .stack{display:flex;flex-direction:column;gap:14px}
@@ -339,3 +339,5 @@ button.nk-li{cursor:pointer}
 .afv-list{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:6px}
 .afv-list div{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px}
 .afv-list div span:nth-child(2){flex:1}
+.top-btns{display:flex;gap:6px;flex:none}
+.top-btns .round{width:40px;height:40px}

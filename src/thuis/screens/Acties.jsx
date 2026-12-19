@@ -92,7 +92,7 @@ export function VasteActies({ d, go, ctx }) {
         </button>
       ))}
       <button className="act-tile more" onClick={() => go("acties")}>
-        <span className="act-ic"><Icon d={P.grid} size={18} /></span>
+        <span className="act-ic"><Icon d={P.acties} size={18} /></span>
         <span>Alle</span>
       </button>
     </div>
