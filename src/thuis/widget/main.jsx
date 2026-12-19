@@ -1,4 +1,4 @@
-// Losse widgets van de Thuis-app: /thuis/w.html#zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #alle.
+// Losse widgets van de Thuis-app: /thuis/w.html#zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
 // Eén pagina per widget, zodat je hem los op je iPhone-beginscherm zet of als klein venster op de pc opent.
 // Alle cijfers komen uit /api/thuis/widget (dezelfde bron als de Scriptable-widgets).
 import { StrictMode, useEffect, useState } from "react";
@@ -75,7 +75,7 @@ function Index({ data }) {
       <ol className="mute" style={{ fontSize: 13, lineHeight: 1.5, margin: 0, paddingLeft: 20 }}>
         <li>Zet het script "Thuis-widget" in Scriptable en voer het één keer uit: het vraagt om de link en bewaart hem in je sleutelhanger.</li>
         <li>Beginscherm: houd ingedrukt › + › Scriptable › kies klein of middel › Voeg toe.</li>
-        <li>Tik op de widget › Wijzig widget › Script: Thuis-widget, Parameter: zon, vertrek, euro, morgen, licht, week of werkweek.</li>
+        <li>Tik op de widget › Wijzig widget › Script: Thuis-widget, Parameter: zon, vertrek, euro, morgen, licht, week, werkweek of afval.</li>
       </ol>
     </main>
   );

@@ -110,7 +110,7 @@ function Ring({ val, of }) {
   );
 }
 
-export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, note }) {
+export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, note, strip }) {
   const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20;
   const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
   const priceVals = pr ? pr.hours.filter((h) => !h.tomorrow).map((h) => h.price) : null;
@@ -125,7 +125,7 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, n
     { t: plan.need < 0.5 ? "Auto is vol" : plan.short > 0.5 ? `Auto haalt ${Math.round(plan.finalSoc)}%` : `Auto klaar ${time(plan.readyAt)}`, q: d.car?.live ? "berekend" : "demo", go: () => go("laden") },
     { t: ex?.tomorrow != null ? `Morgen ~${nf(ex.tomorrow, 0)} kWh zon` : "Geen verwachting", q: "geschat" },
     { t: rain ? rain.text : "Regen onbekend", q: rain ? "gemeten" : "ontbreekt" },
-    { t: afval.days === 0 ? `Vandaag ${afval.what}` : afval.days === 1 ? `Morgen ${afval.what}` : `${afval.what} over ${afval.days ?? "?"} d`, q: afval.live ? "gemeten" : "demo" },
+    { t: afval.days === 0 ? `Vandaag ${afval.what}` : afval.days === 1 ? `Morgen ${afval.what} buiten` : `${afval.what} ${afval.when || `over ${afval.days ?? "?"} d`}`, q: afval.live ? "gemeten" : "demo", go: () => go("huis"), dot: afval.days != null && afval.days <= 1 ? afval.soorten?.[0]?.color : null },
   ];
 
   return (
@@ -134,6 +134,7 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, n
         <span className="nk-bi"><Ico n={selfPct != null ? "blad" : "net"} c={selfPct != null ? "var(--good)" : "var(--grid)"} s={16} /></span>
         <span>{note}</span>
       </div>
+      {strip}
 
       <NuTegels d={d} e={e} s={s} pr={pr} tariff={tariff} go={go} />
       <div className="nk-card nk-today">
@@ -148,7 +149,7 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, n
             const T = k.go ? "button" : "div";
             return (
               <T key={k.t} className="nk-li" onClick={k.go}>
-                <span className="nk-ck">✓</span>
+                <span className="nk-ck" style={k.dot ? { background: k.dot } : null}>{k.dot ? "!" : "✓"}</span>
                 <span className="nk-tx">{k.t}</span>
                 <QDot q={k.q} />
               </T>

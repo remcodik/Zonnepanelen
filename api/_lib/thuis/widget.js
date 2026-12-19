@@ -9,6 +9,7 @@ import { WEEK_DEFAULT, isWorkday, destFor, dayPlan, toMin, fromMin } from '../we
 import { getRoute, travelFor } from '../route.js';
 import { nlTs } from './travel.js';
 import { WEEK_KEY } from './week.js';
+import { getAfval, summarize as afvalSummary } from '../afval.js';
 import { tariffFor, calibrate } from '../../../src/calc.js';
 
 const origin = (req) => `https://${req.headers?.['x-forwarded-host'] || req.headers?.host || 'zonnepanelen-liard.vercel.app'}`;
@@ -164,7 +165,16 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     werkweek.days.push(row);
   }
 
-  return { at: now, at_hm: nlHourMin(now), place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, werkweek };
+  // 10 Afval: volgende ophaaldag (Lingewaard), alleen soorten die aan de weg gaan
+  let afval;
+  try {
+    const a = await getAfval();
+    afval = a.none ? { none: true, reason: a.reason } : afvalSummary(a.items, today);
+  } catch {
+    afval = { none: true, reason: 'Afvalkalender niet bereikbaar' };
+  }
+
+  return { at: now, at_hm: nlHourMin(now), place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, werkweek, afval };
 }
 
 export default async function widget(req, res) {

@@ -13,6 +13,7 @@ export const WIDGETS = [
   { id: "licht", title: "Zon op en onder", sub: "Zonsopkomst, ondergang en daglengte", emoji: "◐", color: "var(--sun)" },
   { id: "week", title: "Week in één blik", sub: "Zon per dag, beste dag uitgelicht", emoji: "▮", color: "var(--sun)" },
   { id: "werkweek", title: "Werkweek", sub: "Bestemming en reistijd per dag", emoji: "🚗", color: "var(--car)" },
+  { id: "afval", title: "Afval", sub: "Welke bak morgen aan de weg", emoji: "🗑", color: "var(--good)" },
 ];
 
 const SunIco = ({ size = "1em" }) => (
@@ -195,7 +196,34 @@ function Werkweek({ data }) {
   );
 }
 
-const MAP = { zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek };
+const BinIco = () => (
+  <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v6M14 10.5v6" /></svg>
+);
+const kortDag = (x) => (x.days === 0 ? "vandaag" : x.days === 1 ? "morgen" : new Date(`${x.date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", timeZone: "UTC" }));
+
+function Afval({ data }) {
+  const a = data.afval || {};
+  if (a.none || !a.next) return (<><Head ico={<BinIco />} color="var(--good)">Afval</Head><div className="wg-note">{a.reason || "Geen ophaaldag bekend"}</div></>);
+  const n = a.next;
+  const c = n.soorten[0]?.color || "var(--good)";
+  const rest = (a.upcoming || []).filter((x) => x.date !== n.date).slice(0, 3);
+  return (
+    <>
+      <Head ico={<BinIco />} color={c}>Afval</Head>
+      <div className="wg-afv">
+        <span className="wg-afv-bin" style={{ background: c }}><BinIco /></span>
+        <div><b>{n.when[0].toUpperCase() + n.when.slice(1)}</b><span>{n.soorten.map((x) => x.kort).join(" + ")}</span></div>
+      </div>
+      <div className="wg-rows">
+        {rest.map((x) => (
+          <div key={x.key}><span><i className="wg-dot" style={{ background: x.color }} />{x.kort}</span><b className="num">{kortDag(x)}</b></div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const MAP = { zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
 
 export function Widget({ id, data, err, solo }) {
   const C = MAP[id];

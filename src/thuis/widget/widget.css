@@ -54,3 +54,11 @@
 .wg-list{display:flex;flex-direction:column;gap:8px}
 .wg-link{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.35}
 .wg-link-ico{width:36px;height:36px;border-radius:12px;background:var(--chip);display:grid;place-items:center;font-size:18px;flex:none}
+
+/* Afval */
+.wg-afv{display:flex;align-items:center;gap:4cqmin;margin:4cqmin 0 3cqmin}
+.wg-afv-bin{width:24cqmin;height:24cqmin;border-radius:7cqmin;display:grid;place-items:center;color:#fff;font-size:13cqmin;flex:none}
+.wg-afv div{display:flex;flex-direction:column;gap:1cqmin;min-width:0}
+.wg-afv b{font-size:12cqmin;font-weight:650;letter-spacing:-.03em;line-height:1}
+.wg-afv span{font-size:8cqmin;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg-dot{display:inline-block;width:2.6cqmin;height:2.6cqmin;border-radius:1cqmin;margin-right:2cqmin;vertical-align:middle}

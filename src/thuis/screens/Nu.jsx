@@ -6,6 +6,7 @@ import { usePlanCtx } from "./Planner.jsx";
 import { tariffFor } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { BronRegel } from "./Bronnen.jsx";
+import { VasteActies } from "./Acties.jsx";
 
 export function flowNote(e, tariff) {
   const zon = e.zon || 0, huis = e.huis || 0, net = e.net || 0, auto = e.auto || 0;
@@ -30,7 +31,7 @@ export default function Nu({ d, go }) {
 
   return (
     <>
-      <NuKort d={d} e={e} s={s} ex={ex} pr={pr} tariff={tariff} plan={plan} ctx={ctx} rain={rainSummary(d.rain)} go={go} note={flowNote(e, tariff)} />
+      <NuKort d={d} e={e} s={s} ex={ex} pr={pr} tariff={tariff} plan={plan} ctx={ctx} rain={rainSummary(d.rain)} go={go} note={flowNote(e, tariff)} strip={<VasteActies d={d} go={go} ctx={ctx} />} />
       <BronRegel d={d} go={go} style={{ width: "100%" }} />
     </>
   );

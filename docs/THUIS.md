@@ -124,3 +124,8 @@ starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home As
   `METER.import`/`METER.export` in `api/_lib/thuis-config.js` (HomeWizard-tellers; naam aan te passen via de koppeltabel).
   Hele maanden komen in Redis (`meter:YYYY-MM`), EPEX ook (`epex:YYYY-MM`). Zonder HA: huisprofiel (~3.100 kWh/jr) + echte
   Enphase-dagopbrengst + laadsessies.
+
+## Afval en Acties (19 dec)
+- Afval: `/api/thuis/afval` leest de open afvalwijzer van Lingewaard (postcode + huisnummer uit het thuisadres in Instellingen, 12 u cache in Redis `afval:v1`). Kaart bovenaan Huis, regel op Nu, widget `w.html#afval`, Scriptable-parameter `afval`.
+- Herinnering: Vercel Cron `/api/avond` om 18:00 UTC (19:00–20:00 NL) stuurt via ntfy "Morgen GFT" als er morgen iets wordt opgehaald.
+- Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Nu staan max. 4 vastgezette acties (★). Andere schermen houden alleen hun eigen knoppen (laadmodus bij Laden, scènes bij Lampen); Huis verwijst met "Acties ›".
