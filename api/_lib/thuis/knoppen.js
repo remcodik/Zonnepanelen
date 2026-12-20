@@ -1,0 +1,40 @@
+// GET/POST /api/thuis/knoppen — eigen knoppen (max 12, elk max 8 stappen) + welke acties op Nu staan en welke achter 'Meer' zitten.
+// Alleen ingelogd op te slaan; stappen komen uit een vaste lijst (geen vrije HA-aanroepen).
+import { getJson, setJson, sendError, HttpError } from '../enphase.js';
+import { requireRead, loginRequired, isAuthed } from '../auth.js';
+
+const KEY = 'thuis:knoppen';
+const HEX = /^#[0-9a-fA-F]{6}$/;
+export const STEP_RE = /^(scene:[\w-]{1,40}|lampen-uit|tv-aan|tv-uit|roomba-start|roomba-dock|verwarm-aan|verwarm-uit|laden-(direct|zon|goedkoop))$/;
+const ID = (s, f) => String(s || '').replace(/[^\w-]/g, '').slice(0, 40) || f;
+
+export function cleanKnoppen(body) {
+  const list = Array.isArray(body?.knoppen) ? body.knoppen : [];
+  const knoppen = list.slice(0, 12).map((k, i) => ({
+    id: ID(k.id, `k${Date.now()}${i}`),
+    label: String(k.label || 'Knop').trim().slice(0, 24) || 'Knop',
+    color: HEX.test(k.color || '') ? k.color : '#5E9BFF',
+    steps: [...new Set((Array.isArray(k.steps) ? k.steps : []).map(String).filter((s) => STEP_RE.test(s)))].slice(0, 8),
+  }));
+  const pins = [...new Set((Array.isArray(body?.pins) ? body.pins : []).map((p) => ID(p, '')).filter(Boolean))].slice(0, 4);
+  const meer = [...new Set((Array.isArray(body?.meer) ? body.meer : []).map((p) => ID(p, '')).filter(Boolean))].slice(0, 40);
+  return { knoppen, pins, meer };
+}
+
+export default async function knoppen(req, res) {
+  try {
+    if (req.method === 'GET') {
+      if (!requireRead(req, res)) return;
+      const stored = await getJson(KEY);
+      return res.status(200).json({ stored: Boolean(stored), ...(stored || { knoppen: [], pins: [], meer: [] }) });
+    }
+    if (req.method !== 'POST') throw new HttpError(405, 'Alleen GET of POST');
+    if (!loginRequired() || !isAuthed(req)) throw new HttpError(403, 'Opslaan op de server kan alleen ingelogd');
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    const clean = cleanKnoppen(body);
+    await setJson(KEY, clean);
+    return res.status(200).json({ stored: true, ...clean });
+  } catch (err) {
+    return sendError(res, err);
+  }
+}
