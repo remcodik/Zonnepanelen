@@ -71,27 +71,35 @@ export function actions(d, ctx, knoppen = []) {
   ];
 }
 
-function Row({ a, pinned, onPin, onEdit }) {
+function PlaceSeg({ value, onChange, nu = true }) {
+  const opts = nu ? [["nu", "Nu"], ["hier", "Hier"], ["meer", "Meer"]] : [["hier", "Hier"], ["meer", "Meer"]];
   return (
-    <div className="row" style={{ gap: 12 }}>
-      <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}><Icon d={a.icon} size={19} /></span>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}</span>
-        <span className="mute" style={{ fontSize: 12 }}>{a.s}</span>
-        {onEdit && <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig</button>}
-      </div>
-      <button className={`act-star${pinned ? " on" : ""}`} aria-pressed={pinned} aria-label={pinned ? `${a.t} los van Nu` : `${a.t} vastzetten op Nu`} onClick={onPin}>★</button>
-      <button className={`pill${a.on ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, padding: "0 14px", minWidth: 64 }} onClick={a.run}>{a.on ? "Aan" : "Start"}</button>
+    <div className="seg act-place" role="radiogroup" aria-label="Waar staat deze knop" style={{ gridTemplateColumns: `repeat(${opts.length},minmax(0,1fr))` }}>
+      {opts.map(([k, l]) => <button key={k} aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}
     </div>
   );
 }
 
-function Groep({ title, link, children }) {
+function Row({ a, edit, place, onPlace, onEdit }) {
+  return (
+    <div className="row" style={{ gap: 12 }}>
+      <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}><Icon d={a.icon} size={19} /></span>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{!edit && place === "nu" && <span className="act-nu">op Nu</span>}</span>
+        {!edit && <span className="mute" style={{ fontSize: 12 }}>{a.s}</span>}
+        {!edit && onEdit && <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig</button>}
+      </div>
+      {edit ? <PlaceSeg value={place} onChange={onPlace} /> : <button className={`pill${a.on ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, padding: "0 14px", minWidth: 64 }} onClick={a.run}>{a.on ? "Aan" : "Start"}</button>}
+    </div>
+  );
+}
+
+function Groep({ title, link, right, children }) {
   return (
     <div className="card" style={{ padding: "6px 18px 10px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "12px 0 4px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "12px 0 4px" }}>
         <h2 className="h2">{title}</h2>
-        {link && <button className="act-link" onClick={link.go}>{link.t} ›</button>}
+        {right || (link && <button className="act-link" onClick={link.go}>{link.t} ›</button>)}
       </div>
       {children}
     </div>
@@ -161,73 +169,100 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
 export default function Acties({ d, go }) {
   const ctx = usePlanCtx(d);
   const kn = useKnoppen();
-  const { pins, togglePin } = kn;
+  const { pins, placeOf, setPlace } = kn;
   const [edit, setEdit] = useState(null);
+  const [indeling, setIndeling] = useState(false);
+  const [meerOpen, setMeerOpen] = useState(false);
   const all = actions(d, ctx, kn.knoppen);
-  const by = (g) => all.filter((a) => a.group === g);
   const scenes = [...SCENES, ...(d.customScenes || []).map((s) => ({ id: s.id, label: s.label, dot: "var(--sunf)" }))];
 
-  return (
-    <>
-      <span className="mute" style={{ fontSize: 13, lineHeight: 1.45, padding: "0 4px" }}>
-        Alle knoppen bij elkaar. Met ★ zet je er maximaal {MAX_PIN} vast bovenaan Nu. Instellen (tijden, limieten, adres) blijft in Instellingen.
-      </span>
-
-      <Groep title="Eigen knoppen" link={edit ? null : { t: "+ Nieuwe knop", go: () => setEdit({ id: `k${Date.now()}`, label: "", color: KLEUREN[0], steps: [], nieuw: true }) }}>
-        {edit && <Editor d={d} k={edit} onNu={pins.includes(edit.id) || (edit.nieuw && pins.length < MAX_PIN)} onCancel={() => setEdit(null)} onSave={(k, nu) => { kn.saveKnop(k, nu); setEdit(null); }} onDelete={edit.nieuw ? null : () => { kn.deleteKnop(edit.id); setEdit(null); }} />}
-        {!edit && by("eigen").map((a) => <Row key={a.id} a={a} pinned={pins.includes(a.id)} onPin={() => togglePin(a.id)} onEdit={() => setEdit(a.knop)} />)}
-        {!edit && !kn.knoppen.length && <span className="mute" style={{ display: "block", fontSize: 12, lineHeight: 1.45, padding: "6px 0 8px" }}>Maak je eigen knop, bijv. "Bedtijd": scène Nacht + tv uit + laden goedkoopst. Met ★ zet je hem op Nu.</span>}
-      </Groep>
-
-      <Groep title="Auto" link={{ t: "Planning", go: () => go("laden") }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "8px 0 10px", borderBottom: "1px solid var(--line)" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Laadmodus</span>
-            <button className={`act-star${pins.includes("laden-nu") ? " on" : ""}`} aria-pressed={pins.includes("laden-nu")} aria-label="Nu vol vastzetten op Nu" onClick={() => togglePin("laden-nu")}>★</button>
-          </div>
-          <div className="seg" role="radiogroup" aria-label="Laadmodus" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
-            {[["direct", "Nu vol"], ["zon", "Zon"], ["goedkoop", "Goedkoopst"]].map(([k, l]) => (
-              <button key={k} aria-pressed={ctx.mode === k} onClick={() => ctx.setMode(k)}>{l}</button>
-            ))}
-          </div>
-          <span className="mute" style={{ fontSize: 12 }}>{ctx.mode === "direct" ? "Laadt meteen vol, negeert het plan." : ctx.mode === "zon" ? "Eerst eigen zon, rest in goedkope uren. Vol vóór vertrek." : "Alleen de goedkoopste uren. Vol vóór vertrek."}</span>
-        </div>
-        {by("auto").filter((a) => a.id !== "laden-nu").map((a) => <Row key={a.id} a={a} pinned={pins.includes(a.id)} onPin={() => togglePin(a.id)} />)}
-      </Groep>
-
-      <Groep title="Huis">
-        {by("huis").map((a) => <Row key={a.id} a={a} pinned={pins.includes(a.id)} onPin={() => togglePin(a.id)} />)}
-      </Groep>
-
-      <Groep title="Lampscènes" link={{ t: "Per lamp", go: () => go("lampen") }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 0 6px" }}>
-          {scenes.map((s) => (
-            <button key={s.id} className="pill" onClick={() => d.runScene(s.id)} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 5, background: s.dot }} />{s.label}
-            </button>
+  const row = (a) => <Row key={a.id} a={a} edit={indeling} place={placeOf(a.id)} onPlace={(p) => setPlace(a.id, p)} onEdit={a.knop ? () => setEdit(a.knop) : null} />;
+  // Blokken die als geheel naar "Meer" kunnen.
+  const BLOK = {
+    "g-laadmodus": { t: "Laadmodus", link: { t: "Planning", go: () => go("laden") }, body: (
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "8px 0 6px" }}>
+        <div className="seg" role="radiogroup" aria-label="Laadmodus" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+          {[["direct", "Nu vol"], ["zon", "Zon"], ["goedkoop", "Goedkoopst"]].map(([k, l]) => (
+            <button key={k} aria-pressed={ctx.mode === k} onClick={() => ctx.setMode(k)}>{l}</button>
           ))}
         </div>
-      </Groep>
-
-      <Groep title="Roomba per kamer">
+        <span className="mute" style={{ fontSize: 12 }}>{ctx.mode === "direct" ? "Laadt meteen vol, negeert het plan." : ctx.mode === "zon" ? "Eerst eigen zon, rest in goedkope uren. Vol vóór vertrek." : "Alleen de goedkoopste uren. Vol vóór vertrek."}</span>
+      </div>
+    ) },
+    "g-scenes": { t: "Lampscènes", link: { t: "Per lamp", go: () => go("lampen") }, body: (
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 0 6px" }}>
+        {scenes.map((s) => (
+          <button key={s.id} className="pill" onClick={() => d.runScene(s.id)} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 5, background: s.dot }} />{s.label}
+          </button>
+        ))}
+      </div>
+    ) },
+    "g-roomba": { t: "Roomba per kamer", body: (
+      <>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, padding: "8px 0 6px" }}>
-          {KAMERS.map((k) => (
-            <button key={k} className="pill" style={{ fontSize: 13 }} onClick={() => d.say(`${k}: kamerknoppen werken zodra de Pi draait`)}>{k}</button>
-          ))}
+          {KAMERS.map((k) => <button key={k} className="pill" style={{ fontSize: 13 }} onClick={() => d.say(`${k}: kamerknoppen werken zodra de Pi draait`)}>{k}</button>)}
         </div>
         <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Voorbeeld. De kamers komen uit de kaart van je i5+, die halen we op de Pi op.</span>
-      </Groep>
-
-      <Vaatwasser d={d} />
-
-      <Groep title="Op je iPhone">
+      </>
+    ) },
+    "g-vaat": { t: "Vaatwasser", card: true, body: <Vaatwasser d={d} /> },
+    "g-iphone": { t: "Op je iPhone", body: (
+      <>
         <div className="act-ios">
           <div><b>Kijken</b><span>Widgets op je beginscherm (Scriptable): zon, vertrek, afval, laden. Tik = deze app.</span></div>
           <div><b>Knoppen</b><span>Opdrachten-widget met 4 acties, bijv. Nu vol · Zon · Voorverwarmen · Ik ga weg. Werkt zonder de app te openen.</span></div>
           <div><b>Eén favoriet</b><span>Actieknop of Siri: "Ik ga weg".</span></div>
         </div>
         <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>De Opdrachten-knoppen maken we zodra Home Assistant op de Pi draait: elke actie hier krijgt dan een eigen opdracht.</span>
+      </>
+    ) },
+  };
+  const blok = (id) => {
+    const b = BLOK[id];
+    if (indeling) return <Groep key={id} title={b.t} right={<PlaceSeg nu={false} value={placeOf(id)} onChange={(p) => setPlace(id, p)} />} />;
+    return b.card ? <div key={id}>{b.body}</div> : <Groep key={id} title={b.t} link={b.link}>{b.body}</Groep>;
+  };
+  const zichtbaar = (id) => indeling || placeOf(id) !== "meer";
+  const rows = (g) => all.filter((a) => a.group === g && zichtbaar(a.id));
+  const verborgenRijen = all.filter((a) => placeOf(a.id) === "meer");
+  const verborgenBlokken = Object.keys(BLOK).filter((id) => placeOf(id) === "meer");
+  const nieuw = () => setEdit({ id: `k${Date.now()}`, label: "", color: KLEUREN[0], steps: [], nieuw: true });
+
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "0 4px" }}>
+        <span className="mute" style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>
+          {indeling ? `Kies per knop: Nu = ook bovenaan het Nu-scherm (max. ${MAX_PIN}), Hier = direct op dit scherm, Meer = achter "Meer acties".` : "Alle knoppen bij elkaar. Met Indeling kies je wat op Nu staat, wat hier staat en wat achter Meer zit."}
+        </span>
+        <button className={`pill${indeling ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, flex: "none" }} onClick={() => { setIndeling(!indeling); setEdit(null); }}>{indeling ? "Klaar" : "Indeling"}</button>
+      </div>
+
+      <Groep title="Eigen knoppen" link={edit || indeling ? null : { t: "+ Nieuwe knop", go: nieuw }}>
+        {edit && <Editor d={d} k={edit} onNu={pins.includes(edit.id) || (edit.nieuw && pins.length < MAX_PIN)} onCancel={() => setEdit(null)} onSave={(k, nu) => { kn.saveKnop(k, nu); setEdit(null); }} onDelete={edit.nieuw ? null : () => { kn.deleteKnop(edit.id); setEdit(null); }} />}
+        {!edit && rows("eigen").map(row)}
+        {!edit && !kn.knoppen.length && <span className="mute" style={{ display: "block", fontSize: 12, lineHeight: 1.45, padding: "6px 0 8px" }}>Maak je eigen knop, bijv. "Bedtijd": scène Nacht + tv uit + laden goedkoopst.</span>}
       </Groep>
+
+      {(rows("auto").length > 0) && <Groep title="Auto">{rows("auto").map(row)}</Groep>}
+      {zichtbaar("g-laadmodus") && blok("g-laadmodus")}
+      {rows("huis").length > 0 && <Groep title="Huis">{rows("huis").map(row)}</Groep>}
+      {["g-scenes", "g-roomba", "g-vaat", "g-iphone"].filter(zichtbaar).map(blok)}
+
+      {!indeling && (verborgenRijen.length > 0 || verborgenBlokken.length > 0) && (
+        <>
+          <button className="card act-meer" onClick={() => setMeerOpen(!meerOpen)} aria-expanded={meerOpen}>
+            <span style={{ flex: 1, textAlign: "left" }}><b>Meer acties</b><br /><span className="mute" style={{ fontSize: 12 }}>{[...verborgenRijen.map((a) => a.t), ...verborgenBlokken.map((id) => BLOK[id].t)].join(" · ")}</span></span>
+            <span className="mute" style={{ fontSize: 18 }}>{meerOpen ? "▴" : "▾"}</span>
+          </button>
+          {meerOpen && (
+            <>
+              {verborgenRijen.length > 0 && <Groep title="Meer">{verborgenRijen.map(row)}</Groep>}
+              {verborgenBlokken.map(blok)}
+            </>
+          )}
+        </>
+      )}
     </>
   );
 }

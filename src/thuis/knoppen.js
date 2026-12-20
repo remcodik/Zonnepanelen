@@ -13,14 +13,14 @@ const read = () => {
   } catch { /* leeg */ }
   let pins = PIN_DEFAULT;
   try { pins = JSON.parse(localStorage.getItem("thuis:vast")) || PIN_DEFAULT; } catch { /* oud formaat */ }
-  return { knoppen: [], pins };
+  return { knoppen: [], pins, meer: [] };
 };
 
 export function useKnoppen() {
   const [st, setSt] = useState(read);
   useEffect(() => {
     getJson("/api/thuis/knoppen")
-      .then((r) => { if (r.stored) { const v = { knoppen: r.knoppen || [], pins: r.pins || [] }; setSt(v); localStorage.setItem(KEY, JSON.stringify(v)); } })
+      .then((r) => { if (r.stored) { const v = { knoppen: r.knoppen || [], pins: r.pins || [], meer: r.meer || [] }; setSt(v); localStorage.setItem(KEY, JSON.stringify(v)); } })
       .catch(() => {});
   }, []);
   const persist = (next) => {
@@ -33,15 +33,25 @@ export function useKnoppen() {
     if (on === has) return;
     persist({ ...st, pins: on ? [...st.pins, id].slice(-MAX_PIN) : st.pins.filter((x) => x !== id) });
   };
+  const meer = st.meer || [];
+  // Plek van een actie: "nu" (vast op Nu én hier), "hier" (direct op Acties) of "meer" (achter doorklikken).
+  const setPlace = (id, place) => {
+    const pins = place === "nu" ? [...st.pins.filter((x) => x !== id), id].slice(-MAX_PIN) : st.pins.filter((x) => x !== id);
+    const m = place === "meer" ? [...meer.filter((x) => x !== id), id] : meer.filter((x) => x !== id);
+    persist({ ...st, pins, meer: m });
+  };
   return {
     knoppen: st.knoppen,
     pins: st.pins,
+    meer,
+    setPlace,
+    placeOf: (id) => (st.pins.includes(id) ? "nu" : meer.includes(id) ? "meer" : "hier"),
     togglePin: (id) => setPin(id, !st.pins.includes(id)),
     saveKnop: (k, onNu) => {
       const knoppen = [...st.knoppen.filter((x) => x.id !== k.id), k];
       const pins = onNu ? [...st.pins.filter((x) => x !== k.id), k.id].slice(-MAX_PIN) : st.pins.filter((x) => x !== k.id);
-      persist({ knoppen, pins });
+      persist({ ...st, knoppen, pins, meer });
     },
-    deleteKnop: (id) => persist({ knoppen: st.knoppen.filter((x) => x.id !== id), pins: st.pins.filter((x) => x !== id) }),
+    deleteKnop: (id) => persist({ knoppen: st.knoppen.filter((x) => x.id !== id), pins: st.pins.filter((x) => x !== id), meer: meer.filter((x) => x !== id) }),
   };
 }

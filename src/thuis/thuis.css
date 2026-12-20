@@ -350,3 +350,6 @@ button.nk-li{cursor:pointer}
 .kn-st{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .kn-st.on{background:color-mix(in srgb,var(--grid) 18%,var(--card));border-color:var(--grid)}
 .kn-st b{width:18px;height:18px;border-radius:9px;background:var(--grid);color:#fff;font-size:11px;display:grid;place-items:center}
+.act-place{width:150px;flex:none;padding:3px}.act-place button{height:30px;font-size:12px}
+.act-nu{margin-left:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;color:var(--sunf);background:color-mix(in srgb,var(--sunf) 15%,transparent);vertical-align:2px}
+.act-meer{display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;font:inherit;color:inherit;text-align:left}
