@@ -239,12 +239,22 @@ export default function Acties({ d, go }) {
     const list = all.filter((a) => a.group === g);
     const vast = list.filter((a) => placeOf(a.id) !== "meer");
     const dicht = list.filter((a) => placeOf(a.id) === "meer");
-    const shown = indeling || open[g] ? list : vast;
     if (!list.length && !extra.always) return null;
+    // Ingeklapt: de gekozen knoppen als compacte tegels (4 per rij). Uitgeklapt: alles met uitleg.
+    const uit = indeling || open[g];
     return (
-      <Groep key={g} title={title} link={extra.link} more={!indeling && dicht.length ? `Alle ${list.length}` : null} open={open[g]} onToggle={() => flipOpen(g)}>
+      <Groep key={g} title={title} link={extra.link} more={!indeling && list.length ? (open[g] ? "Minder" : dicht.length ? `Alle ${list.length}` : "Details") : null} open={open[g]} onToggle={() => flipOpen(g)}>
         {extra.top}
-        {shown.map(row)}
+        {uit ? list.map(row) : vast.length > 0 && (
+          <div className="act-grid">
+            {vast.map((a) => (
+              <button key={a.id} className={`act-tile${a.on ? " on" : ""}`} onClick={a.run} style={{ "--ac": a.c }}>
+                <span className="act-ic"><Icon d={a.icon} size={18} /></span>
+                <span>{a.k || a.t}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {extra.bottom}
       </Groep>
     );
@@ -255,7 +265,7 @@ export default function Acties({ d, go }) {
     <>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "0 4px" }}>
         <span className="mute" style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>
-          {indeling ? `Nu = ook bovenaan het Nu-scherm (max. ${MAX_PIN}). Toon = altijd zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Alle knoppen bij elkaar. Met Indeling kies je per knop wat zichtbaar is en wat ingeklapt."}
+          {indeling ? `Nu = ook bovenaan het Nu-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Tik op een tegel om hem te starten. Met Indeling kies je wat zichtbaar is en wat ingeklapt."}
         </span>
         <button className={`pill${indeling ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, flex: "none" }} onClick={() => { setIndeling(!indeling); setEdit(null); }}>{indeling ? "Klaar" : "Indeling"}</button>
       </div>
