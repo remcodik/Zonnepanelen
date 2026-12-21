@@ -1,0 +1,182 @@
+// Dag: de hele dag op één scherm, zonder scrollen. De witte lijn is nu en loopt vanzelf mee;
+// slepen (of de pijltjes) laat een ander moment zien, daarna springt hij terug naar nu.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { getJson } from "../api.js";
+import { solar, expectation } from "../derive.js";
+import { tariffFor } from "../../calc.js";
+import { nf, euro, nlDate } from "../format.js";
+import { toMin } from "../werkweek.js";
+import { VasteActies } from "../screens/Acties.jsx";
+import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
+import { tekenDag } from "./tekenDag.js";
+import { lucht, inkt, rgb, scherp } from "./kleur.js";
+
+const TERUG_MS = 25000; // zo lang blijft een versleept moment staan
+const SOORT = { live: "Live gemeten", gemeten: "Gemeten", geschat: "Verloop geschat", verwacht: "Verwachting", voorbeeld: "Zon echt, huis is voorbeeld" };
+
+// Gemeten verloop van vandaag uit Home Assistant, elke 5 minuten bijgewerkt.
+function useLog(live) {
+  const [log, setLog] = useState(null);
+  useEffect(() => {
+    if (!live) return setLog(null);
+    const load = () => document.visibilityState === "visible" && getJson("/api/thuis/dag").then(setLog).catch(() => {});
+    load();
+    const t = setInterval(load, 5 * 60000);
+    document.addEventListener("visibilitychange", load);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", load); };
+  }, [live]);
+  return log;
+}
+
+function Punt({ naam, w, extra, uit, onClick, rechts }) {
+  return (
+    <button className={`hz-punt${rechts ? " r" : ""}${uit ? " uit" : ""}`} onClick={onClick}>
+      <span>{naam}</span>
+      <b>{w}{extra && <i>{extra}</i>}</b>
+    </button>
+  );
+}
+
+export default function Dag({ d, ctx, now, go, knoppen }) {
+  const log = useLog(d.live);
+  const [dag, setDag] = useState(0);
+  const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
+  const [intro, setIntro] = useState(null);
+  const minuut = Math.floor(now / 30000);
+  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, ctx.plan, ctx.wk, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const t = kies ?? intro ?? D.nu ?? 12;
+  const f = D.at(t), v = verdeling(f);
+  const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
+  const s = useMemo(() => solar(d), [d.history, d.summary, d.settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ex = useMemo(() => expectation(d), [d.history, d.forecast]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const root = useRef(), cv = useRef(), mid = useRef(), flow = useRef(), maat = useRef(null), beeld = useRef();
+  beeld.current = { D, t, f };
+
+  // Maten van de vakken op de pagina, zodat de tekening op elk scherm past.
+  useLayoutEffect(() => {
+    const meet = () => {
+      const r = root.current.getBoundingClientRect(), m = mid.current.getBoundingClientRect(), q = flow.current;
+      const y = (el) => { const b = el.getBoundingClientRect(); return b.top - r.top + b.height / 2; };
+      const gap = q.querySelector(".hz-lint").getBoundingClientRect();
+      const l = [...q.querySelectorAll(".hz-punt:not(.r)")].map(y), rr = [...q.querySelectorAll(".hz-punt.r")].map(y);
+      maat.current = { W: r.width, H: r.height, pad: r.width > 700 ? 28 : 12, huis: r.width > 700 ? 26 : 18, mid: { y: m.top - r.top, h: m.height }, flow: { x0: gap.left - r.left + 5, x1: gap.right - r.left - 5, l, r: rr, max: clamp((rr[1] - rr[0]) * 0.9, 24, 56) } };
+      teken(0);
+    };
+    const ro = new ResizeObserver(meet);
+    [root.current, mid.current, flow.current, flow.current.querySelector(".hz-lint")].forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function teken(ts) {
+    const L = maat.current, el = cv.current;
+    if (!L || !el || !L.W) return;
+    const b = beeld.current;
+    tekenDag(scherp(el, L.W, L.H), L, b.D, b.t, b.f, ts);
+  }
+
+  // Beweging: ~30 beelden per seconde, alleen als het scherm zichtbaar is.
+  useEffect(() => {
+    const rust = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let raf, last = 0;
+    const loop = (ts) => {
+      if (ts - last > 32) { last = ts; teken(ts); }
+      raf = requestAnimationFrame(loop);
+    };
+    const start = () => { cancelAnimationFrame(raf); if (rust.matches) teken(0); else raf = requestAnimationFrame(loop); };
+    start();
+    rust.addEventListener("change", start);
+    document.fonts?.ready.then(() => teken(0));
+    return () => { cancelAnimationFrame(raf); rust.removeEventListener("change", start); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) teken(0); });
+
+  // Eén keer per sessie: de dag rolt in tweeënhalve seconde van de ochtend naar nu.
+  useEffect(() => {
+    if (sessionStorage.getItem("hz:intro") || window.matchMedia("(prefers-reduced-motion: reduce)").matches || D.nu == null || D.nu < 6) return;
+    let raf, t0;
+    const stap = (ts) => {
+      t0 ??= ts;
+      const q = (ts - t0) / 2500;
+      if (q >= 1) { sessionStorage.setItem("hz:intro", "1"); setIntro(null); return; }
+      setIntro(5 + (beeld.current.D.nu - 5) * (1 - Math.pow(1 - q, 3)));
+      raf = requestAnimationFrame(stap);
+    };
+    raf = requestAnimationFrame(stap);
+    return () => { cancelAnimationFrame(raf); setIntro(null); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Vanzelf terug naar nu.
+  useEffect(() => {
+    if (kies == null && dag === 0) return;
+    const x = setTimeout(() => { setKies(null); setDag(0); }, TERUG_MS);
+    return () => clearTimeout(x);
+  }, [kies, dag]);
+
+  const sleep = useRef(false);
+  const zet = (q) => { setIntro(null); const e = dichtbij(D.events, q, 0.15); q = clamp(e ? e.t : q, 0, 23.99); setKies(D.nu != null && Math.abs(q - D.nu) < 0.12 ? null : q); };
+  const uitX = (e) => { const r = root.current.getBoundingClientRect(); zet(((e.clientX - r.left) / r.width) * 24); };
+  const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
+
+  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const straks = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events : [])].slice(0, 4);
+  const tarief = tariffFor(d.settings?.tariffs, nlDate(now));
+  const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
+  const p = D.prijs?.[Math.floor(clamp(t, 0, 23.99))];
+  const live = kies == null && dag === 0;
+  const zelf = f.pv > 0.02 ? Math.round(((v.zh + v.za) / f.pv) * 100) : null;
+  const pc = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}% zon` : "");
+
+  return (
+    <div className="hz-dag" ref={root}>
+      <canvas ref={cv} aria-hidden="true" />
+      <header className="hz-top" style={{ color: ink }}>
+        <div role="group" aria-label="Dag" className="hz-dagen">
+          {["Vandaag", "Morgen"].map((l, i) => <button key={l} aria-pressed={dag === i} onClick={() => naarDag(i)}>{l}</button>)}
+        </div>
+        {knoppen}
+      </header>
+      <div className="hz-kop" style={{ color: ink }}>
+        <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
+        <div className="hz-meta">
+          {live || intro != null ? <span><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</span> : <><button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button><span>{SOORT[f.kind]}</span></>}
+          {p != null && <button onClick={() => go("inzicht", "prijzen")}>Beursprijs {Math.round(p * 100)} cent</button>}
+        </div>
+        <p>{zin(D, t, f)}</p>
+      </div>
+      <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sleep.current = true; uitX(e); }}
+        onPointerMove={(e) => sleep.current && uitX(e)}
+        onPointerUp={() => { sleep.current = false; }} onPointerCancel={() => { sleep.current = false; }}
+        onKeyDown={(e) => { const st = { ArrowRight: 0.25, ArrowLeft: -0.25 }[e.key]; if (st) { e.preventDefault(); setKies(clamp(t + st, 0, 23.99)); } if (e.key === "Escape") naarDag(0); }} />
+
+      <div className="hz-onder">
+        <div className="hz-kort">
+          <button onClick={() => go("nu", "alles")}>
+            <span>Dak vandaag</span>
+            <b>{dagKwh != null ? `${nf(dagKwh, 1)} kWh` : "geen meting"}{ex?.today != null && <i> van {nf(ex.today, ex.today < 10 ? 1 : 0)} verwacht</i>}</b>
+            <em>{[dagKwh != null && tarief?.stroom != null && `${euro(dagKwh * tarief.stroom)} waard`, zelf != null ? `${zelf}% zelf` : ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
+          </button>
+          <button onClick={() => (straks[0]?.go ? go(...straks[0].go) : go("nu", "alles"))} className="hz-hierna">
+            <span>Hierna</span>
+            {straks.map((e, i) => <b key={`${e.t}${e.kort}${i}`}><i>{hm(e.t)}</i> {e.kort}</b>)}
+            {!straks.length && <b>Niets gepland</b>}
+          </button>
+        </div>
+        <div className="hz-flow" ref={flow}>
+          <div className="hz-kol">
+            <Punt naam="Zon" w={kw(f.pv)} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
+            <Punt naam="Van het net" w={kw(v.nh + v.na)} uit={v.nh + v.na < 0.005} onClick={() => go("inzicht", "prijzen")} />
+          </div>
+          <div className="hz-lint" />
+          <div className="hz-kol">
+            <Punt rechts naam="Huis" w={kw(f.hu)} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam={`Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam="Terug naar net" w={kw(v.zn)} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
+          </div>
+        </div>
+        <div className="hz-pins"><VasteActies d={d} go={go} ctx={ctx} /></div>
+      </div>
+    </div>
+  );
+}

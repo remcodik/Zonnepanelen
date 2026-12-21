@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { nf } from "../format.js";
 import Afval from "./Afval.jsx";
+import { useRoomba } from "../roomba.js";
 
 const chip = (c) => ({ flex: "none", fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 8, whiteSpace: "nowrap", color: c, background: `color-mix(in srgb,${c} 14%,transparent)` });
 
@@ -39,6 +40,7 @@ export default function Huis({ d, auth, go }) {
   const dv = d.devices;
   const car = d.car;
   const live = d.live;
+  const rw = useRoomba(live);
   const home = dv.presence === "home";
 
   const roombaBusy = live && dv.roomba === "cleaning";
@@ -69,7 +71,7 @@ export default function Huis({ d, auth, go }) {
         name="Roomba" icon={P.roomba} col="var(--good)"
         status={live ? ROOMBA[dv.roomba] || dv.roomba : roombaBusy ? "Zuigt woonkamer" : "Gedockt · accu 100%"}
         action="Acties ›" active={roombaBusy} onAct={() => go("acties")}
-        tag="Lokaal" tagColor="var(--good)" note="Rechtstreeks via je wifi, geen cloud nodig. Mooiste combinatie: zuigen zodra niemand thuis is."
+        tag="Lokaal" tagColor="var(--good)" note={`${rw.n} van ${rw.max} keer deze week${rw.today ? ", vandaag al geweest" : ""}. "Ik ga weg" slaat hem over zodra hij ${rw.max} keer is geweest. Zelf starten kan altijd.`}
       />
       <Device
         name="Samsung TV" icon={P.tv} col="var(--ink)"
@@ -80,6 +82,10 @@ export default function Huis({ d, auth, go }) {
         name="Vaatwasser" icon={P.vaat} col="var(--gas)" status={live ? vaatTxt(dv.vaat) : "Klaar voor gebruik · voorbeeld"}
         action="Starten ›" onAct={() => go("acties")}
         tag="Cloud" tagColor="var(--grid)" note="Siemens via Home Connect. Starten nu, op zon of in het goedkoopste uur staat bij Acties."
+      />
+      <Device
+        name="Bold-slot" icon={P.weg} col="var(--mute)" status="Deur achter de garage · nog niet gekoppeld"
+        tag="Na de Pi" tagColor="var(--sun)" note="Straks alleen kijken: wie er wanneer binnenkwam en of de batterij nog goed is. Openen blijft bewust in de Bold-app."
       />
       <Device
         name="iPad wandscherm" icon={P.ipad} col="var(--ink)" status={`Woonkamer · accu ${nf(dv.ipad)}%`}

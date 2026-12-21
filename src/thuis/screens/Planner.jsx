@@ -1,4 +1,5 @@
 // Slim laden: vol vóór vertrek, zoveel mogelijk zon. Het sterkste scherm.
+import { tabNaam } from "../ontwerp.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chargePlanner, nextDeparture } from "../derive.js";
 import { euro, hh, nf, time, nlDate } from "../format.js";
@@ -70,7 +71,7 @@ export function usePlanCtx(d) {
   })();
   const manual = (h, n) => { setSrc("hand"); setHhmm(h); setDay(n); };
   return {
-    source, wk: wkOk ? wk : null, readyBy,
+    source, wk: wkOk ? wk : null, wakeMin: week.wake, readyBy,
     setSource: (v) => { if (v === "hand") manual(depHhmm, depDay); else setSrc(v); },
     fromAgenda: source === "agenda",
     setFromAgenda: (on) => (on ? setSrc("agenda") : manual(depHhmm, depDay)),
@@ -220,7 +221,7 @@ export function LaadSetup({ d, ctx }) {
           <Switch label="Zon voorrang" on={ctx.mode === "zon"} disabled={ctx.mode === "direct"} onChange={() => ctx.setMode(ctx.mode === "zon" ? "goedkoop" : "zon")} />
         </Row>
       <LimitSlider d={d} car={d.car} />
-      <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Nu vol laden en voorverwarmen staan bij Laden, omdat je die vaak aanpast.</span>
+      <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Nu vol laden en voorverwarmen staan bij {tabNaam("laden")}, omdat je die vaak aanpast.</span>
     </div>
   );
 }

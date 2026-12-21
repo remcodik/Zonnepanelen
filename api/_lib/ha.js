@@ -129,7 +129,8 @@ export async function callService(domain, service, entityIds, data = {}) {
 // Uurstatistieken (long-term statistics) via de HA-websocket: één aanroep geeft
 // per uur de toename van een kWh-teller, ook maanden terug. Werkt ook via
 // Nabu Casa en Tailscale Funnel. Geeft { [entity]: [{ start, change }] }.
-export async function haStatistics(entityIds, startMs, endMs) {
+// opts: { period: '5minute' | 'hour', type: 'change' | 'mean', units } voor vermogen per 5 minuten.
+export async function haStatistics(entityIds, startMs, endMs, { period = 'hour', type = 'change', units = { energy: 'kWh' } } = {}) {
   const map = await getMap();
   const actual = entityIds.map((e) => toActual(map, e));
   const url = `${process.env.HA_URL.replace(/\/+$/, '').replace(/^http/, 'ws')}/api/websocket`;
@@ -154,9 +155,9 @@ export async function haStatistics(entityIds, startMs, endMs) {
           start_time: new Date(startMs).toISOString(),
           end_time: new Date(endMs).toISOString(),
           statistic_ids: actual,
-          period: 'hour',
-          types: ['change'],
-          units: { energy: 'kWh' },
+          period,
+          types: [type],
+          units,
         }));
       } else if (msg.type === 'result' && msg.id === 1) {
         if (msg.success) done(resolve, msg.result || {});
@@ -166,7 +167,7 @@ export async function haStatistics(entityIds, startMs, endMs) {
   });
   const out = {};
   entityIds.forEach((e, i) => {
-    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), change: r.change }));
+    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), [type]: r[type] }));
   });
   return out;
 }

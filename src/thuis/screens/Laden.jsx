@@ -33,13 +33,15 @@ export function CarRing({ car, size = 118 }) {
   );
 }
 
-export default function Laden({ d, ipad, go }) {
+// zonderAuto: het nieuwe ontwerp heeft een eigen accubalk (horizon/Accu.jsx) met dezelfde ctx.
+export default function Laden({ d, ipad, go, ctx: gedeeld, zonderAuto }) {
   const car = d.car;
-  const ctx = usePlanCtx(d);
+  const eigen = usePlanCtx(d);
+  const ctx = gedeeld || eigen;
   const status = car.chargeState ? STATE_NL[car.chargeState] || car.chargeState : car.plugged ? "Aangesloten" : "Niet aangesloten";
   const warn = [car.unlocked && "niet op slot", car.doorsOpen && "deur open", car.windowsOpen && "raam open"].filter(Boolean);
 
-  const carCard = (
+  const carCard = !zonderAuto && (
       <div className="card" style={{ display: "flex", gap: 18, alignItems: "center" }}>
         <CarRing car={car} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>

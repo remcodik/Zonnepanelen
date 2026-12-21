@@ -5,7 +5,7 @@ import { tariffFor } from "../../calc.js";
 import { useEffect, useMemo, useState } from "react";
 import FloorPlan from "./FloorPlan.jsx";
 import { Scenes, LampPanel, countOn, countAll } from "./Lampen.jsx";
-import { rainSummary } from "./Vandaag.jsx";
+import { rainSummary } from "../rain.js";
 import { CarRing } from "./Laden.jsx";
 import { PriceBars } from "./Inzicht.jsx";
 import { PlanCard, headline } from "./Planner.jsx";

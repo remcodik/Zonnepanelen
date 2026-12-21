@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import NuKort from "./NuKort.jsx";
-import { rainSummary } from "./Vandaag.jsx";
+import { rainSummary } from "../rain.js";
 import { solar, expectation, prices } from "../derive.js";
 import { usePlanCtx } from "./Planner.jsx";
 import { tariffFor } from "../../calc.js";

@@ -1,0 +1,184 @@
+// Rekenmodel achter het Dag-scherm: per moment van vandaag en morgen het vermogen van
+// zon, huis en auto. Links van nu = gemeten (Home Assistant, per 5 min), op nu = live,
+// rechts van nu = verwachting. Zonder Home Assistant is het verloop geschat of voorbeeld;
+// `kind` zegt altijd welke van de vijf het is.
+import { calibrate } from "../../calc.js";
+import { priceHours } from "../derive.js";
+import { nlDate, nlHour, addDays, nf, TZ } from "../format.js";
+import { rainSummary } from "../rain.js";
+import { fromMin, toMin } from "../werkweek.js";
+import { CAR } from "../derive.js";
+
+export const KM_PER_PCT = 3.25; // Enyaq 85, winter en snelweg: 325 km vol (ev-database.org)
+const ENKEL_KM = 70; // terugval, tot Google de afstand van de bestemming van die dag geeft
+// Kilometers voor de eerstvolgende werkdag, heen en terug, uit de werkweek.
+export function ritVan(wk) {
+  if (!wk) return null;
+  return { km: Math.round((wk.km ?? ENKEL_KM) * 2), exact: wk.km != null, dag: wk.dayOffset === 0 ? "vandaag" : wk.dayOffset === 1 ? "morgen" : new Date(`${wk.date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" }) };
+}
+
+// Normaal verloop van een huishouden in kW per uur; schaalt mee met echte metingen.
+const PROFIEL = [0.24, 0.21, 0.2, 0.2, 0.2, 0.22, 0.45, 0.6, 0.4, 0.3, 0.3, 0.3, 0.45, 0.35, 0.3, 0.35, 0.5, 0.9, 1.4, 0.85, 0.5, 0.41, 0.36, 0.3, 0.24];
+const STAP = 0.1; // uur
+const N = 24 / STAP;
+
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export function interp(a, x) {
+  const q = clamp(x, 0, a.length - 1), i = Math.floor(q), f = q - i, s = f * f * (3 - 2 * f);
+  return (a[i] ?? 0) + ((a[i + 1] ?? a[i] ?? 0) - (a[i] ?? 0)) * s;
+}
+const minFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, minute: "2-digit" });
+export const nlUur = (ts) => nlHour(ts) + (Number(minFmt.format(ts)) + (ts % 60000) / 60000) / 60;
+export const hm = (t) => fromMin(Math.round(t * 60));
+export const kw = (v) => (Math.abs(v) < 0.995 ? `${Math.round(v * 1000)} W` : `${nf(v, 1)} kW`);
+const uur = (s) => toMin(s) / 60;
+
+// Zonnestand in graden op `t` uur NL-tijd, met de echte zonsop- en ondergang als middelpunt.
+function zonnestand(date, place, sun) {
+  const lat = ((place?.lat ?? 52) * Math.PI) / 180;
+  const day = (Date.parse(`${date}T12:00:00Z`) - Date.parse(`${date.slice(0, 4)}-01-01T12:00:00Z`)) / 86400000 + 1;
+  const dec = (-23.44 * Math.cos(((2 * Math.PI) / 365) * (day + 10)) * Math.PI) / 180;
+  const noon = sun ? (sun.op + sun.onder) / 2 : 12.6;
+  return (t) => (Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(((t - noon) * Math.PI) / 12)) * 180) / Math.PI;
+}
+
+// Gemeten 5-minutenwaarden naar het raster van dit model (kW), gaten blijven null.
+function gemeten(arr, step) {
+  if (!arr) return null;
+  const per = (STAP * 60) / step;
+  return (i) => {
+    const part = arr.slice(Math.floor(i * per), Math.max(Math.floor(i * per) + 1, Math.floor((i + 1) * per))).filter((v) => v != null);
+    return part.length ? part.reduce((a, b) => a + b, 0) / part.length / 1000 : null;
+  };
+}
+
+export function buildDay(d, ctx, log, offset, now) {
+  const today = nlDate(now), date = addDays(today, offset);
+  const nu = offset === 0 ? nlUur(now) : null;
+  const e = d.energy, live = e.live;
+  const fday = (d.forecast?.days || []).find((x) => x.date === date);
+  const sun = fday?.sunrise && fday?.sunset ? { op: uur(fday.sunrise), onder: uur(fday.sunset) } : null;
+  const alt = zonnestand(date, d.forecast?.place, sun);
+
+  // Zon: instraling per uur × eigen ijkfactor. Open-Meteo zet het gemiddelde bij het eind van het uur.
+  const factor = calibrate((d.history?.days || []).filter((x) => x.date < today), d.forecast?.days || [], today) ?? 1.4;
+  const rad = Object.fromEntries((d.forecast?.hours || []).map((h) => [h.t.slice(0, 13), h.w || 0]));
+  const perUur = Array.from({ length: 24 }, (_, h) => (rad[h === 23 ? `${addDays(date, 1)}T00` : `${date}T${String(h + 1).padStart(2, "0")}`] ?? 0) * 0.0036 * factor);
+  const verwacht = (t) => Math.max(0, interp([0, ...perUur, 0], t + 0.5));
+
+  // Vandaag zonder uurmetingen: vorm uit de verwachting, hoogte uit de echte dagopbrengst.
+  let schaal = 1;
+  const dagKwh = d.summary?.energy_today_wh != null ? d.summary.energy_today_wh / 1000 : null;
+  if (nu != null && dagKwh != null) {
+    let som = 0;
+    for (let i = 0; i * STAP < nu; i++) som += verwacht(i * STAP) * STAP;
+    if (som > 0.05) schaal = clamp(dagKwh / som, 0, 6);
+  }
+
+  const lg = offset === 0 && log?.mode === "live" && nlDate(log.start) === today ? log : null;
+  const mZon = gemeten(lg?.zon, lg?.step), mNet = gemeten(lg?.net, lg?.step), mAuto = gemeten(lg?.auto, lg?.step);
+  // Huisprofiel op maat: verhouding tussen wat vandaag gemeten is en het standaardverloop.
+  let hs = 1;
+  if (lg) {
+    let a = 0, b = 0;
+    for (let i = 0; i * STAP < nu; i++) {
+      const z = mZon(i), n = mNet(i);
+      if (z == null || n == null) continue;
+      a += Math.max(0, z + n - (mAuto(i) ?? 0)); b += interp(PROFIEL, i * STAP);
+    }
+    if (b > 1) hs = clamp(a / b, 0.3, 4);
+  } else if (live && e.huis != null && nu != null) hs = clamp(e.huis / 1000 / interp(PROFIEL, nu), 0.5, 2.5);
+
+  // Laadplan: per uurslot het vermogen en hoe lang.
+  const laad = (ctx?.plan?.active || []).filter((s) => s.date === date).map((s) => {
+    const p = s.sun > 0 ? Math.max(CAR.minKw, (s.sun + s.grid) / s.frac) : CAR.maxKw;
+    const van = s.hour + (1 - s.frac) * (s.ts <= now ? 1 : 0);
+    return { van, tot: Math.min(s.hour + 1, van + (s.sun + s.grid) / p), p };
+  });
+  const plan = (t) => laad.find((s) => t >= s.van && t < s.tot)?.p ?? 0;
+
+  const pv = new Float32Array(N + 1), hu = new Float32Array(N + 1), car = new Float32Array(N + 1);
+  let meet = false;
+  for (let i = 0; i <= N; i++) {
+    const t = i * STAP, past = nu != null && t < nu;
+    pv[i] = verwacht(t) * (past ? schaal : 1);
+    hu[i] = interp(PROFIEL, t) * hs;
+    car[i] = past ? 0 : plan(t);
+    if (past && lg) {
+      const z = mZon(i), n = mNet(i), c = mAuto(i);
+      if (z != null) { pv[i] = z; meet = true; }
+      if (c != null) car[i] = c;
+      if (z != null && n != null) hu[i] = Math.max(0, z + n - (c ?? 0));
+    }
+  }
+  const lees = (a, t) => { const x = clamp(t / STAP, 0, N), i = Math.floor(x); return a[i] + ((a[i + 1] ?? a[i]) - a[i]) * (x - i); };
+
+  const isNu = (t) => nu != null && Math.abs(t - nu) < 0.02;
+  const at = (t) => {
+    if (isNu(t)) return { pv: Math.max(0, e.zon ?? 0) / 1000, hu: Math.max(0, e.huis ?? 0) / 1000, car: Math.max(0, e.auto ?? 0) / 1000, kind: live ? "live" : "voorbeeld" };
+    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (meet ? "gemeten" : "geschat") : "verwacht" };
+  };
+
+  // Bewolking voor de luchtkleur: verwachte instraling tegenover een heldere dag.
+  let helder = 0;
+  for (let t = 0; t < 24; t += 0.25) helder += Math.pow(Math.max(0, Math.sin((alt(t) * Math.PI) / 180)), 1.15) * 0.25 * 1000 * 0.0036;
+  const cloud = fday?.rad_mj != null && helder > 0 ? clamp(1 - fday.rad_mj / helder, 0, 0.9) : 0.4;
+
+  const prijzen = Array(24).fill(null);
+  for (const h of priceHours(d)) if (h.date === date) prijzen[h.hour] = h.price;
+
+  return { offset, date, nu, alt, sun, pv, hu, car, at, isNu, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+}
+export { STAP, N };
+
+// Wat er die dag gebeurt, als stippen op de horizon en als lijstje "Hierna".
+function events(d, ctx, { date, offset, sun, laad }) {
+  const ev = [];
+  const add = (t, kort, zin, go) => t != null && t >= 0 && t < 24 && ev.push({ t, kort, zin: zin || `${kort}.`, go });
+  if (sun) {
+    const m = Math.round((sun.onder - sun.op) * 60);
+    add(sun.op, "Zon op", `Zon op. Vandaag ${Math.floor(m / 60)} uur en ${m % 60} minuten daglicht.`, ["inzicht", "zon"]);
+    add(sun.onder, "Zon onder", null, ["inzicht", "zon"]);
+  }
+  const plan = ctx?.plan;
+  if (laad.length && plan?.charged > 0.5) {
+    if (nlDate(plan.first) === date) add(laad[0].van, "Auto laadt", plan.sunShare > 50 ? "De auto begint te laden, vooral op je eigen zon." : "De auto begint te laden, het net is dan goedkoop en rustig.", ["laden"]);
+    if (nlDate(plan.readyAt) === date) add(laad.at(-1).tot, `Auto op ${Math.round(plan.finalSoc)}%`, `Auto op ${Math.round(plan.finalSoc)}%, klaar voor vertrek.`, ["laden"]);
+  }
+  const w = ctx?.wk;
+  if (w && w.date === date) {
+    add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Wekker", null, ["laden"]);
+    add(uur(w.depart), "Vertrek", `Tijd om te gaan, dan ben je om ${w.arrive} bij ${w.dest?.name || "je werk"}.`, ["laden"]);
+  }
+  const a = d.daily?.afval;
+  if (a?.live && a.days === offset) add(7.5, `${a.what} opgehaald`, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["huis"]);
+  if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten zetten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["huis"]);
+  if (offset === 0) {
+    const r = rainSummary(d.rain);
+    if (r?.start) add(uur(r.start), "Regen", r.text, ["nu", "alles"]);
+  }
+  return ev.sort((x, y) => x.t - y.t);
+}
+
+// Verdeling: zon gaat eerst naar het huis, dan naar de auto, de rest terug naar het net.
+export function verdeling({ pv, hu, car }) {
+  const zh = Math.min(pv, hu), za = Math.min(pv - zh, car);
+  return { zh, za, zn: pv - zh - za, nh: hu - zh, na: car - za };
+}
+
+export const dichtbij = (ev, t, marge) => ev.filter((x) => Math.abs(x.t - t) < marge).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+
+export function zin(D, t, f) {
+  const v = verdeling(f);
+  const ev = dichtbij(D.events, t, 0.25);
+  if (ev && !D.isNu(t)) return ev.zin;
+  const straks = f.kind === "verwacht";
+  if (v.zn > 0.05) return `Je dak ${straks ? "levert dan" : "levert"} meer dan je vraagt. ${kw(v.zn)} gaat terug naar het net.`;
+  if (f.car > 0.05) {
+    if (v.za > 0.05) return `${straks ? "Volgens het plan laadt de auto dan" : "De auto laadt nu"} op zon: ${kw(v.za)} komt van je eigen dak.`;
+    return straks ? "Volgens het plan laadt de auto dan van het net." : "De auto laadt van het net.";
+  }
+  if (f.pv > 0.05) return `Je dak dekt ${Math.round((v.zh / Math.max(f.hu, 0.001)) * 100)}% van wat je huis ${straks ? "dan" : "nu"} vraagt.`;
+  if (D.alt(t) > 0) return "De zon is op, maar te zwak om iets te leveren.";
+  return t < 6 ? "Het huis slaapt. Alleen de koelkast en wat stand-by." : t < 12 ? "Nog donker. Alles komt van het net." : "Donker buiten. Je huis draait op het net.";
+}

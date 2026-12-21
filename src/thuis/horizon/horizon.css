@@ -1,0 +1,195 @@
+/* De horizon. Alles hangt onder .hz (op <html>), zodat het vorige ontwerp ongemoeid blijft. */
+:root.hz{--bg:#F3F1EA;--card:#FBFAF6;--ink:#0F1430;--mute:#4F5672;--line:#D9D6CC;--chip:#E5E2D8;--bar:#C2BFB4;--sun:#8A5200;--sunf:#F0A010;--grid:#3F55B8;--car:#C23A5C;--good:#0F7147;--bad:#B3341C}
+:root.hz.dark{--bg:#080C1E;--card:#2B3563;--ink:#FFFFFF;--mute:#B4BDDC;--line:#28315C;--chip:#1A2246;--bar:#4A568C;--sun:#FFC75A;--sunf:#FFB627;--grid:#9DB0F5;--car:#F2718B;--good:#5FE0A0;--bad:#FF9F8C}
+:root.hz body,:root.hz.dark body{background:var(--bg);font-family:"Familjen Grotesk",Geist,system-ui,sans-serif}
+.hz .num{font-family:inherit;font-feature-settings:"tnum";letter-spacing:-.02em}
+
+.hz-app{min-height:100dvh;display:flex;flex-direction:column;color:var(--ink)}
+.hz-app.dag{height:100dvh;overflow:hidden;background:#080C1E;color:#fff}
+.hz-app button{font-family:inherit}
+.hz-app button:focus-visible,.hz-app canvas:focus-visible,.hz-mid:focus-visible{outline:2px solid var(--sunf);outline-offset:2px}
+
+/* Menu onderin: woorden, geen icoontjes */
+.hz-tabs{position:sticky;bottom:0;z-index:6;flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 6px max(env(safe-area-inset-bottom),6px);background:var(--bg)}
+.dag .hz-tabs{background:none;position:relative}
+.hz-tabs button{height:50px;border:0;background:none;color:inherit;font-size:16px;font-weight:500;opacity:.76;cursor:pointer;padding:0}
+.hz-tabs button[aria-current=page]{font-weight:700;opacity:1;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+
+/* Dag */
+.hz-dag{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.hz-dag>canvas{position:absolute;inset:0;width:100%;height:calc(100% + 60px + env(safe-area-inset-bottom));height:100%}
+.hz-dag>*:not(canvas){position:relative}
+.hz-top{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 6px) 8px 0 20px}
+.hz-dagen{display:flex;gap:18px}
+.hz-dagen button{height:44px;border:0;background:none;color:inherit;font-size:16px;font-weight:500;padding:0;cursor:pointer}
+.hz-dagen button[aria-pressed=true]{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.hz-knoppen{display:flex;flex:none}
+.hz-knoppen button{width:42px;height:44px;display:grid;place-items:center;border:0;background:none;color:inherit;cursor:pointer;padding:0;border-radius:12px}
+.hz-kop{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;padding:0 20px}
+.hz-tijd{border:0;background:none;color:inherit;padding:0;margin:0 0 0 -3px;font-size:clamp(50px,9vh,70px);line-height:.98;font-weight:600;letter-spacing:-.045em;font-feature-settings:"tnum";cursor:pointer;text-align:left}
+.hz-meta{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;font-size:14px;font-weight:600;line-height:20px;text-align:right}
+.hz-meta button{border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer;min-height:24px}
+.hz-meta .hz-nu{text-decoration:underline;text-underline-offset:4px;font-weight:700}
+.hz-live{display:inline-block;width:8px;height:8px;border-radius:4px;border:1.5px solid currentColor;margin-right:6px}
+.hz-live.aan{background:#5FE0A0;border-color:#5FE0A0}
+.hz-kop p{grid-column:1/-1;font-size:17px;line-height:22px;min-height:44px;font-weight:500;margin-top:4px;text-wrap:pretty}
+.hz-mid{flex:1;min-height:110px;touch-action:none;cursor:ew-resize}
+.hz-onder{flex:none;padding:8px 14px 0}
+.hz-kort{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;height:62px;overflow:hidden}
+.hz-kort button{border:0;background:none;color:#fff;padding:0;text-align:left;font-size:14px;line-height:20px;cursor:pointer;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.hz-kort span{font-size:13px;color:#B4BDDC}
+.hz-kort b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.hz-kort i,.hz-kort em{font-style:normal;font-weight:500;color:#D5DBF0;white-space:nowrap}
+.hz-hierna b i{font-feature-settings:"tnum";color:#FFC75A;font-weight:600}
+.hz-flow{display:grid;grid-template-columns:minmax(92px,auto) minmax(60px,1fr) minmax(112px,auto);margin-top:8px;height:clamp(118px,17vh,150px)}
+.hz-kol{display:flex;flex-direction:column;justify-content:space-between}
+.hz-punt{border:0;background:none;color:#fff;padding:0;text-align:left;height:38px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;white-space:nowrap}
+.hz-punt.r{padding-left:8px}
+.hz-punt span{font-size:13px;line-height:16px;font-weight:500}
+.hz-punt b{font-size:19px;line-height:22px;font-weight:700;letter-spacing:-.01em}
+.hz-punt b i{font-style:normal;font-size:13px;font-weight:500;color:#FFC75A;margin-left:6px}
+.hz-punt.uit{color:#B4BDDC}
+.hz-pins{margin-top:10px}
+.hz-pins .act-strip{gap:8px}
+.hz-pins .act-tile{background:#222A50;border:2px solid transparent;color:#fff;border-radius:18px;font-size:13px;padding:7px 2px;gap:3px;min-height:68px;justify-content:center}
+.hz-pins .act-tile .act-ic{background:none;width:26px;height:26px}
+.hz-pins .act-tile.on{background:var(--ac);color:#0B1224}
+.hz-pins .act-tile.on .act-ic{color:#0B1224}
+.hz-pins .act-tile.more{background:none;border-color:#5C6BB0}
+.hz-pins .act-tile.more .act-ic{color:#fff}
+.hz-app.dag{--sunf:#FFB627;--car:#F2718B;--grid:#86CFE6;--good:#5FE0A0;--ink:#fff}
+.hz-fout{position:absolute;z-index:7;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 52px);border:0;border-radius:12px;padding:10px 14px;background:#5A1F1A;color:#fff;font-size:14px;text-align:left;cursor:pointer}
+.hz .toast{background:#F4F1EA;color:#0B1224;font-size:15px;border-radius:14px;width:max-content}
+
+/* Andere schermen: geen kaarten, maar één rustige kolom met lijnen */
+.hz-kopbalk{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 10px) 8px 4px 20px}
+.hz-kopbalk h1{flex:1;min-width:0;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.025em}
+.hz-terug{width:36px;height:44px;margin-left:-12px;border:0;background:none;color:inherit;font-size:34px;line-height:36px;padding:0;cursor:pointer}
+.hz-main{flex:1;padding:4px 20px 28px;width:100%;max-width:620px;margin:0 auto}
+.hz-main .stack{gap:0}
+.hz-main .card,.hz-main .tile{background:none;border:0;border-radius:0;padding:20px 0!important;border-top:1px solid var(--line)}
+.hz-main .stack>.card:first-child{border-top:0}
+.hz-main .card .card{border-top:0;padding:8px 0!important}
+.hz-main .grid2>.tile{padding:14px 0!important}
+.hz-main .h2,.hz-main .h2b{font-size:21px;line-height:27px;letter-spacing:-.015em}
+.hz-main .note{font-size:15px;line-height:21px}
+.hz-main .banner{margin:10px 0}
+.hz-main .seg{border-radius:15px}
+.hz-main .seg button{height:44px;font-size:15px;border-radius:12px}
+.hz-main .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.hz-main .act-place button{height:36px;font-size:13px}
+.hz-main .hz-seg{margin:4px 0 14px}
+.hz-main .pill{height:44px;border-radius:14px;background:var(--chip);border:0;font-size:15px}
+.hz-main .pill.on{background:var(--ink);color:var(--bg)}
+.hz-main .scene-chip{border:0;background:var(--chip);height:44px;font-size:15px}
+.hz-main .scene-chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hz-main .scene-chip.add{background:none;border:1px dashed var(--bar)}
+.hz-main .act-tile{border:0;background:var(--chip);font-size:13px;min-height:84px;justify-content:center}
+.hz-main .act-tile .act-ic{background:none}
+.hz-main .act-tile.on{background:var(--ac);color:#0B1224}
+.hz-main .act-tile.on .act-ic{color:#0B1224}
+.hz-main .act-link{font-size:15px;min-height:32px;color:var(--grid);font-weight:600}
+.hz-main .nk-card,.hz-main .nk-kpi{background:none;border:0;box-shadow:none}
+.hz-main .nk-kpi{border-top:1px solid var(--line);border-radius:0;padding-left:0}
+.hz-main .nk-banner{background:none;border:0;padding-left:0;font-size:16px}
+.hz-main .set-group{padding:0}
+.hz-main button.card{width:100%}
+.hz-zin{font-size:17px;line-height:23px;font-weight:500;margin-bottom:10px;text-wrap:pretty}
+.hz-groot{font-size:27px;line-height:32px;font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+.hz-stip{display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:7px}
+
+/* Licht */
+.hz-plan{display:flex;gap:10px;align-items:center}
+.hz-planvak{flex:1;min-width:0;display:flex;justify-content:center}
+.hz-planvak canvas{display:block;touch-action:none;cursor:crosshair}
+.hz-kwasten{width:60px;flex:none;display:flex;flex-direction:column;gap:8px}
+.hz-kwasten button{border:0;background:none;color:inherit;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;line-height:16px;cursor:pointer}
+.hz-kwasten i{width:36px;height:36px;border-radius:18px;box-shadow:inset 0 0 0 1px rgba(128,140,190,.5)}
+.hz-kwasten i.uit{background:linear-gradient(135deg,transparent 47%,var(--mute) 47% 53%,transparent 53%)}
+.hz-kwasten button[aria-pressed=true]{font-weight:700}
+.hz-kwasten button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.hz-bri{display:flex;align-items:center;gap:12px;margin:14px 0 6px;font-size:15px}
+.hz-bri input{flex:1;min-width:0}.hz-bri b{width:42px;text-align:right}
+.hz-sec{border-top:1px solid var(--line);padding:16px 0;margin-top:12px}
+.hz-sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.hz-sh h2{font-size:21px;line-height:27px;font-weight:600;letter-spacing:-.015em}
+.hz-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px}
+.hz-chips button{flex:none;height:44px;border:0;border-radius:14px;background:var(--chip);color:var(--ink);padding:0 14px;font-size:15px;font-weight:500;display:flex;align-items:center;gap:8px;cursor:pointer}
+.hz-chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.hz-chips i{width:11px;height:11px;border-radius:6px;border:1.5px solid var(--mute)}
+
+/* Auto */
+.hz-accu{padding:4px 0 16px}
+.hz-accu-nu{position:absolute;left:16px;top:52px;color:#fff;font-size:15px;line-height:18px;font-weight:600;pointer-events:none}
+.hz-accu-nu b{display:block;font-size:23px;line-height:26px;font-weight:700}
+.hz-drie{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:12px;margin:12px 0 14px}
+.hz-drie div{display:flex;flex-direction:column;gap:1px}
+.hz-drie span{font-size:14px;color:var(--mute)}
+.hz-drie b{font-size:21px;line-height:27px;font-weight:600;letter-spacing:-.02em}
+
+/* Vergelijken */
+.hz-verg{padding:4px 0 20px;display:flex;flex-direction:column;gap:10px}
+.hz-rij{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hz-rij .seg{flex:1;min-width:190px;max-width:260px}
+.hz-jaren{display:flex;gap:12px;align-items:center;font-size:15px}
+.hz-jaren button{height:44px;border:0;background:none;color:inherit;font-size:16px;font-weight:500;padding:0;cursor:pointer}
+.hz-jaren button[aria-pressed=true]{font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.hz-uitleg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px;line-height:22px;min-height:48px}
+.hz-uitleg b{flex-basis:100%;font-weight:600}.hz-uitleg em{font-style:normal;font-weight:600}
+.hz-uitleg b::first-letter{text-transform:uppercase}
+.hz-uitleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+
+/* iPad */
+.ipad-hz .hz-main{max-width:1120px;padding:4px 32px 36px}
+.ipad-hz .hz-kopbalk{padding:calc(env(safe-area-inset-top) + 18px) 24px 8px 32px;width:100%;max-width:1120px;margin:0 auto}
+.ipad-hz .hz-kopbalk h1{font-size:40px;line-height:48px}
+.ipad-hz .stack.cols{column-gap:44px}
+.ipad-hz .stack.cols>*{margin-bottom:0}
+.hz-twee{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:36px;align-items:start}
+.hz-twee>div{min-width:0}
+.ipad-hz .two{gap:44px}
+.ipad-hz .two .col{gap:0}
+.ipad-hz .hz-tabs button{font-size:18px;height:56px}
+.ipad-hz .hz-top{padding:calc(env(safe-area-inset-top) + 14px) 22px 0 32px}
+.ipad-hz .hz-dagen button{font-size:18px}
+.ipad-hz .hz-kop{padding:0 32px;grid-template-columns:auto minmax(0,1fr)}
+.ipad-hz .hz-tijd{font-size:clamp(84px,14vh,124px)}
+.ipad-hz .hz-meta{font-size:17px;line-height:26px}
+.ipad-hz .hz-kop p{font-size:22px;line-height:29px;min-height:29px;max-width:660px}
+.ipad-hz .hz-onder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto auto;column-gap:44px;row-gap:12px;padding:14px 32px 6px}
+.ipad-hz .hz-flow{grid-column:1;grid-row:1/3;height:218px;margin:0}
+.ipad-hz .hz-kort{height:122px;gap:24px}
+.ipad-hz .hz-kort button{font-size:17px;line-height:24px}
+.ipad-hz .hz-kort span{font-size:15px}
+.ipad-hz .hz-pins{margin:0}
+.ipad-hz .hz-pins .act-tile{font-size:15px;min-height:80px}
+.ipad-hz .hz-punt{height:52px}
+.ipad-hz .hz-punt span{font-size:16px;line-height:20px}
+.ipad-hz .hz-punt b{font-size:25px;line-height:29px}
+.ipad-hz .hz-punt b i{font-size:16px}
+
+/* iPhone dwars: zelfde Dag, menu als kolom rechts */
+.dwars.hz-app{flex-direction:row;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.dwars.hz-app:not(.dag){display:grid;grid-template-columns:minmax(0,1fr) 84px;grid-template-rows:auto 1fr}
+.dwars:not(.dag) .hz-tabs{grid-column:2;grid-row:1/3}
+.dwars .hz-tabs{position:sticky;top:0;height:100dvh;width:84px;grid-template-columns:1fr;align-content:center;padding:0}
+.dwars .hz-tabs button{height:46px}
+.dwars .hz-main{max-width:none}
+.dwars .hz-top{position:absolute!important;right:0;left:0;top:0;padding:4px 8px 0 20px;pointer-events:none}
+.dwars .hz-top>*{pointer-events:auto}
+.dwars .hz-kop{padding-top:42px;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:18px}
+.dwars .hz-tijd{font-size:46px}
+.dwars .hz-kop p{grid-column:2;grid-row:1;min-height:0;font-size:16px;line-height:20px;margin:0}
+.dwars .hz-meta{grid-column:3;font-size:13px;line-height:18px}
+.dwars .hz-mid{min-height:90px}
+.dwars .hz-onder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:24px;padding:6px 16px 8px 20px}
+.dwars .hz-kort{height:42px;margin-bottom:6px}
+.dwars .hz-kort em{display:none}
+.dwars .hz-flow{grid-column:1;grid-row:1/3;height:112px;margin:0}
+.dwars .hz-punt{height:34px}.dwars .hz-punt b{font-size:17px;line-height:19px}
+.dwars .hz-pins{margin:0}.dwars .hz-pins .act-tile{min-height:60px;font-size:12px}
+@media (max-height:700px) and (orientation:portrait){.hz-kop p{font-size:16px;line-height:20px;min-height:40px}.hz-kort{height:42px}.hz-kort em,.hz-kort b:nth-of-type(n+2){display:none}.hz-flow{height:112px}.hz-punt{height:34px}.hz-pins .act-tile{min-height:60px}.hz-tabs button{height:46px}}
+.hz-main .card,.hz-main .tile{border-radius:0!important}
+.hz-main a.pill{display:inline-flex;align-items:center;justify-content:center}
+.hz-main .zuinig-hero>div[aria-hidden]{display:none}
+.hz-main .set-sec{display:block;margin-top:18px}
