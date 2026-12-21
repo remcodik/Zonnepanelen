@@ -14,6 +14,25 @@ const STEPS = [
   ["Actie: Maak wekker", "Tijd = Inhoud van URL, label Werk. Zet hem binnen Als."],
 ];
 
+const CAR_STEPS = [
+  ["Opdrachten > Automatisering > +", "Kies CarPlay, Maakt verbinding, en zet Voer direct uit aan."],
+  ["Actie: Haal inhoud van URL op", "Plak de route-link hieronder."],
+  ["Actie: Als", "Inhoud van URL begint met https."],
+  ["Actie: Open URL's", "URL = Inhoud van URL. Zet hem binnen Als."],
+];
+
+function Steps({ steps }) {
+  return steps.map(([t, s], i) => (
+    <div key={t} style={{ display: "flex", gap: 12 }}>
+      <span className="num" style={{ width: 22, height: 22, borderRadius: 11, flex: "none", display: "grid", placeItems: "center", fontSize: 12, background: "var(--chip)" }}>{i + 1}</span>
+      <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <b style={{ fontSize: 14, fontWeight: 500 }}>{t}</b>
+        <span className="mute" style={{ fontSize: 12, lineHeight: 1.45 }}>{s}</span>
+      </span>
+    </div>
+  ));
+}
+
 // setup = Instellingen: minuten voor vertrek + automatisering. Anders (Laden): wektijd + knop.
 export default function Wekker({ d, setup, go }) {
   const week = useWerkweek();
@@ -29,7 +48,7 @@ export default function Wekker({ d, setup, go }) {
   if (!next && !setup) return null;
   const wake = next ? fromMin(toMin(next.depart) - week.wake) : "–";
   const run = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent(wake)}`;
-  const copy = () => navigator.clipboard?.writeText(url).then(() => d.say("Wekker-link gekopieerd"));
+  const copy = (link, what) => navigator.clipboard?.writeText(link).then(() => d.say(`${what} gekopieerd`));
 
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -60,22 +79,25 @@ export default function Wekker({ d, setup, go }) {
       {setup && <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Elke avond vanzelf instellen</b>}
       {setup && help && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {STEPS.map(([t, s], i) => (
-            <div key={t} style={{ display: "flex", gap: 12 }}>
-              <span className="num" style={{ width: 22, height: 22, borderRadius: 11, flex: "none", display: "grid", placeItems: "center", fontSize: 12, background: "var(--chip)" }}>{i + 1}</span>
-              <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <b style={{ fontSize: 14, fontWeight: 500 }}>{t}</b>
-                <span className="mute" style={{ fontSize: 12, lineHeight: 1.45 }}>{s}</span>
-              </span>
-            </div>
-          ))}
+          <Steps steps={STEPS} />
           {url ? (
-            <button className="pill" onClick={copy}>Kopieer wekker-link</button>
+            <button className="pill" onClick={() => copy(url, "Wekker-link")}>Kopieer wekker-link</button>
           ) : (
             <span className="banner">De wekker-link verschijnt zodra inloggen aan staat (APP_PASSWORD in Vercel) en je ingelogd bent.</span>
           )}
           <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>
             Zet de acties in de automatisering zelf, niet via "Voer opdracht uit": alleen dan draait hij zonder te vragen. De link geeft alleen de wektijd, of "geen" als er morgen geen werkdag is. Elke avond komt er een nieuwe wekker bij; oude, uitgeschakelde kun je in Klok opruimen.
+          </span>
+        </div>
+      )}
+
+      {setup && url && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Route vanzelf openen in de auto</b>
+          <Steps steps={CAR_STEPS} />
+          <button className="pill" onClick={() => copy(`${url}&format=route`, "Route-link")}>Kopieer route-link</button>
+          <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>
+            Werkt alleen op werkdagen met een bestemming, van 3 uur vóór tot 30 min na je aankomsttijd. Is je iPhone vergrendeld, dan kan iOS vragen om eerst te ontgrendelen.
           </span>
         </div>
       )}

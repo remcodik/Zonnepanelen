@@ -1,6 +1,6 @@
 // Vaste werkweek: herhaalt elke week, rekent terug vanaf "op werk om 07:30".
 import { useEffect, useState } from "react";
-import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, HOME } from "../werkweek.js";
+import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, comingHolidays, HOME } from "../werkweek.js";
 import DestPicker from "./DestPicker.jsx";
 import { mapsLinks } from "../../../api/_lib/maps.js";
 import { time, nf } from "../format.js";
@@ -103,6 +103,7 @@ export default function WorkWeek({ d, setup, go }) {
   const next = upcoming(week, tr.map, travel, 5, toMin(time(Date.now())), true);
   const first = next.find((n) => !n.home);
   const pct = ((arr - A_MIN) / (A_MAX - A_MIN)) * 100;
+  const holidays = week.on ? comingHolidays(week) : [];
   const toggleSkip = (date) => setWeek((w) => ({ skip: w.skip.includes(date) ? w.skip.filter((x) => x !== date) : [...w.skip, date] }));
 
   return (
@@ -185,6 +186,12 @@ export default function WorkWeek({ d, setup, go }) {
                     </div>
                   )}
                 </>)}
+              </div>
+            ))}
+            {holidays.map((h) => (
+              <div key={h.date} className="row" style={{ justifyContent: "space-between", gap: 10 }}>
+                <span className="mute" style={{ fontSize: 14 }}>{dayName(h.date, h.dayOffset)} · {h.name}, vrij</span>
+                <button className="badge" style={{ border: 0, cursor: "pointer", alignSelf: "center", flex: "none" }} onClick={() => setWeek((w) => ({ work: [...(w.work || []), h.date] }))}>Toch werken</button>
               </div>
             ))}
             {week.skip.map((s) => (

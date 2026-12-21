@@ -3,8 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { addDays, nlDate } from "./format.js";
 import { getJson, postJson } from "./api.js";
-import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday } from "../../api/_lib/week.js";
-export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan, HOME, isHomeDay } from "../../api/_lib/week.js";
+import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday, holidayOff } from "../../api/_lib/week.js";
+export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan, HOME, isHomeDay, holidayOff } from "../../api/_lib/week.js";
 
 const KEY = "thuis:werkweek";
 let cache;
@@ -17,6 +17,7 @@ function read() {
 export function setWeek(patch) {
   const next = { ...read(), ...(typeof patch === "function" ? patch(read()) : patch) };
   next.skip = (next.skip || []).filter((d) => d >= nlDate()); // oude uitzonderingen opruimen
+  next.work = (next.work || []).filter((d) => d >= nlDate());
   next.destOn = Object.fromEntries(Object.entries(next.destOn || {}).filter(([d]) => d >= nlDate()));
   cache = next;
   localStorage.setItem(KEY, JSON.stringify(next));
@@ -86,6 +87,14 @@ export function upcoming(week, travel, fallback, count = 5, nowMin, withHome = f
     out.push({ date, dayOffset: i, dest, google: Boolean(t?.min), km: t?.km, ...p });
   }
   return out;
+}
+
+// Feestdagen in de komende `days` dagen die anders een werkdag waren: [{date, dayOffset, name}].
+export function comingHolidays(week, days = 21) {
+  const today = nlDate();
+  return Array.from({ length: days }, (_, i) => ({ date: addDays(today, i), dayOffset: i }))
+    .map((x) => ({ ...x, name: holidayOff(week, x.date) }))
+    .filter((x) => x.name && !week.skip.includes(x.date) && !(week.offUntil && x.date <= week.offUntil));
 }
 
 // Rijtijd per werkdag via /api/thuis/travel (Google, verwacht verkeer op dat tijdstip).
