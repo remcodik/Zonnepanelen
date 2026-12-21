@@ -1,6 +1,7 @@
 // GET /api/thuis/wake?t=<sleutel>  — wektijd voor de iPhone-opdracht, als platte tekst.
 //   "06:05"  → zet een wekker om 06:05 (eerstvolgende werkdag, binnen 24 uur)
 //   "geen"   → morgen geen werkdag, geen wekker
+// &format=route geeft de Google Maps-link van de rit van vandaag, of "geen" (zie todayRoute).
 // &format=json geeft de hele berekening. Werkt ook ingelogd (cookie) zonder sleutel.
 import { getJson, sendError, HttpError, nlDate, addDays } from '../enphase.js';
 import { isAuthed, loginRequired, wakeTokenValid } from '../auth.js';
@@ -35,11 +36,29 @@ export async function nextWake(now = Date.now()) {
   return { wake: null, reason: 'Geen werkdag in de komende 24 uur.' };
 }
 
+// Voor de CarPlay-automatisering: de route van vandaag, alleen rond de heenrit (3 uur vóór tot
+// 30 min na de aankomsttijd). Daarbuiten "geen", zodat instappen in het weekend of voor de
+// terugweg geen route naar werk start.
+export async function todayRoute(now = Date.now()) {
+  const stored = await getJson(WEEK_KEY);
+  if (!stored) return null;
+  const week = { ...WEEK_DEFAULT, ...stored.week };
+  const date = nlDate(now);
+  if (!isWorkday(week, date) || isHomeDay(week, date)) return null;
+  const arrive = nlTs(date, week.arrive);
+  if (now < arrive - 3 * 3600000 || now > arrive + 30 * 60000) return null;
+  return mapsLinks(destFor(week, date))?.navigate || null;
+}
+
 export default async function wake(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (!loginRequired()) throw new HttpError(403, 'Zet eerst APP_PASSWORD in Vercel');
     if (!wakeTokenValid(req.query?.t) && !isAuthed(req)) throw new HttpError(401, 'Sleutel klopt niet');
+    if (req.query?.format === 'route') {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      return res.status(200).end((await todayRoute()) || 'geen');
+    }
     const r = await nextWake();
     // De 21:00-automatisering (met sleutel) zet ook een melding klaar met de route,
     // zodat je vóór het instappen kiest: Google Maps of Apple Maps (via CarPlay naar het autoscherm).

@@ -102,6 +102,12 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
 - `/api/thuis/wake?t=<sleutel>` geeft platte tekst `HH:MM` of `geen` (`&format=json` voor details). De
   sleutel is afgeleid van APP_PASSWORD en verandert mee als je het wachtwoord wijzigt.
 
+- Route bij instappen: `/api/thuis/wake?t=<sleutel>&format=route` geeft de Google Maps-link (start meteen
+  navigatie) van 3 uur vóór tot 30 min na de aankomsttijd, anders `geen`. Bedoeld voor een
+  CarPlay-automatisering; de stappen staan in Instellingen.
+- Feestdagen (`holiday` in `api/_lib/week.js`) tellen als vrij; `week.work` bevat de datums met "Toch werken".
+  Goede Vrijdag en Bevrijdingsdag staan er bewust niet in.
+
 ## Laadsessies en declaratie
 
 Laden > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,

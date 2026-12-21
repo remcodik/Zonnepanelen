@@ -13,6 +13,8 @@ export async function notify(title, message, { priority = 'high', tags = 'warnin
       ...(actions ? { Actions: actions } : {}),
     },
     body: message,
+    // Een trage meldingsdienst mag de wektijd voor de iPhone niet ophouden.
+    signal: AbortSignal.timeout(5000),
   });
   return { sent: res.ok, status: res.status };
 }
