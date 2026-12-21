@@ -1,0 +1,127 @@
+// De horizon: boven de lijn wat het dak levert, eronder wat huis en auto vragen.
+import { clamp, STAP, N, verdeling } from "./model.js";
+import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, FONT } from "./kleur.js";
+
+// L = maten uit de pagina: { W, H, mid:{y,h}, flow:{x0,x1,l:[y,y],r:[y,y,y]}, pad }
+export function tekenDag(g, L, D, t, f, ts) {
+  const { W, H, mid, pad } = L;
+  const as = mid.y + mid.h - 34; // uurlabels, daaronder de prijsbalkjes
+  const hy = Math.round(mid.y + (as - mid.y) * 0.54);
+  const boven = hy - mid.y, onder = as - 14 - hy;
+  const X = (q) => (q / 24) * W;
+  const alt = D.alt(t), sk = lucht(alt, D.cloud);
+  const A = (h) => hy - (h * Math.min(boven, 200)) / 62;
+  const K = Math.min(boven / 2.7, onder / 3.6);
+  const u = (v) => K * Math.sqrt(Math.max(0, v));
+
+  // Lucht en sterren
+  let G = g.createLinearGradient(0, 0, 0, hy);
+  G.addColorStop(0, rgb(sk[0])); G.addColorStop(0.6, rgb(sk[1])); G.addColorStop(1, rgb(sk[2]));
+  g.fillStyle = G; g.fillRect(0, 0, W, hy);
+  const st = clamp((-alt - 5) / 9, 0, 1) * (1 - D.cloud * 0.4);
+  if (st > 0) for (let i = 0; i < (W * hy) / 2600; i++) {
+    g.fillStyle = `rgba(255,255,255,${st * (0.35 + 0.4 * Math.abs(Math.sin(ts / 1400 + i)))})`;
+    g.beginPath(); g.arc((i * 137.51) % W, (i * i * 7.3 + i * 41) % Math.max(40, hy - 40), 0.5 + (i % 5) * 0.22, 0, 7); g.fill();
+  }
+
+  // Baan van de zon
+  g.strokeStyle = rgb(inkt(sk), 0.42); g.lineWidth = 1.3; g.setLineDash([1, 6]); g.lineCap = "round"; g.beginPath();
+  let pen = false;
+  for (let q = 0; q <= 24; q += 0.2) { const h = D.alt(q); if (h > -1) { if (pen) g.lineTo(X(q), A(h)); else g.moveTo(X(q), A(h)); pen = true; } else pen = false; }
+  g.stroke(); g.setLineDash([]);
+  if (alt > -3) {
+    const x = X(t), y = A(alt), gl = g.createRadialGradient(x, y, 4, x, y, 90);
+    gl.addColorStop(0, "rgba(255,226,150,.75)"); gl.addColorStop(1, "rgba(255,200,110,0)");
+    g.save(); g.beginPath(); g.rect(0, 0, W, hy); g.clip(); g.fillStyle = gl; g.fillRect(x - 90, y - 90, 180, 180);
+    g.fillStyle = alt > 6 ? "#fff6d8" : "#ffd08a"; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.restore();
+  }
+
+  // Grond
+  const gd = clamp((alt + 6) / 14, 0, 1), g1 = mix([10, 13, 32], [31, 45, 58], gd), g2 = mix([6, 8, 22], [15, 24, 34], gd);
+  G = g.createLinearGradient(0, hy, 0, H); G.addColorStop(0, rgb(g1)); G.addColorStop(1, rgb(g2));
+  g.fillStyle = G; g.fillRect(0, hy, W, H - hy);
+
+  // Heuvels: links van nu vol (gemeten), rechts lichter (verwacht)
+  const split = D.nu ?? 0;
+  const vlak = (top, bot, c, o) => [[0, split, 1], [split, 24, 0.45]].forEach(([q0, q1, m]) => {
+    if (q1 - q0 < 0.05) return;
+    const i0 = Math.floor(q0 / STAP), i1 = Math.min(N, Math.ceil(q1 / STAP));
+    g.save(); g.beginPath(); g.rect(X(q0), 0, X(q1) - X(q0), H); g.clip();
+    g.beginPath();
+    for (let i = i0; i <= i1; i++) g.lineTo(X(i * STAP), top(i));
+    for (let i = i1; i >= i0; i--) g.lineTo(X(i * STAP), bot(i));
+    g.closePath(); g.fillStyle = rgb(hx(c), o * m); g.fill(); g.restore();
+  });
+  vlak((i) => hy - u(D.pv[i]), () => hy, ZON, 0.92);
+  vlak(() => hy, (i) => hy + u(D.hu[i]), HUIS, 0.9);
+  if (D.car.some((v) => v > 0.05)) vlak((i) => hy + u(D.hu[i]), (i) => hy + u(D.hu[i] + D.car[i]), AUTO, 0.95);
+
+  // Licht valt op het dak, stroom zakt het huis in
+  const x = X(t), use = f.hu + f.car;
+  if (ts) for (let i = 0; i < 14; i++) {
+    const q = (ts / 1500 + i / 14) % 1, o = Math.sin(q * Math.PI), dx = Math.sin(i * i * 7.1) * 14;
+    if (f.pv > 0.05 && i < 4 + f.pv * 3) {
+      const y0 = Math.min(A(alt) + 18, hy - 20);
+      g.fillStyle = `rgba(255,214,120,${o})`; g.beginPath(); g.arc(x + dx, y0 + (hy - y0 - 10) * q, 1.7, 0, 7); g.fill();
+    }
+    if (i < 3 + use * 3) {
+      g.fillStyle = f.car > 0.05 && i % 3 ? `rgba(255,205,215,${o})` : `rgba(225,246,255,${o})`;
+      g.beginPath(); g.arc(x + dx * 0.7, hy + 4 + (u(use) + 16) * q, 1.6, 0, 7); g.fill();
+    }
+  }
+
+  g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, hy - 0.75, W, 1.5);
+  D.events.forEach((e) => { g.beginPath(); g.arc(clamp(X(e.t), 6, W - 6), hy, 4, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = rgb(g1); g.stroke(); });
+
+  // Het huis reist mee met de tijd; het bliksempje is de auto die laadt
+  const b = L.huis, lit = alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
+  g.save(); g.translate(clamp(x, b * 1.1, W - b * 2.2), hy);
+  g.fillStyle = "#0b1022"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath();
+  [[-0.72, 0], [-0.72, -0.62], [-0.9, -0.62], [0, -1.25], [0.9, -0.62], [0.72, -0.62], [0.72, 0]].forEach(([p, q], i) => (i ? g.lineTo(b * p, b * q) : g.moveTo(b * p, b * q)));
+  g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = lit ? "#ffc96b" : "#39446a"; g.fillRect(-b * 0.44, -b * 0.5, b * 0.32, b * 0.28); g.fillRect(b * 0.12, -b * 0.5, b * 0.32, b * 0.28);
+  if (f.car > 0.05) {
+    const cx = b * 1.5, cy = -b * 0.62, q = b * 0.46;
+    g.fillStyle = AUTO; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.fill(); g.fillStyle = "#0b1022"; g.beginPath();
+    [[0.15, -0.7], [-0.45, 0.12], [-0.02, 0.12], [-0.15, 0.7], [0.45, -0.12], [0.02, -0.12]].forEach(([p, r]) => g.lineTo(cx + p * q, cy + r * q));
+    g.closePath(); g.fill();
+  }
+  g.restore();
+
+  // Uren en beursprijs per uur
+  g.font = `500 12px ${FONT}`; g.fillStyle = "rgba(226,232,250,.82)";
+  const step = W > 700 ? 3 : 6;
+  for (let q = 0; q <= 24; q += step) { g.textAlign = q === 0 ? "left" : q === 24 ? "right" : "center"; g.fillText(String(q).padStart(2, "0"), q === 0 ? pad : q === 24 ? W - pad : X(q), as + 10); }
+  if (D.prijs) {
+    const p = D.prijs.filter((v) => v != null), lo = Math.min(...p), hi = Math.max(...p);
+    D.prijs.forEach((v, i) => {
+      if (v == null) return;
+      const q = hi > lo ? (v - lo) / (hi - lo) : 0, h = 4 + q * 12;
+      g.fillStyle = rgb(mix([79, 211, 170], [238, 120, 92], q), i === Math.floor(clamp(t, 0, 23.99)) ? 1 : 0.6);
+      g.fillRect(X(i) + 1, as + 34 - h, W / 24 - 2, h);
+    });
+  }
+  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as + 34); g.stroke();
+
+  linten(g, L.flow, f, ts);
+}
+
+// Linten van bron (zon, net) naar bestemming (huis, auto, terug naar net); dikte = vermogen.
+function linten(g, q, f, ts) {
+  const v = verdeling(f), net = v.nh + v.na, tot = f.pv + net;
+  const T = clamp(20 + 13 * Math.sqrt(tot), 22, q.max) / Math.max(tot, 0.001);
+  const lo = [0, 0], ro = [0, 0, 0], ls = [f.pv, net].map((w) => w * T), rs = [f.hu, f.car, v.zn].map((w) => w * T);
+  const bz = (k, a, b, c, d) => { const m = 1 - k; return m * m * m * a + 3 * m * m * k * b + 3 * m * k * k * c + k * k * k * d; };
+  [[0, 0, v.zh], [0, 1, v.za], [0, 2, v.zn], [1, 0, v.nh], [1, 1, v.na]].filter((l) => l[2] > 0.004).forEach(([a, b, w0], n) => {
+    const w = Math.max(2.5, w0 * T), y0 = q.l[a] - ls[a] / 2 + lo[a] + w / 2, y1 = q.r[b] - rs[b] / 2 + ro[b] + w / 2, m = (q.x0 + q.x1) / 2;
+    lo[a] += w; ro[b] += w;
+    g.strokeStyle = rgb(hx(a ? NET : ZON), a ? 0.62 : 0.9); g.lineWidth = w; g.lineCap = "butt"; g.beginPath(); g.moveTo(q.x0, y0); g.bezierCurveTo(m, y0, m, y1, q.x1, y1); g.stroke();
+    if (ts) for (let i = 0; i < 4; i++) {
+      const k = (ts / (2600 - Math.min(1400, w0 * 180)) + i / 4 + n * 0.13) % 1;
+      g.fillStyle = `rgba(255,255,255,${0.9 * Math.sin(k * Math.PI)})`; g.beginPath(); g.arc(bz(k, q.x0, m, m, q.x1), bz(k, y0, y0, y1, y1), Math.min(2.4, w / 2), 0, 7); g.fill();
+    }
+  });
+  [[q.x0 - 5, q.l[0], ls[0], ZON], [q.x0 - 5, q.l[1], ls[1], NET], [q.x1, q.r[0], rs[0], HUIS], [q.x1, q.r[1], rs[1], AUTO], [q.x1, q.r[2], rs[2], NET]].forEach(([px, y, h, c]) => {
+    const h2 = Math.max(h, 6); g.fillStyle = rgb(hx(c), h > 0.05 ? 1 : 0.35); g.fillRect(px, y - h2 / 2, 5, h2);
+  });
+}

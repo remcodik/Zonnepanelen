@@ -12,6 +12,8 @@ import Wand from "./screens/Wand.jsx";
 import Sessies from "./screens/Sessies.jsx";
 import Instellingen from "./screens/Instellingen.jsx";
 import Acties from "./screens/Acties.jsx";
+import Horizon from "./horizon/Horizon.jsx";
+import { ontwerp, kiesOntwerp } from "./ontwerp.js";
 
 const TABS = [
   ["nu", "Nu"],
@@ -30,6 +32,7 @@ function parseHash() {
   // oude adressen huis/instellingen en huis/koppelen wijzen naar het nieuwe Instellingen
   if (screen === "huis" && sub === "instellingen") return { screen: "instellingen", sub: "menu" };
   if (screen === "huis" && sub === "koppelen") return { screen: "instellingen", sub: "koppelen" };
+  if (screen && !["nu", "lampen", "inzicht", "laden", "huis", "acties", "instellingen", "wand"].includes(screen)) return { screen: "nu", sub: "zon" };
   return { screen: screen || "nu", sub: sub || (screen === "inzicht" ? "zuinig" : screen === "instellingen" ? "menu" : "zon") };
 }
 
@@ -52,6 +55,7 @@ export default function App({ auth }) {
   const [route, setRoute] = useState(parseHash);
   const [ipad, setIpad] = useState(ipadMq.matches);
   const [phoneLand, setPhoneLand] = useState(phoneLandMq.matches);
+  const [vorm, setVorm] = useState(ontwerp);
   const [dark, setDark] = useState(document.documentElement.classList.contains("dark"));
 
   useEffect(() => {
@@ -70,6 +74,12 @@ export default function App({ auth }) {
     };
   }, []);
 
+  useEffect(() => {
+    const f = () => setVorm(ontwerp());
+    window.addEventListener("thuis:ontwerp", f);
+    return () => window.removeEventListener("thuis:ontwerp", f);
+  }, []);
+
   const go = (screen, sub) => {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
@@ -80,6 +90,8 @@ export default function App({ auth }) {
     applyTheme();
     setDark(!dark);
   };
+
+  if (vorm === "horizon") return <Horizon d={d} now={now} route={route} go={go} auth={auth} theme={{ dark, toggle: toggleTheme }} ipad={ipad} dwars={phoneLand && !ipad} title={title} />;
 
   // Wandmodus: schermvullend, zonder menu (iPad aan de muur). Tik op de klok om terug te gaan.
   // iPhone dwars houden = wandscherm; weer rechtop = terug naar waar je was.
@@ -135,6 +147,10 @@ export default function App({ auth }) {
               <Gear />
               <span>Instellingen</span>
             </button>
+            <button className="side-btn" onClick={() => kiesOntwerp("horizon")}>
+              <Icon d={P.grid} />
+              <span>Nieuw ontwerp</span>
+            </button>
             <button className="side-btn" onClick={() => go("wand")}>
               <Icon d={P.nu} />
               <span>Wandmodus</span>
@@ -168,6 +184,9 @@ export default function App({ auth }) {
           <h1>{title}</h1>
         </div>
         <div className="top-btns">
+          <button className="round" onClick={() => kiesOntwerp("horizon")} aria-label="Naar het nieuwe ontwerp">
+            <Icon d={P.star} size={18} />
+          </button>
           <button className="round" onClick={() => go("acties")} aria-label="Alle acties" aria-pressed={route.screen === "acties"}>
             <Icon d={P.acties} size={18} />
           </button>

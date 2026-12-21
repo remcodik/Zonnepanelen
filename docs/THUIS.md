@@ -4,6 +4,17 @@ Nieuwe app naast het bestaande dashboard (`/` blijft zoals het is). Gebouwd naar
 het designconcept "Thuis": tabs Nu, Lampen, Inzicht, Laden, Huis, plus een
 iPad-indeling (vanaf 820 px breed: menu links, inhoud in kolommen) en wandmodus (`/thuis/#wand`, schermvullend; tik op de klok om terug).
 
+## Ontwerp: de horizon (21 dec)
+- Standaard toont de app het ontwerp "de horizon" (`src/thuis/horizon/`): tabs Dag, Licht, Auto, Inzicht, Huis. Het vorige
+  ontwerp zit onder het raster-icoon rechtsboven en in Instellingen; de keuze staat per toestel in localStorage
+  (`thuis:ontwerp`). Beide ontwerpen delen de adressen (`#nu`, `#lampen`, ...), gegevens, eigen knoppen en instellingen.
+- Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
+  (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Slepen kijkt terug of vooruit; na 25 s keert hij terug naar nu.
+- `#nu/alles`: de kerncijfers en overzichten van het vorige Nu-scherm.
+- Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en 3,25 km per procent accu (winter, snelweg).
+- Roomba: "Ik ga weg" slaat hem over na 3 dagen per week of als hij vandaag al zoog (`/api/thuis/roomba`, HA-historie).
+  De regel in Home Assistant zelf moet dezelfde grens nog krijgen.
+
 ## Op het beginscherm zetten (iPhone)
 Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".
 

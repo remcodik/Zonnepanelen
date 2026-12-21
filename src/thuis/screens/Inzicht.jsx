@@ -208,16 +208,16 @@ function Prijzen({ d }) {
   );
 }
 
-export default function Inzicht({ d, sub, go }) {
+export default function Inzicht({ d, sub, go, zonderMenu }) {
   return (
     <>
-      <div className="seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
+      {!zonderMenu && <div className="seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
         {SUBS.map(([k, label]) => (
           <button key={k} aria-pressed={k === sub} onClick={() => go("inzicht", k)}>
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       {sub === "zuinig" && <Zuinig d={d} />}
       {sub === "zon" && <Zon d={d} />}
       {sub === "prijzen" && <Prijzen d={d} />}

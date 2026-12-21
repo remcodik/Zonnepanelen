@@ -15,6 +15,7 @@ import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
 import { useWerkweek } from "../werkweek.js";
+import { ontwerp, kiesOntwerp, tabNaam } from "../ontwerp.js";
 import { usePlanCtx, LaadSetup } from "./Planner.jsx";
 
 const FIELDS = [
@@ -239,15 +240,16 @@ function Menu({ d, go, auth, theme }) {
 
       <span className="set-sec">Staat bij de functie</span>
       <div className="card set-group">
-        <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Laden: vertrektijd, nu vol, voorverwarmen" />
-        <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen")} sub="Lampen: eigen scènes maken en wissen" />
-        <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Zuinig" />
+        <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub={`${tabNaam("laden")}: vertrektijd, nu vol, voorverwarmen`} />
+        <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen")} sub={`${tabNaam("lampen")}: eigen scènes maken en wissen`} />
+        <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub={`Inzicht › ${tabNaam("zuinig")}`} />
         <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis")} sub="Huis: regels aan of uit" />
       </div>
 
       <span className="set-sec">App</span>
       <div className="card set-group">
         <Item icon={theme?.dark ? "☀" : "☾"} bg="var(--chip)" title={theme?.dark ? "Licht thema" : "Donker thema"} onClick={theme?.toggle} sub="Wissel tussen licht en donker" />
+        <Item icon="◐" bg="var(--chip)" title={ontwerp() === "horizon" ? "Terug naar het vorige ontwerp" : "Naar het nieuwe ontwerp"} onClick={() => kiesOntwerp(ontwerp() === "horizon" ? "vorig" : "horizon")} sub="Alleen op dit toestel, je instellingen blijven gelijk" />
         <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Losse widgets voor beginscherm en pc, plus iPhone-widgets" />
       </div>
 

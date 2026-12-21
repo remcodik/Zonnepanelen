@@ -8,6 +8,8 @@ import { DEVICES, SCENES } from "../../../api/_lib/thuis-config.js";
 import { usePlanCtx } from "./Planner.jsx";
 import Vaatwasser from "./Vaatwasser.jsx";
 import { useKnoppen, MAX_PIN } from "../knoppen.js";
+import { tabNaam } from "../ontwerp.js";
+import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
 
 // Stappen die je in een eigen knop kunt zetten. Zelfde lijst als de server toestaat (STEP_RE).
 export function stepList(d) {
@@ -32,7 +34,7 @@ async function runSteps(d, ctx, steps, label) {
       else if (st === "verwarm-uit" && d.car.climate) await d.carAction("climate");
       else if (st === "tv-aan") await ha("media_player", "turn_on", DEVICES.tv.player);
       else if (st === "tv-uit") await ha("media_player", "turn_off", DEVICES.tv.player);
-      else if (st === "roomba-start") await ha("vacuum", "start", DEVICES.roomba.vacuum);
+      else if (st === "roomba-start") { if (roombaWeek().mag) { await ha("vacuum", "start", DEVICES.roomba.vacuum); roombaGestart(); } }
       else if (st === "roomba-dock") await ha("vacuum", "return_to_base", DEVICES.roomba.vacuum);
     }
     d.say(live ? `${label}: klaar` : `Voorbeeld: ${label}`);
@@ -56,23 +58,28 @@ export function actions(d, ctx, knoppen = []) {
     { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.mode === "direct" ? "Laadt meteen op 11 kW" : "Negeert het plan", on: ctx.mode === "direct", run: () => ctx.setMode(ctx.mode === "direct" ? "zon" : "direct") },
     { id: "voorverwarmen", k: "Verwarm auto", group: "auto", icon: P.heat, c: "#E5484D", t: d.car.climate ? "Stop verwarmen" : "Voorverwarmen", s: d.car.climate ? "Auto warmt op" : "Škoda op temperatuur", on: d.car.climate, run: () => d.carAction("climate") },
     {
-      id: "weg", k: "Ik ga weg", group: "huis", icon: P.weg, c: "var(--grid)", t: "Ik ga weg", s: "Lampen + tv uit · Roomba start · laden op zon",
-      run: () => ha(async () => {
+      id: "weg", k: "Ik ga weg", group: "huis", icon: P.weg, c: "var(--grid)", t: "Ik ga weg", s: `Lampen + tv uit · Roomba start (max. ${ROOMBA_MAX}× per week) · laden op zon`,
+      run: () => {
+        const r = roombaWeek();
+        const zuigen = r.mag ? `Roomba zuigt (${r.n + 1} van ${r.max})` : r.today ? "Roomba was vandaag al" : `Roomba slaat over, al ${r.max}× deze week`;
+        if (!live) { d.allOff(); if (r.mag) roombaGestart(); if (ctx.mode === "direct") ctx.setMode("zon"); }
+        return ha(async () => {
         await d.allOff();
         await haService("media_player", "turn_off", DEVICES.tv.player).catch(() => {});
-        await haService("vacuum", "start", DEVICES.roomba.vacuum).catch(() => {});
+        if (r.mag) await haService("vacuum", "start", DEVICES.roomba.vacuum).then(roombaGestart).catch(() => {});
         if (ctx.mode === "direct") ctx.setMode("zon");
-      }, "Tot straks: lampen en tv uit, Roomba zuigt"),
+        }, `Tot straks: lampen en tv uit. ${zuigen}`);
+      },
     },
     { id: "alles-uit", k: "Lampen uit", group: "huis", icon: P.lampen, c: "var(--sunf)", t: "Alle lampen uit", s: "Binnen en buiten", run: () => d.allOff() },
-    { id: "roomba", k: "Roomba", group: "huis", icon: P.roomba, c: "var(--good)", t: d.devices.roomba === "cleaning" ? "Roomba naar dock" : "Roomba hele huis", s: "Zuigen of terug naar dock", run: () => ha(() => haService("vacuum", d.devices.roomba === "cleaning" ? "return_to_base" : "start", DEVICES.roomba.vacuum), "Roomba gestart") },
+    { id: "roomba", k: "Roomba", group: "huis", icon: P.roomba, c: "var(--good)", t: d.devices.roomba === "cleaning" ? "Roomba naar dock" : "Roomba hele huis", s: "Zuigen of terug naar dock", run: () => ha(() => haService("vacuum", d.devices.roomba === "cleaning" ? "return_to_base" : "start", DEVICES.roomba.vacuum).then(() => d.devices.roomba !== "cleaning" && roombaGestart()), d.devices.roomba === "cleaning" ? "Roomba gaat naar dock" : "Roomba gestart") },
     ...knoppen.map((k) => ({ id: k.id, k: k.label, group: "eigen", icon: P.star, c: k.color, t: k.label, s: k.steps.map((x) => stepLabel(d, x)).join(" · ") || "Nog geen stappen", run: () => runSteps(d, ctx, k.steps, k.label), knop: k })),
     { id: "film", k: "Film", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Filmavond", s: "Tv aan · lampen op Film", run: () => ha(async () => { await haService("media_player", "turn_on", DEVICES.tv.player); await d.runScene("film"); }, "Filmavond") },
   ];
 }
 
 function PlaceSeg({ value, onChange, nu = true }) {
-  const opts = nu ? [["nu", "Nu"], ["hier", "Toon"], ["meer", "Klap in"]] : [["hier", "Open"], ["meer", "Klap in"]];
+  const opts = nu ? [["nu", tabNaam("nu")], ["hier", "Toon"], ["meer", "Klap in"]] : [["hier", "Open"], ["meer", "Klap in"]];
   return (
     <div className="seg act-place" role="radiogroup" aria-label="Waar staat deze knop" style={{ gridTemplateColumns: `repeat(${opts.length},minmax(0,1fr))` }}>
       {opts.map(([k, l]) => <button key={k} aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}
@@ -85,7 +92,7 @@ function Row({ a, edit, place, onPlace, onEdit }) {
     <div className="row" style={{ gap: 12 }}>
       <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}><Icon d={a.icon} size={19} /></span>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{!edit && place === "nu" && <span className="act-nu">op Nu</span>}</span>
+        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{!edit && place === "nu" && <span className="act-nu">op {tabNaam("nu")}</span>}</span>
         {!edit && <span className="mute" style={{ fontSize: 12 }}>{a.s}</span>}
         {!edit && onEdit && <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig</button>}
       </div>
@@ -111,6 +118,7 @@ function Groep({ title, link, right, children, more, open, onToggle }) {
 
 // Strook op Nu: de vastgezette acties + "Alle".
 export function VasteActies({ d, go, ctx }) {
+  useRoomba(d.live);
   const { pins, knoppen } = useKnoppen();
   const all = actions(d, ctx, knoppen);
   const list = pins.map((id) => all.find((a) => a.id === id)).filter(Boolean);
@@ -157,8 +165,8 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
         </div>
       ))}
       <div className="row" style={{ gap: 12, padding: "4px 0" }}>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>Op het Nu-scherm<br /><span className="mute" style={{ fontSize: 12, fontWeight: 400 }}>Max. {MAX_PIN}; de oudste gaat eraf</span></span>
-        <button className="switch sm" aria-label="Op het Nu-scherm" aria-pressed={nu} onClick={() => setNu(!nu)}><span /></button>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>Op het {tabNaam("nu")}-scherm<br /><span className="mute" style={{ fontSize: 12, fontWeight: 400 }}>Max. {MAX_PIN}; de oudste gaat eraf</span></span>
+        <button className="switch sm" aria-label={`Op het ${tabNaam("nu")}-scherm`} aria-pressed={nu} onClick={() => setNu(!nu)}><span /></button>
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button className="pill on" style={{ flex: 1, height: 42, opacity: ok ? 1 : 0.5 }} disabled={!ok} onClick={() => onSave({ id: k.id, label: label.trim(), color, steps }, nu)}>Bewaar</button>
@@ -170,6 +178,7 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
 }
 
 export default function Acties({ d, go }) {
+  useRoomba(d.live);
   const ctx = usePlanCtx(d);
   const kn = useKnoppen();
   const { pins, placeOf, setPlace } = kn;
@@ -265,7 +274,7 @@ export default function Acties({ d, go }) {
     <>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "0 4px" }}>
         <span className="mute" style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>
-          {indeling ? `Nu = ook bovenaan het Nu-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Tik op een tegel om hem te starten. Met Indeling kies je wat zichtbaar is en wat ingeklapt."}
+          {indeling ? `${tabNaam("nu")} = ook op het ${tabNaam("nu")}-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Tik op een tegel om hem te starten. Met Indeling kies je wat zichtbaar is en wat ingeklapt."}
         </span>
         <button className={`pill${indeling ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, flex: "none" }} onClick={() => { setIndeling(!indeling); setEdit(null); }}>{indeling ? "Klaar" : "Indeling"}</button>
       </div>

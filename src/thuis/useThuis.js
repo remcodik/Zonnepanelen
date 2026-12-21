@@ -135,6 +135,12 @@ export function useThuis() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [loadCore, loadHa]);
 
+  // Een scherm dat altijd aan staat (iPad): zon, prijzen, verwachting en regen elk kwartier verversen.
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === "visible" && loadCore(), 15 * 60000);
+    return () => clearInterval(t);
+  }, [loadCore]);
+
   useEffect(() => {
     if (ha.mode !== "live") return;
     const t = setInterval(() => document.visibilityState === "visible" && loadHa(), HA_POLL_MS);

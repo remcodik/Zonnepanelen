@@ -44,7 +44,7 @@ export const LAMPS = [
     id: 'spots_c', name: 'Spots en-suite', room: 'Woonkamer · 4 spots', x: 25.0, y: 53.9, type: 'color', memberLabel: 'Spot',
     entities: ['light.spots_en_suite_hue_color_spot_1', 'light.spots_en_suite_hue_color_spot_2', 'light.spots_en_suite_hue_color_spot_3', 'light.spots_en_suite_hue_color_spot_4'],
   },
-  { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'color', entities: ['light.gang_gang_2'] },
+  { id: 'gang', name: 'Gang', room: 'Hal', x: 56.5, y: 63.8, type: 'dim', entities: ['light.gang_gang_2'] },
   { id: 'voordeur', name: 'Voordeur', room: 'Buiten', x: 66.1, y: 74.2, type: 'color', entities: ['light.voordeur_voordeur_2'] },
   { id: 'spot', name: 'Spot', room: 'Woonkamer', x: 49.1, y: 76.5, type: 'color', entities: ['light.woonkamer_spot'] },
   { id: 'bol', name: 'Bol', room: 'Woonkamer', x: 49.1, y: 86.6, type: 'color', entities: ['light.woonkamer_bol'] },
@@ -75,7 +75,7 @@ export const DEVICES = {
     lock: 'binary_sensor.skoda_lock', doors: 'binary_sensor.skoda_doors', windows: 'binary_sensor.skoda_windows',
     mileage: 'sensor.skoda_mileage', position: 'device_tracker.skoda',
   },
-  roomba: { vacuum: 'vacuum.roomba' },
+  roomba: { vacuum: 'vacuum.roomba', maxPerWeek: 3 },
   tv: { player: 'media_player.samsung_tv' },
   vaat: { state: 'sensor.vaatwasser_operation_state', remote: 'binary_sensor.vaatwasser_remote_start', program: 'select.vaatwasser_selected_program', start: 'script.vaatwasser_start' }, // Siemens via Home Connect; script uit packages/vaatwasser.yaml
   ipad: { battery: 'sensor.ipad_battery_level' },
@@ -113,8 +113,8 @@ export const DAILY = {
 // Slimme regels = HA-automations (aan/uit te zetten vanuit de app).
 export const RULES = [
   { id: 'vaat', entity: 'automation.vaatwasser_op_zon', t: 'Vaatwasser draait op zon', s: 'Een uur lang meer dan 1,5 kW over → vaatwasser start', c: 'var(--sunf)', def: true },
-  { id: 'weg', entity: 'automation.zuigen_bij_vertrek', t: 'Zuigen als je weg bent', s: 'Niemand thuis → Roomba start · thuiskomen → dock', c: 'var(--good)', def: true },
-  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Gang kleurt groen: auto vol', s: 'Skoda ≥ 80% → Ganglamp 10 seconden groen', c: 'var(--car)', def: true },
+  { id: 'weg', entity: 'automation.zuigen_bij_vertrek', t: 'Zuigen als je weg bent', s: 'Niemand thuis → Roomba start, max. 3 dagen per week · thuiskomen → dock', c: 'var(--good)', def: true },
+  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Spots en-suite groen: auto vol', s: 'Skoda op de laadlimiet → kleurspot 1 en 2 tien seconden groen', c: 'var(--car)', def: true },
   { id: 'storing', entity: 'automation.storing_zonnepanelen', t: 'Waarschuwing zonnepanelen', s: 'Daglicht maar 0 W → Booglamp knippert oranje + melding', c: 'var(--sun)', def: true },
   { id: 'buiten', entity: 'automation.buitenlampen_aan_zonsondergang', t: 'Buitenlampen bij zonsondergang', s: 'Achter L/R en Voordeur aan tot 23:30', c: 'var(--sunf)', def: true },
   { id: 'uit', entity: 'automation.alles_uit_bij_vertrek', t: 'Alles uit bij vertrek', s: 'Lampen, TV en keukenstekker uit', c: 'var(--grid)', def: false },
@@ -139,7 +139,7 @@ export function allEntities() {
   for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
   for (const s of SCENES) out.add(s.entity);
   out.add(DEVICES.presence);
-  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => out.add(e));
+  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
