@@ -37,7 +37,7 @@ function Punt({ naam, w, extra, uit, onClick, rechts }) {
   );
 }
 
-export default function Dag({ d, ctx, now, go, knoppen }) {
+export default function Dag({ d, ctx, now, go, knoppen, melding }) {
   const log = useLog(d.live);
   const [dag, setDag] = useState(0);
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
@@ -136,6 +136,7 @@ export default function Dag({ d, ctx, now, go, knoppen }) {
         </div>
         {knoppen}
       </header>
+      {melding}
       <div className="hz-kop" style={{ color: ink }}>
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">

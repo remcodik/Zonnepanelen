@@ -1,6 +1,7 @@
 # Thuis-app (`/thuis/`)
 
-Eigen app naast het zonnedashboard (`/` blijft zoals het is), voor iPhone en iPad.
+Voor iPhone en iPad. Het eerdere zonnedashboard op `/` is op 22 december opgegaan in deze app; `/` stuurt door naar `/thuis/`.
+De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn gebleven.
 
 ## Ontwerp: de horizon (21 dec)
 - Tabs Dag, Licht, Auto, Inzicht, Huis; de schil staat in `src/thuis/horizon/`. Adressen: `#nu`, `#lampen`, `#laden`,
@@ -9,6 +10,8 @@ Eigen app naast het zonnedashboard (`/` blijft zoals het is), voor iPhone en iPa
 - Licht: de kwast "Kies" selecteert een lamp zonder te schakelen; daarna stel je hem eronder precies in. Het cijfer bij de tab is het aantal lampen dat aan is.
 - Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
   (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Slepen kijkt terug of vooruit; na 25 s keert hij terug naar nu.
+- Inzicht, Zon: alle jaren tot en met vandaag naast elkaar, euro per maand, en een waarschuwing als gisteren veel te laag was
+  (zelfde regel als de ntfy-melding, `api/_lib/anomaly.js`). De waarschuwing staat ook op Dag.
 - `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, regen, afval, agenda en reistijd.
 - Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en 3,25 km per procent accu (winter, snelweg).
 - Roomba: "Ik ga weg" slaat hem over na 3 dagen per week of als hij vandaag al zoog (`/api/thuis/roomba`, HA-historie).
@@ -74,7 +77,7 @@ Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 mi
 - Bestemming per dag (of elke week op die weekdag): typ een bedrijfsnaam, kies een suggestie
   (`/api/thuis/places`, Google Places Autocomplete New). Gekozen plekken worden favorieten.
 - Rijtijd: `/api/thuis/travel` (Google Routes API, `TRAFFIC_AWARE`, vertrektijd = die dag op dat tijdstip).
-  Thuisadres staat alleen op de server (Redis `settings:route`, invullen op `/#instellingen`),
+  Thuisadres staat alleen op de server (Redis `settings:route`, invullen op `/thuis/#instellingen`),
   een GET geeft het nooit terug. Cache per dag: 12 u (later), 3 u (komende 30 u), 15 min (laatste 2 u).
   Harde limiet 3.000 calls/maand per soort (gratis: 5.000 Routes Pro, 10.000 Autocomplete).
 
