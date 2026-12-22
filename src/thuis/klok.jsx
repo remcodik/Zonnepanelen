@@ -25,15 +25,15 @@ function gezien(ts) {
 // { kop, sub, soort: "goed" | "fout" | "stil" }
 export function klokTekst(k) {
   if (!k) return null;
-  const sub = k.checkedAt ? `controle ${gezien(k.checkedAt)}` : "";
+  const sub = k.checkedAt ? `gezien ${gezien(k.checkedAt)}` : "";
   const n = k.next, plan = k.expected?.hm;
   switch (k.verdict) {
     case "ok": return { kop: `Wekker aan: ${wanneer(n.date)} ${n.hm}`, sub, soort: "goed" };
-    case "laat": return { kop: `Wekker ${n.hm}, ${k.late} min te laat`, sub, soort: "fout" };
+    case "laat": return { kop: `Wekker ${n.hm}, ${k.late} min laat`, sub, soort: "fout" };
     case "mist": return { kop: `Geen wekker voor ${plan}`, sub, soort: "fout" };
     case "vaag": return { kop: `Wekker ${n.hm}, dag niet zeker`, sub, soort: "fout" };
     case "fout": return { kop: "Wekkerlijst is onleesbaar", sub, soort: "fout" };
-    case "oud": return { kop: "Wekker niet zeker", sub: `laatste ${sub}`, soort: "fout" };
+    case "oud": return { kop: "Wekker niet zeker", sub: `laatst ${sub}`, soort: "fout" };
     case "geen": return { kop: n ? `Wekker ${wanneer(n.date)} ${n.hm}` : "Geen wekker aan", sub, soort: "stil" };
     case "nooit": return { kop: "Wekker nog niet gekoppeld", sub: "tik om te koppelen", soort: "stil" };
     default: return { kop: "Wekker niet te controleren", sub: "geen verbinding", soort: "fout" };
