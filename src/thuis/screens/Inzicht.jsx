@@ -9,13 +9,6 @@ import Zuinig from "./Zuinig.jsx";
 import Dynamisch from "./Dynamisch.jsx";
 import { DeltaBar, DeltaChip, PriceRange } from "../viz.jsx";
 
-const SUBS = [
-  ["zuinig", "Zuinig"],
-  ["zon", "Zon"],
-  ["verbanden", "Verbanden"],
-  ["prijzen", "Prijzen"],
-];
-
 const PERIODS = [
   ["dag", "Dag"],
   ["week", "Week"],
@@ -114,7 +107,7 @@ function Stat({ k, v, s, color, sColor }) {
   );
 }
 
-export function PriceBars({ pr, height = 110 }) {
+function PriceBars({ pr, height = 110 }) {
   const span = Math.max(0.01, pr.hi - pr.lo);
   const third = span / 3;
   return (
@@ -208,16 +201,9 @@ function Prijzen({ d }) {
   );
 }
 
-export default function Inzicht({ d, sub, go, zonderMenu }) {
+export default function Inzicht({ d, sub }) {
   return (
     <>
-      {!zonderMenu && <div className="seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
-        {SUBS.map(([k, label]) => (
-          <button key={k} aria-pressed={k === sub} onClick={() => go("inzicht", k)}>
-            {label}
-          </button>
-        ))}
-      </div>}
       {sub === "zuinig" && <Zuinig d={d} />}
       {sub === "zon" && <Zon d={d} />}
       {sub === "prijzen" && <Prijzen d={d} />}

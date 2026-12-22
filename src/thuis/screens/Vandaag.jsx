@@ -10,7 +10,7 @@ function leaveAt(start, min) {
   return `${String(Math.floor(((t + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((t % 60) + 60) % 60).padStart(2, "0")}`;
 }
 
-export const afspraakTijd = (a) => (a.start?.includes("T") ? a.start.split("T")[1].slice(0, 5) : a.start || "");
+const afspraakTijd = (a) => (a.start?.includes("T") ? a.start.split("T")[1].slice(0, 5) : a.start || "");
 
 const afvalText = (a) => (a.days === 0 ? `Vandaag ${a.what}` : a.days === 1 ? `Morgen ${a.what} aan de weg` : a.days != null ? `${a.what} over ${a.days} dagen` : a.what);
 

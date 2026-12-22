@@ -1,16 +1,15 @@
 # Thuis-app (`/thuis/`)
 
-Nieuwe app naast het bestaande dashboard (`/` blijft zoals het is). Gebouwd naar
-het designconcept "Thuis": tabs Nu, Lampen, Inzicht, Laden, Huis, plus een
-iPad-indeling (vanaf 820 px breed: menu links, inhoud in kolommen) en wandmodus (`/thuis/#wand`, schermvullend; tik op de klok om terug).
+Eigen app naast het zonnedashboard (`/` blijft zoals het is), voor iPhone en iPad.
 
 ## Ontwerp: de horizon (21 dec)
-- Standaard toont de app het ontwerp "de horizon" (`src/thuis/horizon/`): tabs Dag, Licht, Auto, Inzicht, Huis. Het vorige
-  ontwerp zit onder het raster-icoon rechtsboven en in Instellingen; de keuze staat per toestel in localStorage
-  (`thuis:ontwerp`). Beide ontwerpen delen de adressen (`#nu`, `#lampen`, ...), gegevens, eigen knoppen en instellingen.
+- Tabs Dag, Licht, Auto, Inzicht, Huis; de schil staat in `src/thuis/horizon/`. Adressen: `#nu`, `#lampen`, `#laden`,
+  `#inzicht`, `#huis`, `#acties`, `#instellingen` en `#wand`. Het eerdere ontwerp met tegels is op 22 december verwijderd (zie git).
+- Rechtsboven op elk scherm: ververs, wandstand, alle acties, instellingen. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
+- Licht: de kwast "Kies" selecteert een lamp zonder te schakelen; daarna stel je hem eronder precies in. Het cijfer bij de tab is het aantal lampen dat aan is.
 - Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
   (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Slepen kijkt terug of vooruit; na 25 s keert hij terug naar nu.
-- `#nu/alles`: de kerncijfers en overzichten van het vorige Nu-scherm.
+- `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, regen, afval, agenda en reistijd.
 - Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en 3,25 km per procent accu (winter, snelweg).
 - Roomba: "Ik ga weg" slaat hem over na 3 dagen per week of als hij vandaag al zoog (`/api/thuis/roomba`, HA-historie).
   De regel in Home Assistant zelf moet dezelfde grens nog krijgen.
@@ -112,7 +111,7 @@ Rechtstreeks via het geheime iCal-adres, alleen lezen, zonder Home Assistant of 
 
 ## Wekker (iPhone Opdrachten)
 
-Laden > Wekker toont de wektijd = vertrek − 20/30/45/60 min (instelbaar). De werkweek staat daarvoor
+Auto > Wekker toont de wektijd = vertrek − 20/30/45/60 min (instelbaar). De werkweek staat daarvoor
 ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op te slaan).
 
 - **Eén tik:** knop "Zet wekker" opent `shortcuts://run-shortcut?name=Thuis%20wekker&input=text&text=HH:MM`.
@@ -131,7 +130,7 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
 
 ## Laadsessies en declaratie
 
-Laden > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
+Auto > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
 eigen van/tot), totalen (kWh, laadtijd, vergoeding volgens het laadtarief dat op die dag gold) en
 "Download Excel" (.xlsx met echte datums, kWh en euro's; gemaakt in de browser, zonder bibliotheek).
 
@@ -155,4 +154,4 @@ starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home As
 ## Afval en Acties (19 dec)
 - Afval: `/api/thuis/afval` leest de open afvalwijzer van Lingewaard (postcode + huisnummer uit het thuisadres in Instellingen, 12 u cache in Redis `afval:v1`). Kaart bovenaan Huis, regel op Nu, widget `w.html#afval`, Scriptable-parameter `afval`.
 - Herinnering: Vercel Cron `/api/avond` om 18:00 UTC (19:00–20:00 NL) stuurt via ntfy "Morgen GFT" als er morgen iets wordt opgehaald.
-- Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Nu staan max. 4 vastgezette acties (★). Andere schermen houden alleen hun eigen knoppen (laadmodus bij Laden, scènes bij Lampen); Huis verwijst met "Acties ›".
+- Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Dag staan max. 4 vastgezette acties. Andere schermen houden alleen hun eigen knoppen (laadmodus bij Auto, scènes bij Licht); Huis verwijst met "Acties ›".

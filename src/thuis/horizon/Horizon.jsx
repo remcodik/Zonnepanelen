@@ -1,5 +1,4 @@
-// De horizon: het nieuwe ontwerp van de Thuis-app. Zelfde data, adressen (#nu, #lampen, …) en
-// instellingen als het vorige ontwerp; elk bestaand onderdeel heeft hier zijn plek:
+// Schil van de Thuis-app: kop, menu en welk scherm er staat. Adressen: #nu, #lampen, #laden, …
 //   Dag = nu + acties · Licht = lampen · Auto = laden · Inzicht · Huis · tandwiel = instellingen
 import { useEffect, useRef } from "react";
 import "./horizon.css";
@@ -9,8 +8,7 @@ import { tariffFor } from "../../calc.js";
 import { rainSummary } from "../rain.js";
 import { solar, expectation, prices } from "../derive.js";
 import { usePlanCtx } from "../screens/Planner.jsx";
-import NuKort from "../screens/NuKort.jsx";
-import { flowNote } from "../screens/Nu.jsx";
+import NuKort, { flowNote } from "../screens/NuKort.jsx";
 import Vandaag from "../screens/Vandaag.jsx";
 import { BronRegel } from "../screens/Bronnen.jsx";
 import Agenda from "../screens/Agenda.jsx";
@@ -20,7 +18,7 @@ import Laden from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
 import Huis from "../screens/Huis.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
-import { kiesOntwerp } from "../ontwerp.js";
+import { countOn } from "../screens/Lampen.jsx";
 import Dag from "./Dag.jsx";
 import Licht from "./Licht.jsx";
 import Accu from "./Accu.jsx";
@@ -28,32 +26,28 @@ import Vergelijk from "./Vergelijk.jsx";
 
 const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht", "Inzicht"], ["huis", "Huis"]];
 const INZICHT = [["zon", "Zon"], ["zuinig", "Verbruik"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
+const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status" };
 const RUST_MS = 90000; // wandstand: na 90 s zonder tik terug naar Dag
 
 const Tandwiel = () => <Icon size={21} d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5" />;
 
-// Alles wat op het vorige Nu-scherm stond en niet op Dag zelf past: kerncijfers, kort overzicht, agenda, bronnen.
+// Wat niet op Dag zelf past: kerncijfers, kort overzicht, agenda, bronnen.
 function AllesVanNu({ d, ctx, go }) {
   const tariff = tariffFor(d.settings?.tariffs, nlDate());
   return (
     <>
-      <NuKort d={d} e={d.energy} s={solar(d)} ex={expectation(d)} pr={prices(d)} tariff={tariff} plan={ctx.plan} ctx={ctx} rain={rainSummary(d.rain)} go={go} note={flowNote(d.energy, tariff)} />
+      <NuKort d={d} e={d.energy} s={solar(d)} ex={expectation(d)} pr={prices(d)} tariff={tariff} plan={ctx.plan} rain={rainSummary(d.rain)} go={go} note={flowNote(d.energy, tariff)} />
       <Vandaag d={d} go={go} />
       <BronRegel d={d} go={go} style={{ width: "100%" }} />
     </>
   );
 }
 
-export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars, title }) {
+export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars }) {
   const ctx = usePlanCtx(d);
   const wand = route.screen === "wand";
   const scherm = wand ? "nu" : route.screen;
   const naarWand = useRef(false);
-
-  useEffect(() => {
-    document.documentElement.classList.add("hz");
-    return () => document.documentElement.classList.remove("hz");
-  }, []);
 
   // Wandstand (iPad aan de muur): van elk ander scherm vanzelf terug naar Dag.
   if (wand) naarWand.current = true;
@@ -70,13 +64,14 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars, t
     <div className="hz-knoppen">
       <button onClick={d.reload} aria-label="Ververs"><Icon d={P.refresh} size={20} style={d.loading ? { animation: "spin 1s linear infinite" } : null} /></button>
       <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>
-      <button onClick={() => kiesOntwerp("vorig")} aria-label="Naar het vorige ontwerp"><Icon d={P.grid} size={20} /></button>
+      <button onClick={() => go("acties")} aria-label="Alle acties" aria-pressed={scherm === "acties"}><Icon d={P.acties} size={20} /></button>
       <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Tandwiel /></button>
     </div>
   );
+  const aan = countOn(d.lamps);
   const tabs = (
     <nav className="hz-tabs" aria-label="Hoofdmenu">
-      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zon" : undefined)} aria-current={k === scherm && !["alles", "agenda"].includes(route.sub) ? "page" : "false"}>{l}</button>)}
+      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zon" : undefined)} aria-current={k === scherm && !["alles", "agenda"].includes(route.sub) ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
     </nav>
   );
   const fouten = [...d.errors, ...(d.ha.mode === "fout" ? [`Home Assistant: ${d.ha.error}. Je ziet nu voorbeelddata.`] : [])];
@@ -93,7 +88,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars, t
     );
   }
 
-  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : title;
+  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", acties: "Acties" }[scherm];
   const terug = scherm === "nu" || scherm === "acties" ? () => go("nu") : scherm === "laden" && route.sub === "sessies" ? () => go("laden") : null;
   const kolommen = ipad && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
@@ -115,8 +110,8 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars, t
           {scherm === "nu" && (route.sub === "agenda" ? <Agenda d={d} now={now} /> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
           {scherm === "acties" && <Acties d={d} go={go} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} />}
-          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} zonderAuto /></>)}
-          {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} zonderMenu />}
+          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
+          {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} />}
           {scherm === "huis" && <Huis d={d} auth={auth} go={go} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} sub={route.sub} auth={auth} theme={theme} />}
         </div>
