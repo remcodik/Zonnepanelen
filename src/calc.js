@@ -7,6 +7,11 @@ export function tariffFor(tariffs, date) {
   return t;
 }
 
+// Wat 1 kWh eigen zon had opgebracht als je hem had teruggeleverd: met salderen (tot 2027)
+// het stroomtarief, daarna de terugleververgoeding (die ook negatief kan zijn).
+// null = onbekend: na 2027 telt alleen een tariefregel van 2027 of later, geen oud terugtarief.
+export const zonWaarde = (t, date) => (date < SALDERING_END ? t?.stroom : t?.from >= SALDERING_END ? t.terug : null) ?? null;
+
 // Waarde van zonnestroom in euro's. Tot 2027 (saldering) telt elke kWh tegen
 // het stroomtarief. Vanaf 2027 is dat een bovengrens: zonder HomeWizard weten
 // we niet hoeveel er teruggeleverd is.

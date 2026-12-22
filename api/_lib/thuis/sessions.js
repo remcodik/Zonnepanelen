@@ -1,9 +1,15 @@
 // GET    /api/thuis/sessions?from=YYYY-MM-DD&to=YYYY-MM-DD — laadsessies (nieuwste eerst)
 // POST   { sessions: [...] } — sessies importeren (bv. E-Flux-export), alleen ingelogd; dubbele starttijden worden samengevoegd
 // DELETE — geïmporteerde sessies wissen, alleen ingelogd
+// Elke sessie krijgt sun (kWh eigen zon) en sunQ: 'gemeten' (HomeWizard-meter per uur) of 'geschat'
+// (Enphase-dagopbrengst en een gemiddeld huis).
 // Bron: 'import' (Redis thuis:sessions) zodra er iets geïmporteerd is, later 'ha' (Alfen via Modbus), anders 'demo'.
-import { getJson, setJson, sendError, HttpError } from '../enphase.js';
+import { getJson, setJson, getDaily, sendError, HttpError } from '../enphase.js';
 import { requireRead, loginRequired, isAuthed } from '../auth.js';
+import { haConfigured } from '../ha.js';
+import { haHours } from '../meter.js';
+import { nlParts } from '../nltime.js';
+import { sunSplit } from '../dynamisch.js';
 
 const KEY = 'thuis:sessions';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,6 +59,22 @@ export function cleanSessions(list) {
 
 const nlDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(ts);
 
+// Zon/net per sessie. Meteruren alleen bij echte sessies: voorbeeldsessies horen niet bij echte metingen.
+async function withSun(all, list, source) {
+  const daily = await getDaily().catch(() => ({ days: [] }));
+  const solar = Object.fromEntries(daily.days.map((d) => [d.date, d.wh]));
+  let imp = new Map();
+  if (source === 'import' && haConfigured()) {
+    const months = [...new Set(list.flatMap((s) => [s.start, s.end || s.start]).map((t) => nlParts(t).date.slice(0, 7)))].sort();
+    let timer;
+    const tooSlow = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('traag')), 6000); });
+    try {
+      if (months.length) imp = new Map((await Promise.race([haHours(months, Date.now()), tooSlow])).flat().map((h) => [h.t, h.imp]));
+    } catch { /* Home Assistant onbereikbaar: dan de schatting */ } finally { clearTimeout(timer); }
+  }
+  return sunSplit(all, list, imp, solar);
+}
+
 export default async function sessions(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -61,12 +83,13 @@ export default async function sessions(req, res) {
       if (!requireRead(req, res)) return;
       const stored = await getJson(KEY);
       const source = stored?.length ? 'import' : 'demo';
-      let list = stored?.length ? stored : demoSessions();
+      const all = stored?.length ? stored : demoSessions();
+      let list = all;
       const from = DATE.test(req.query?.from || '') ? req.query.from : null;
       const to = DATE.test(req.query?.to || '') ? req.query.to : null;
       if (from || to) list = list.filter((s) => { const d = nlDay(s.start); return (!from || d >= from) && (!to || d <= to); });
-      const first = (stored?.length ? stored : demoSessions()).at(-1);
-      return res.status(200).json({ source, canImport: authed, first: first ? nlDay(first.start) : null, sessions: list });
+      const first = all.at(-1);
+      return res.status(200).json({ source, canImport: authed, first: first ? nlDay(first.start) : null, sessions: await withSun(all, list, source) });
     }
     if (!authed) throw new HttpError(403, 'Importeren kan alleen ingelogd');
     if (req.method === 'DELETE') {
