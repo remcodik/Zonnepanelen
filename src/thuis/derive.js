@@ -1,5 +1,5 @@
 // Afgeleide cijfers uit de echte data (Enphase, EPEX, verwachting, tarieven).
-import { calibrate, euroValue, tariffFor, SALDERING_END } from "../calc.js";
+import { calibrate, euroValue, tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { checkDay } from "../../api/_lib/anomaly.js";
 import { nlDate, nlHour, addDays } from "./format.js";
 
@@ -93,7 +93,7 @@ export function zonMaanden(s, tariffs) {
   for (const x of s.all) (by[x.date.slice(0, 7)] ||= []).push(x);
   return Object.keys(by).sort().reverse().slice(0, 12).map((ym) => {
     const v = euroValue(by[ym], tariffs || []);
-    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total, bovengrens: `${ym}-01` >= SALDERING_END };
+    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total };
   });
 }
 
@@ -206,8 +206,8 @@ export function solarHeadline(s) {
 //    alleen uren met >= MIN_SUN_KW overschot tellen mee.
 // 3. Rest: goedkoopste uren (EPEX) vóór vertrek, op 11 kW.
 // Geldwaarde met jouw tarieven: elke kWh in de auto vergoedt de werkgever
-// (laadtarief). Zon kost je alleen de gemiste terugleververgoeding, net kost
-// het stroomtarief.
+// (laadtarief). Zon kost je wat hij anders had opgebracht (tot 2027 door salderen het
+// stroomtarief, daarna de terugleververgoeding), net kost het stroomtarief.
 export const CAR = { batteryKwh: 77, maxKw: 11, minKw: 4.14 }; // [Gok] accu, pas aan
 const MIN_SUN_KW = 2.5;
 const HOUSE_KW = 0.4; // tot HomeWizard echt meet
@@ -274,9 +274,10 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   const active = slots.filter((s) => s.sun + s.grid > 0.01);
   const lastActive = active.reduce((m, s) => (!m || s.ts > m.ts ? s : m), null);
   const vergoeding = t?.laad ?? null;
+  const zonPrijs = zonWaarde(t, nlDate()) ?? 0;
   const money =
     vergoeding != null && t?.stroom != null
-      ? { vergoed: charged * vergoeding, zonKost: sun * (t.terug ?? 0), netKost: grid * t.stroom, netto: charged * vergoeding - sun * (t.terug ?? 0) - grid * t.stroom }
+      ? { vergoed: charged * vergoeding, zonKost: sun * zonPrijs, netKost: grid * t.stroom, netto: charged * vergoeding - sun * zonPrijs - grid * t.stroom }
       : null;
   const finalSoc = Math.min(car.target, car.soc + (charged / CAR.batteryKwh) * 100);
   const pvTotal = slots.reduce((a, s) => a + s.pv * s.frac, 0);

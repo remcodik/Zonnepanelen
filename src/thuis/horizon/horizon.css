@@ -215,3 +215,25 @@
 .hz-tabs sup{font-size:11px;font-weight:600;margin-left:3px;line-height:0;display:inline-block;text-decoration:none}
 .hz-kwasten i.kies{box-shadow:none;border:2px dashed var(--mute)}
 @media (max-height:760px) and (orientation:portrait){.hz-kwasten{gap:4px}.hz-kwasten i{width:29px;height:29px}}
+
+/* Wat laden oplevert */
+.ob-kaart{display:flex;flex-direction:column;gap:12px}
+.ob-rij{display:grid;grid-template-columns:minmax(0,1fr) 68px 68px 74px;gap:6px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.ob-rij>*:not(:first-child){text-align:right;white-space:nowrap}
+.ob-rij.kop{border:0;padding:0 0 4px;font-size:14px;color:var(--mute)}
+.ob-rij i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+.ob-rij small{display:block;padding-left:18px;font-size:14px;color:var(--mute)}
+.ob-som{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.ob-rij small,.ob-som>:last-child{white-space:nowrap}
+.ob-som b{font-size:18px}
+.ob-som.licht{color:var(--mute)}
+.ob .note{padding-top:6px}
+.ob-staven{display:flex;gap:4px;height:128px}
+.ob-staven button{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:none;color:var(--mute);padding:0;cursor:pointer}
+.ob-staven button>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--line)}
+.ob-staven i{display:block;width:100%;max-width:44px;opacity:.5}
+.ob-staven i:first-child{border-radius:4px 4px 0 0}
+.ob-staven em{font-style:normal;font-size:14px;line-height:24px}
+.ob-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.ob-staven button[aria-pressed=true] i{opacity:1}
+.ob-zon{font-size:12px;color:var(--mute)}

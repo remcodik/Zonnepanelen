@@ -1,5 +1,6 @@
 // Rekenhulpen voor de Thuis-app.
-export const SALDERING_END = "2027-01-01";
+import { opwekWaarde } from "../api/_lib/zonprijs.js";
+export { SALDERING_END, EIGEN_DEEL, zonWaarde, opwekWaarde } from "../api/_lib/zonprijs.js";
 
 export function tariffFor(tariffs, date) {
   let t = null;
@@ -7,16 +8,14 @@ export function tariffFor(tariffs, date) {
   return t;
 }
 
-// Waarde van zonnestroom in euro's. Tot 2027 (saldering) telt elke kWh tegen
-// het stroomtarief. Vanaf 2027 is dat een bovengrens: zonder HomeWizard weten
-// we niet hoeveel er teruggeleverd is.
+// Waarde van zonnestroom in euro's: 30% zelf gebruikt (schatting), de rest teruggeleverd.
 export function euroValue(days, tariffs) {
   let eur = 0;
   let covered = 0;
   for (const d of days) {
-    const t = tariffFor(tariffs, d.date);
-    if (t?.stroom == null) continue;
-    eur += (d.wh / 1000) * t.stroom;
+    const w = opwekWaarde(tariffFor(tariffs, d.date), d.date);
+    if (w == null) continue;
+    eur += (d.wh / 1000) * w;
     covered += 1;
   }
   return { eur, covered, total: days.length };

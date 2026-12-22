@@ -274,7 +274,7 @@ export function PlanCard({ d, ctx, go }) {
       <DepartureControl ctx={ctx} />
       {alt && (
         <div className="banner" style={{ color: "var(--ink)" }}>
-          ☀︎ Blijft de auto tot 17:00 thuis, dan laadt hij ~{alt.sunShare}% op zon ({nf(alt.sun, 0)} kWh){alt.money && plan.money ? `, ${euro(alt.money.netto - plan.money.netto)} extra voor jou` : ""}.
+          ☀︎ Blijft de auto tot 17:00 thuis, dan laadt hij ~{alt.sunShare}% op zon ({nf(alt.sun, 0)} kWh){alt.money && plan.money && alt.money.netto - plan.money.netto >= 0.05 ? `, ${euro(alt.money.netto - plan.money.netto)} extra voor jou` : ""}.
         </div>
       )}
 

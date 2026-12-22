@@ -2,10 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "../api.js";
 import { euro, nf, nlDate, addDays } from "../format.js";
-import { enrich, totals, exportXlsx, parseCsv, nlClock, duration, fmtDur } from "../sessies.js";
+import { enrich, totals, opbrengst, exportXlsx, parseCsv, nlClock, duration, fmtDur } from "../sessies.js";
+import { Verdeling, Herkomst } from "./Opbrengst.jsx";
 
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const MONTHS_LONG = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+const bedrag = (v) => (v < 0 ? `−${euro(-v)}` : euro(v));
 const dayTxt = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 function range(key, custom) {
@@ -127,6 +129,14 @@ export default function Sessies({ d, go }) {
         </button>
       </div>
 
+      {list.length > 0 && (
+        <div className="card ob-kaart">
+          <h2 className="h2b">Wat het je oplevert{demo ? <span className="mute" style={{ fontSize: 14, fontWeight: 400 }}> · voorbeeld</span> : null}</h2>
+          <Verdeling list={list} go={go} />
+          <Herkomst list={list} demo={demo} />
+        </div>
+      )}
+
       {(demo || data.canImport) && (
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <b style={{ fontSize: 15, fontWeight: 600 }}>{demo ? "Dit zijn voorbeeldsessies" : "Sessies uit E-Flux"}</b>
@@ -146,25 +156,27 @@ export default function Sessies({ d, go }) {
       )}
 
       {months.map(({ k, items }) => {
-        const mt = totals(items);
+        const mt = totals(items), mo = opbrengst(items);
         return (
           <div key={k} className="card" style={{ padding: "4px 18px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "12px 0 6px" }}>
               <h2 className="h2" style={{ textTransform: "none" }}>{MONTHS_LONG[+k.slice(5) - 1]} {k.slice(0, 4)}</h2>
-              <span className="mute num" style={{ fontSize: 12 }}>{nf(mt.kwh, 1)} kWh{mt.amount != null ? ` · ${euro(mt.amount)}` : ""}</span>
+              <span className="mute num" style={{ fontSize: 12 }}>{nf(mt.kwh, 1)} kWh{mt.amount != null ? ` · ${euro(mt.amount)} vergoed` : ""}{mo ? ` · ${bedrag(mo.over)} over` : ""}</span>
             </div>
-            {items.map((s) => (
+            {items.map((s) => { const so = opbrengst([s]); return (
               <div key={s.id} className="row">
                 <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 14, fontWeight: 500 }}>{dayTxt(s.day)}</span>
                   <span className="mute num" style={{ fontSize: 12 }}>{nlClock(s.start)}{s.end ? `–${nlClock(s.end)} · ${fmtDur(duration(s))}` : ""}</span>
+                  {s.sun != null && <span className="ob-zon num">zon {nf(s.sun, 1)} · net {nf(s.grid, 1)}{s.sunQ === "gemeten" || demo ? "" : " (geschat)"}</span>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
                   <span className="num" style={{ fontSize: 15, fontWeight: 500 }}>{nf(s.kwh, 2)} kWh</span>
-                  <span className="mute num" style={{ fontSize: 12 }}>{s.amount != null ? euro(s.amount) : ""}</span>
+                  <span className="mute num" style={{ fontSize: 12 }}>{s.amount != null ? `${euro(s.amount)} vergoed` : ""}</span>
+                  {so && <span className="ob-zon num">over {bedrag(so.over)}{so.netto == null ? "" : `, netto ${bedrag(so.netto)}`}</span>}
                 </div>
               </div>
-            ))}
+            ); })}
           </div>
         );
       })}

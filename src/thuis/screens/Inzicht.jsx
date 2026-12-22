@@ -37,7 +37,7 @@ function Zon({ d }) {
         </span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
           <Stat k="Beste dag" v={s.best ? `${kwh(s.best.wh)} kWh` : "–"} s={s.best ? dayLabel(s.best.date) : ""} />
-          <Stat k={`Waarde ${s.year}`} v={s.value ? `≈ ${euro(s.value.eur, 0)}` : "–"} s={s.value ? "met saldering" : "tarief invullen"} color="var(--good)" />
+          <Stat k={`Waarde ${s.year}`} v={s.value ? `≈ ${euro(s.value.eur, 0)}` : "–"} s={s.value ? "na terugleverkosten" : "tarief invullen"} color="var(--good)" />
           <Stat k={`${s.year} tot nu`} v={`${kwh(s.ytd, 0)} kWh`} s={diff != null ? `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}% vs ${s.prevYear}` : ""} sColor={diff != null && diff < 0 ? "var(--bad)" : "var(--good)"} />
         </div>
       </div>

@@ -110,9 +110,34 @@ export function demoHours(start, end, solarWhByDate, ev) {
   return out;
 }
 
+// Zondeel per laadsessie. Per uur geldt: eerst het huis, dan de auto. Wat de meter in dat uur
+// afnam, komt dus eerst voor rekening van de auto; de rest was eigen zon.
+// imp: Map uur -> gemeten afname (kWh). Ontbreekt een uur, dan de schatting van demoHours.
+export function sunSplit(all, list, imp, solarWhByDate) {
+  const ev = evPerHour(all);
+  const cache = new Map();
+  const share = (h) => {
+    if (!cache.has(h)) {
+      const real = imp.get(h);
+      const grid = real ?? demoHours(h, h + HOUR, solarWhByDate, ev)[0].imp;
+      cache.set(h, { sun: Math.max(0, 1 - grid / ev.get(h)), real: real != null });
+    }
+    return cache.get(h);
+  };
+  return list.map((s) => {
+    let sun = 0, real = true;
+    for (const [h, kwh] of evPerHour([s])) {
+      const x = share(h);
+      sun += kwh * x.sun;
+      real &&= x.real;
+    }
+    return { ...s, sun: Math.round(sun * 1000) / 1000, sunQ: real ? 'gemeten' : 'geschat' };
+  });
+}
+
 // --- Optellen per maand ------------------------------------------------------
 export function monthSums(ym, hours, epex, tariffs) {
-  const m = { month: ym, hours: 0, imp: 0, exp: 0, impEpex: 0, expEpex: 0, fixImp: 0, fixExpS: 0, fixExpT: 0, noTariff: 0, eb: ebFor(Number(ym.slice(0, 4))) };
+  const m = { month: ym, hours: 0, imp: 0, exp: 0, impEpex: 0, expEpex: 0, fixImp: 0, fixExpS: 0, fixExpT: 0, fixKost: 0, noTariff: 0, eb: ebFor(Number(ym.slice(0, 4))) };
   for (const h of hours) {
     const p = epex[h.t];
     if (p == null) continue; // zonder prijs niet vergelijkbaar
@@ -126,7 +151,8 @@ export function monthSums(ym, hours, epex, tariffs) {
     m.fixImp += h.imp * t.stroom;
     m.fixExpS += h.exp * t.stroom;
     m.fixExpT += h.exp * (t.terug ?? 0);
+    m.fixKost += h.exp * (t.kost ?? 0);
   }
-  for (const k of ['imp', 'exp', 'impEpex', 'expEpex', 'fixImp', 'fixExpS', 'fixExpT']) m[k] = Math.round(m[k] * 1000) / 1000;
+  for (const k of ['imp', 'exp', 'impEpex', 'expEpex', 'fixImp', 'fixExpS', 'fixExpT', 'fixKost']) m[k] = Math.round(m[k] * 1000) / 1000;
   return m;
 }
