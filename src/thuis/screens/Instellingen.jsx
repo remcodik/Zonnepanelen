@@ -3,8 +3,7 @@
 //   tarieven · adres (woonplaats + thuisadres) · werk (werkweek + wekker) · koppelen (aansluiten).
 // Wat je vaak verandert (laadmodus, vertrek per dag, scènes, besparingsdoel, slimme regels)
 // blijft bij de functie zelf; het menu wijst daarheen.
-// Zelfde opslag als het oude dashboard (/api/settings, Redis settings:v1), dus één plek:
-// wat je hier opslaat, gebruiken de app, het oude dashboard en Home Assistant.
+// Opslag: /api/settings (Redis settings:v1). Home Assistant leest dezelfde tarieven.
 // Opslaan vraagt de pincode (env SETTINGS_PIN).
 import { useEffect, useState } from "react";
 import { postJson } from "../api.js";
@@ -48,7 +47,7 @@ function Tarieven({ d, go }) {
     setMsg(null);
     try {
       await postJson("/api/settings", { pin, place: s.place?.name || "", tariffs: rows });
-      setMsg({ ok: true, t: "Opgeslagen. Het oude dashboard en Home Assistant gebruiken dezelfde tarieven." });
+      setMsg({ ok: true, t: "Opgeslagen. Home Assistant gebruikt dezelfde tarieven." });
       d.reload();
     } catch (e) {
       setMsg({ ok: false, t: e.message });
@@ -72,7 +71,7 @@ function Tarieven({ d, go }) {
             ))}
           </div>
         ) : <span style={{ fontSize: 14 }}>Nog geen tarief ingevuld.</span>}
-        <p className="note" style={{ marginTop: 8 }}>Eén plek voor je tarieven: de Thuis-app, het oude dashboard en Home Assistant lezen allemaal deze lijst. Een nieuwe regel geldt vanaf zijn datum, de oude blijft voor de periode daarvoor.</p>
+        <p className="note" style={{ marginTop: 8 }}>Eén plek voor je tarieven: de Thuis-app en Home Assistant lezen allebei deze lijst. Een nieuwe regel geldt vanaf zijn datum, de oude blijft voor de periode daarvoor.</p>
       </div>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -104,7 +103,7 @@ function Tarieven({ d, go }) {
           <span>Pincode <i>nodig om op te slaan</i></span>
           <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
         </label>
-        <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={save}>{busy ? "Opslaan…" : "Opslaan"}</button>
+        <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin || !d.settings} onClick={save}>{busy ? "Opslaan…" : "Opslaan"}</button>
         {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
       </div>
     </>
@@ -160,12 +159,12 @@ function Adres({ d, go }) {
           <input className="set-in" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Bemmel" />
         </label>
         <label className="set-lbl">
-          <span>Thuisadres <i>{s.route?.home ? "staat opgeslagen; leeg laten = zo houden" : "voor de reistijd"}</i></span>
+          <span>Thuisadres <i>{s.route?.home ? "staat opgeslagen; leeg = zo houden, - = wissen" : "voor de reistijd"}</i></span>
           <input className="set-in" value={home} onChange={(e) => setHome(e.target.value)} placeholder={s.route?.home ? "•••• (opgeslagen)" : "Straat 1, Plaats"} autoComplete="street-address" />
         </label>
         <p className="note">Het thuisadres blijft op de server en wordt alleen gebruikt om de rijtijd naar je werk te berekenen.</p>
       </div>
-      <Opslaan busy={busy} pin={pin} setPin={setPin} onSave={save} msg={msg} />
+      <Opslaan busy={busy || !d.settings} pin={pin} setPin={setPin} onSave={save} msg={msg} />
     </>
   );
 }

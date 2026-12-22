@@ -112,6 +112,17 @@ export function useThuis() {
     setLoading(false);
   }, []);
 
+  // Weer, prijzen of regen even weg: na een minuut opnieuw, hooguit 3 keer. Niet bij een
+  // Enphase-fout, want die heeft een maandlimiet op het aantal verzoeken.
+  const pogingen = useRef(0);
+  useEffect(() => {
+    const fout = errMap.forecast || errMap.prices || errMap.rain;
+    if (!fout) { pogingen.current = 0; return; }
+    if (errMap.summary || errMap.history || pogingen.current >= 3) return;
+    const t = setTimeout(() => { pogingen.current += 1; loadCore(); }, 60000);
+    return () => clearTimeout(t);
+  }, [errMap, loadCore]);
+
   const loadHa = useCallback(async () => {
     try {
       const r = await getJson("/api/thuis/state");

@@ -1,5 +1,6 @@
 // Afgeleide cijfers uit de echte data (Enphase, EPEX, verwachting, tarieven).
 import { calibrate, euroValue, tariffFor, SALDERING_END } from "../calc.js";
+import { checkDay } from "../../api/_lib/anomaly.js";
 import { nlDate, nlHour, addDays } from "./format.js";
 
 export function solar(d) {
@@ -55,6 +56,45 @@ export function solar(d) {
     todayWh,
     first: hist[0]?.date,
   };
+}
+
+// Klopt de opbrengst van gisteren, en meldt Enphase geen storing? Anders null.
+export function zonAlert(d) {
+  const today = nlDate();
+  const hist = (d.history?.days || []).filter((x) => x.date < today);
+  const a = hist.length ? checkDay(hist, addDays(today, -1)) : null;
+  // Gisteren komt pas in de loop van de nacht binnen: ontbreken telt vanaf 8 uur.
+  if (a && !(a.reason === "geen data" && nlHour() < 8)) return a;
+  const st = d.summary?.status;
+  return st && st !== "normal" ? { reason: "status", status: st } : null;
+}
+
+// Alle jaren naast elkaar, elk tot en met de dag van vandaag. bereik: "maand" of "jaar".
+// vanaf: eerste meetdag, als het meten pas halverwege de periode begon.
+export function zonJaren(s, bereik) {
+  const md = s.today.slice(5), mm = md.slice(0, 2), eerste = s.all[0]?.date;
+  const by = {};
+  for (const x of s.all) {
+    if (bereik === "maand" && x.date.slice(5, 7) !== mm) continue;
+    const y = x.date.slice(0, 4), r = (by[y] ||= { year: y, wh: 0, totaal: 0 });
+    r.totaal += x.wh;
+    if (x.date.slice(5) <= md) r.wh += x.wh;
+  }
+  const start = bereik === "maand" ? `${mm}-01` : "01-01";
+  return Object.values(by)
+    .filter((r) => eerste <= `${r.year}-${md}`)
+    .map((r) => ({ ...r, vanaf: eerste > `${r.year}-${start}` ? eerste : null }))
+    .sort((a, b) => (a.year < b.year ? 1 : -1));
+}
+
+// Laatste 12 maanden, nieuwste eerst, met de waarde in euro (null zonder tarief).
+export function zonMaanden(s, tariffs) {
+  const by = {};
+  for (const x of s.all) (by[x.date.slice(0, 7)] ||= []).push(x);
+  return Object.keys(by).sort().reverse().slice(0, 12).map((ym) => {
+    const v = euroValue(by[ym], tariffs || []);
+    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total, bovengrens: `${ym}-01` >= SALDERING_END };
+  });
 }
 
 export function expectation(d) {

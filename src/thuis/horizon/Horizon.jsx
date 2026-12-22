@@ -6,10 +6,11 @@ import { Icon, P } from "../icons.jsx";
 import { nlDate } from "../format.js";
 import { tariffFor } from "../../calc.js";
 import { rainSummary } from "../rain.js";
-import { solar, expectation, prices } from "../derive.js";
+import { solar, expectation, prices, zonAlert } from "../derive.js";
 import { usePlanCtx } from "../screens/Planner.jsx";
 import NuKort, { flowNote } from "../screens/NuKort.jsx";
 import Vandaag from "../screens/Vandaag.jsx";
+import { zonMelding } from "../screens/ZonJaren.jsx";
 import { BronRegel } from "../screens/Bronnen.jsx";
 import Acties from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
@@ -74,13 +75,15 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     </nav>
   );
   const fouten = [...d.errors, ...(d.ha.mode === "fout" ? [`Home Assistant: ${d.ha.error}. Je ziet nu voorbeelddata.`] : [])];
+  const zonFout = zonMelding(zonAlert(d));
   const soort = `${ipad ? " ipad-hz" : ""}${dwars ? " dwars" : ""}`;
 
   if (scherm === "nu" && route.sub !== "alles") {
+    const melding = fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
+      : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;
     return (
       <div className={`hz-app dag${soort}`}>
-        <Dag d={d} ctx={ctx} now={now} go={go} knoppen={knoppen} />
-        {fouten.length > 0 && <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen geven een fout`}</button>}
+        <Dag d={d} ctx={ctx} now={now} go={go} knoppen={knoppen} melding={melding} />
         {tabs}
         {d.toast && <div className="toast">{d.toast}</div>}
       </div>
@@ -104,6 +107,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
             {INZICHT.map(([k, l]) => <button key={k} aria-pressed={k === route.sub} onClick={() => go("inzicht", k)}>{l}</button>)}
           </div>
         )}
+        {scherm === "inzicht" && route.sub === "zon" && zonFout && <div className="banner err">{zonFout}</div>}
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
           {scherm === "nu" && <AllesVanNu d={d} ctx={ctx} go={go} />}

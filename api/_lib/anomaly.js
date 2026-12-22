@@ -24,21 +24,3 @@ export function checkDay(days, date) {
   if (wh < LOW_FACTOR * med) return { date, wh, median_wh: med, reason: 'laag' };
   return null;
 }
-
-// Zelfde maand in eerdere jaren, totaal en tot en met dezelfde dag.
-// today: 'YYYY-MM-DD'. all: [{date, wh}] inclusief vandaag.
-export function yearOverYear(all, today) {
-  const [y, m, d] = today.split('-');
-  const byYear = {};
-  for (const x of all) {
-    const [xy, xm, xd] = x.date.split('-');
-    if (xm !== m) continue;
-    const r = (byYear[xy] ||= { year: Number(xy), total_wh: 0, to_date_wh: 0, days: 0 });
-    r.total_wh += x.wh;
-    r.days += 1;
-    if (xd <= d) r.to_date_wh += x.wh;
-  }
-  return Object.values(byYear)
-    .filter((r) => r.year <= Number(y))
-    .sort((a, b) => b.year - a.year);
-}
