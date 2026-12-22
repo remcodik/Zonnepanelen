@@ -8,9 +8,8 @@ import { nlDate, nlHour, addDays, nf, TZ } from "../format.js";
 import { rainSummary } from "../rain.js";
 import { fromMin, toMin } from "../werkweek.js";
 import { CAR } from "../derive.js";
+import { ENKEL_KM } from "../../../api/_lib/logeer.js";
 
-export const KM_PER_PCT = 3.25; // Enyaq 85, winter en snelweg: 325 km vol (ev-database.org)
-const ENKEL_KM = 70; // terugval, tot Google de afstand van de bestemming van die dag geeft
 // Kilometers voor de eerstvolgende werkdag, heen en terug, uit de werkweek.
 export function ritVan(wk) {
   if (!wk) return null;
@@ -150,6 +149,9 @@ function events(d, ctx, { date, offset, sun, laad }) {
     add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Wekker", null, ["laden"]);
     add(uur(w.depart), "Vertrek", `Tijd om te gaan, dan ben je om ${w.arrive} bij ${w.dest?.name || "je werk"}.`, ["laden"]);
   }
+  const lo = ctx?.trip;
+  if (lo?.from === date && lo.vrijVertrek) add(uur(lo.leave), "Weg, nacht elders", null, ["laden"]);
+  if (lo?.to === date) add(uur(lo.back), "Weer thuis", "Weer thuis. De auto kan vanaf nu aan je eigen paal.", ["laden"]);
   const a = d.daily?.afval;
   if (a?.live && a.days === offset) add(7.5, `${a.what} opgehaald`, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["huis"]);
   if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten zetten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["huis"]);

@@ -6,6 +6,7 @@ import { nlDate } from "../format.js";
 import { enrich, totals } from "../sessies.js";
 import WorkWeek from "./WorkWeek.jsx";
 import Wekker from "./Wekker.jsx";
+import Logeren from "./Logeren.jsx";
 
 // Alles onder de accubalk (horizon/Accu.jsx): laadplan, werkweek, wekker en laadsessies. Beide delen ctx.
 export default function Laden({ d, ipad, go, ctx }) {
@@ -23,12 +24,13 @@ export default function Laden({ d, ipad, go, ctx }) {
   if (ipad)
     return (
       <div className="two">
-        <div className="col"><PlanCard d={d} ctx={ctx} go={go} /></div>
+        <div className="col"><Logeren d={d} ctx={ctx} /><PlanCard d={d} ctx={ctx} go={go} /></div>
         <div className="col"><WorkWeek d={d} go={go} /><Wekker d={d} go={go} />{extra}</div>
       </div>
     );
   return (
     <>
+      <Logeren d={d} ctx={ctx} />
       <PlanCard d={d} ctx={ctx} go={go} />
       <WorkWeek d={d} go={go} />
       <Wekker d={d} go={go} />

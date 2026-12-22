@@ -82,6 +82,17 @@ Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 mi
   een GET geeft het nooit terug. Cache per dag: 12 u (later), 3 u (komende 30 u), 15 min (laatste 2 u).
   Harde limiet 3.000 calls/maand per soort (gratis: 5.000 Routes Pro, 10.000 Autocomplete).
 
+## Nachten niet thuis
+- Auto > Nachten niet thuis: tik de nachten aan (14 vooruit), of "Niet thuis" bij Acties voor vannacht. Opslag:
+  `week.nights` (datum = avond waarop de nacht begint) en `week.stayKm` (enkele reis naar de logeerplek).
+  Er wordt geen adres of locatie bewaard. Wekker en reistijd blijven vanaf thuis rekenen.
+- Rekenwerk: `api/_lib/logeer.js`. Werkdag = 2 x de afstand naar de bestemming; vrije vertrek- of
+  terugkomdag = `stayKm`; onbekende afstand = 70 km. Verbruik 3,25 km per % (of wat de Skoda zelf meldt),
+  10% moet overblijven. Op de logeerplek is geen laadpaal. Vrije dag: weg om 12:00; terug altijd 18:00.
+- Laadplan: klaar voordat je weggaat; ben je weg, dan begint het plan pas bij terugkomst.
+- De avond ervoor stuurt `/api/avond` via ntfy hoe vol de auto moet en of je onderweg moet laden. Bewust
+  zonder "je bent weg", want een ntfy-topic is leesbaar voor wie de naam kent.
+
 ### Google-sleutel (eenmalig)
 1. console.cloud.google.com → nieuw project "Thuis".
 2. Facturering koppelen (verplicht, ook binnen de gratis aantallen).

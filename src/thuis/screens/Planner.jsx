@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chargePlanner, nextDeparture } from "../derive.js";
 import { euro, hh, nf, time, nlDate } from "../format.js";
-import { useWerkweek, useTravel, upcoming, toMin, fromMin } from "../werkweek.js";
+import { useWerkweek, useTravel, upcoming, toMin, fromMin, nightOf, toggleNight } from "../werkweek.js";
+import { findTrip, tripEnergy, rideDay, kppOf, RESERVE_PCT } from "../../../api/_lib/logeer.js";
 
 const DAYS = ["Vandaag", "Morgen", "Overmorgen"];
 
@@ -30,8 +31,14 @@ export function usePlanCtx(d) {
   const [src, setSrc] = useState(saved?.src || (saved && !saved.fromAgenda ? "hand" : "week"));
   const week = useWerkweek();
   const ag = agendaDeparture(d.daily);
+  const nuHm = time(Date.now()), at = `${nlDate()}T${nuHm}`;
+  const fallback = d.daily.reistijd?.min ?? 30;
   const tr = useTravel(week);
-  const wk = upcoming(week, tr.map, d.daily.reistijd?.min ?? 30, 1, toMin(time(Date.now())))[0];
+  const komend = upcoming(week, tr.map, fallback, 14, toMin(nuHm));
+  const wk = komend[0];
+  // Afstand per bestemming: dezelfde plek op een latere dag telt dan ook meteen goed mee.
+  const kmOf = Object.fromEntries(komend.filter((u) => u.dest && u.km != null).map((u) => [u.dest.id, u.km]));
+  const trip = findTrip(week, { at, departOf: (date) => upcoming(week, tr.map, fallback, 14).find((u) => u.date === date)?.depart, carHome: d.car.live ? d.car.home : null });
   const wkOk = wk && wk.dayOffset <= 3;
 
   useEffect(() => localStorage.setItem("thuis:vertrek", JSON.stringify({ hhmm, dayOffset, src })), [hhmm, dayOffset, src]);
@@ -46,22 +53,46 @@ export function usePlanCtx(d) {
   }
   let departure = nextDeparture({ dayOffset: depDay, hhmm: depHhmm });
   if (departure <= Date.now()) { depDay += 1; departure = nextDeparture({ dayOffset: depDay, hhmm: depHhmm }); }
+  // Logeren: laden kan alleen als de auto thuis staat. Ervoor moet hij klaar zijn als je weggaat;
+  // ben je al weg, dan begint het plan pas als je terug bent.
+  const dagNr = (date) => Math.round((Date.parse(date) - Date.parse(nlDate())) / 86400000);
+  let backTs = 0;
+  if (trip?.away) {
+    backTs = nextDeparture({ dayOffset: dagNr(trip.to), hhmm: trip.back });
+    if (departure <= backTs) {
+      const na = komend.find((u) => u.date > trip.to && dagNr(u.date) - dagNr(trip.to) <= 3);
+      depHhmm = na?.depart || hhmm; readyHhmm = na?.ready || null; source = na ? "week" : "hand";
+      depDay = na ? na.dayOffset : dagNr(trip.to) + 1;
+      departure = nextDeparture({ dayOffset: depDay, hhmm: depHhmm });
+    }
+  } else if (trip) {
+    const weg = nextDeparture({ dayOffset: dagNr(trip.from), hhmm: trip.leave });
+    // Zelf een tijd gekozen op de vertrekdag? Die telt dan.
+    if (departure > weg && !(source === "hand" && nlDate(departure) === trip.from)) {
+      depHhmm = trip.leave; depDay = dagNr(trip.from); readyHhmm = null; source = "logeer"; departure = weg;
+    }
+  }
   // Laden moet klaar zijn vóór het voorverwarmen (werkweek), anders vóór vertrek.
   let readyBy = readyHhmm ? nextDeparture({ dayOffset: depDay, hhmm: readyHhmm }) : departure;
   if (readyBy > departure) readyBy -= 86400000; // klaar-tijd valt vóór middernacht
   if (readyBy <= Date.now()) readyBy = departure;
 
   const houseKw = d.energy.live && d.energy.huis != null ? d.energy.huis / 1000 : undefined;
-  const plan = useMemo(() => chargePlanner(d, d.car, { departure: readyBy, mode, houseKw }), [d.forecast, d.prices, d.history, d.settings, d.car, readyBy, mode, houseKw]);
+  // Accu bij thuiskomst = nu min de ritten die nog komen (nooit onder de reserve: dan heb je bijgeladen).
+  const kpp = kppOf(d.car);
+  const thuisSoc = trip?.away ? Math.min(d.car.soc, Math.max(RESERVE_PCT, Math.round(tripEnergy(trip.legs, { at, start: d.car.soc, kpp, km: kmOf }).end))) : d.car.soc;
+  const planCar = useMemo(() => (thuisSoc === d.car.soc ? d.car : { ...d.car, soc: thuisSoc }), [d.car, thuisSoc]);
+  const plan = useMemo(() => chargePlanner(d, planCar, { departure: readyBy, mode, houseKw, start: backTs }), [d.forecast, d.prices, d.history, d.settings, planCar, readyBy, mode, houseKw, backTs]);
+  const logeer = tripInfo(trip, { d, week, at, km: kmOf, kpp, plan, departure });
   // Wat-als: blijft de auto tot 17:00 thuis, hoeveel zon past er dan in?
   const alt = useMemo(() => {
     if (mode !== "zon") return null;
     const depDate = nlDate(departure);
     const late = nextDeparture({ dayOffset: Math.round((Date.parse(depDate) - Date.parse(nlDate())) / 86400000), hhmm: "17:00" });
     if (late <= departure) return null;
-    const p = chargePlanner(d, d.car, { departure: late, mode: "zon", houseKw });
+    const p = chargePlanner(d, planCar, { departure: late, mode: "zon", houseKw, start: backTs });
     return p.sun > plan.sun + 1 ? p : null;
-  }, [d.forecast, d.prices, d.history, d.settings, d.car, departure, mode, houseKw, plan.sun]);
+  }, [d.forecast, d.prices, d.history, d.settings, planCar, departure, mode, houseKw, backTs, plan.sun]);
 
   const dayName = (() => {
     const diff = Math.round((Date.parse(nlDate(departure)) - Date.parse(nlDate())) / 86400000);
@@ -70,6 +101,7 @@ export function usePlanCtx(d) {
   })();
   const manual = (h, n) => { setSrc("hand"); setHhmm(h); setDay(n); };
   return {
+    trip: logeer, planCar, vannacht: week.nights.includes(nightOf()), wisselVannacht: () => toggleNight(nightOf()),
     source, wk: wkOk ? wk : null, wakeMin: week.wake, readyBy,
     setSource: (v) => { if (v === "hand") manual(depHhmm, depDay); else setSrc(v); },
     fromAgenda: source === "agenda",
@@ -81,6 +113,37 @@ export function usePlanCtx(d) {
     shift: (min) => manual(hhmmAdd(depHhmm, min), depDay),
     setDay: (n) => manual(depHhmm, n),
     dayIdx: Math.round((Date.parse(nlDate(departure)) - Date.parse(nlDate())) / 86400000),
+  };
+}
+
+const dagKort = (date) => {
+  const n = Math.round((Date.parse(date) - Date.parse(nlDate())) / 86400000);
+  return n === 0 ? "vandaag" : n === 1 ? "morgen" : new Date(`${date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", ...(n > 6 ? { day: "numeric", month: "long" } : {}), timeZone: "UTC" });
+};
+
+// Wat de schermen over de logeerdagen vertellen. nu = de eerstvolgende rit hoort er al bij.
+function tripInfo(trip, { d, week, at, km, kpp, plan, departure }) {
+  if (!trip) return null;
+  const nu = trip.away || nlDate(departure) === trip.from;
+  const start = trip.away ? d.car.soc : nu ? plan.finalSoc : d.car.target;
+  const reken = (pct) => tripEnergy(trip.legs, { at, start: pct, kpp, km });
+  const e = reken(start), tot = dagKort(trip.to), bij = (x) => `laad uiterlijk ${dagKort(x.laag)} onderweg bij, samen zo'n ${x.bijKwh} kWh`;
+  const kmTxt = `${e.exact ? "" : "ongeveer "}${e.km} km`;
+  let let1 = null, zetLimiet = null;
+  if (e.laag && trip.away) let1 = `Met ${nf(start)}% nu haal je het niet tot thuis: ${bij(e)}.`;
+  else if (!e.past) { const vol = reken(100); let1 = `Zelfs vol is niet genoeg: ${bij(vol)}.`; if (d.car.target < 100) zetLimiet = 100; }
+  else if (d.car.target < e.limit) { let1 = `Je laadlimiet van ${d.car.target}% is te laag. Zet hem voor deze keer op ${e.limit}%.`; zetLimiet = e.limit; }
+  else if (e.laag) let1 = `Er is te weinig tijd om genoeg te laden: hij haalt ${nf(start)}%. Zet "Nu vol laden" aan, of ${bij(e)}.`;
+  return {
+    ...trip, ...e, nu, start, tot, label: `t/m ${tot}`, let1, zetLimiet, kmTxt,
+    van: dagKort(trip.from), vrijVertrek: !rideDay(week, trip.from),
+    // Zin bij de accubalk. Thuis: op de laadlimiet `pct` die je sleept; onderweg: vanaf de accu van nu.
+    zin: (pct) => {
+      const x = trip.away ? e : reken(pct), met = trip.away ? `Met ${nf(start)}% nu` : `Op ${pct}%`;
+      const kop = `Tot je ${tot} weer thuis bent rijd je ${kmTxt}.`;
+      if (x.laag && !trip.away && pct < e.limit) return `${kop} ${met} is dat te krap: ${e.past ? `kies ${e.limit}%` : `laad thuis tot 100% en ${bij(reken(100))}`}.`;
+      return x.laag ? `${kop} ${met} is dat te krap: ${bij(x)}.` : `${kop} ${met} houd je daarna ${Math.round(x.end * kpp)} km over.`;
+    },
   };
 }
 
@@ -119,6 +182,10 @@ const IC = {
 };
 
 export function headline(plan, ctx, car) {
+  if (ctx.trip?.away) return {
+    big: `Weg tot ${ctx.trip.tot} ${ctx.trip.back}`,
+    small: plan.need < 0.5 ? "De auto staat niet thuis. Bij terugkomst hoeft hij niet te laden." : `Tot dan plan ik niets aan je eigen paal. Daarna ${nf(plan.charged, 0)} kWh, klaar om ${time(plan.readyAt)}.`,
+  };
   if (plan.need < 0.5) return { big: `Al ${nf(car.soc)}%`, small: `De auto zit al op de laadlimiet van ${car.target}%. Niets te doen.` };
   const pct = Math.round(plan.finalSoc);
   const ready = plan.short > 0.5 ? `Haalt ${pct}%` : `Klaar om ${time(plan.readyAt)}`;
@@ -229,6 +296,7 @@ export function PlanCard({ d, ctx, go }) {
   const { plan, alt } = ctx;
   const car = d.car;
   const h = headline(plan, ctx, car);
+  const weg = ctx.trip && !ctx.trip.away && ctx.trip.nu ? ctx.trip : null;
   const slots = plan.slots;
   const max = Math.max(1, ...slots.map((s) => Math.max(s.sun + s.grid, s.pv)));
   const every = slots.length > 24 ? 6 : 3;
@@ -242,7 +310,7 @@ export function PlanCard({ d, ctx, go }) {
         <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.05 }}>{h.big}</span>
         {h.sub && <span className="num" style={{ fontSize: 15, color: plan.sunShare > 0 ? "var(--sun)" : "var(--mute)" }}>{h.sub}</span>}
       </div>
-      <p className="note" style={{ fontSize: 14 }}>{h.small}</p>
+      <p className="note" style={{ fontSize: 14 }}>{h.small}{weg ? ` Daarna staat de auto pas ${weg.tot} weer thuis.` : ""}</p>
 
       {slots.length > 0 && (
         <div>
