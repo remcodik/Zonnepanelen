@@ -101,7 +101,7 @@ lezen (`/api/thuis/state`) en bedienen (`/api/thuis/service`). Koppelen kan alle
 
 ## Wekker (iPhone Opdrachten)
 
-Laden > Wekker toont de wektijd = vertrek − 20/30/45/60 min (instelbaar). De werkweek staat daarvoor
+Auto > Wekker toont de wektijd = vertrek − 20/30/45/60 min (instelbaar). De werkweek staat daarvoor
 ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op te slaan).
 
 - **Eén tik:** knop "Zet wekker" opent `shortcuts://run-shortcut?name=Thuis%20wekker&input=text&text=HH:MM`.
@@ -120,7 +120,7 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
 
 ## Laadsessies en declaratie
 
-Laden > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
+Auto > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
 eigen van/tot), totalen (kWh, laadtijd, vergoeding volgens het laadtarief dat op die dag gold) en
 "Download Excel" (.xlsx met echte datums, kWh en euro's; gemaakt in de browser, zonder bibliotheek).
 
