@@ -98,7 +98,7 @@ export default function Vergelijk({ s, dark }) {
   const van = M.findIndex((m) => m.oud != null);
   const datum = dagen(s.year)[n], [oud, nieuw] = vorm === "maand" ? [M[mnd].oud, M[mnd].nu] : [R2[0][n], R2[1][n]];
   const w = (v) => (v == null ? "geen data" : `${nf(v, vorm === "maand" ? 0 : 1)} kWh`);
-  const verschil = oud > 0 && nieuw != null ? (vorm === "maand" ? `${Math.abs(Math.round(((nieuw - oud) / oud) * 100))}% ${nieuw < oud ? "minder" : "meer"}` : `${nf(Math.abs(nieuw - oud), 1)} kWh ${nieuw < oud ? "minder" : "meer"}`) : "";
+  const verschil = oud > 0 && nieuw != null ? (vorm === "maand" ? Math.round(((nieuw - oud) / oud) * 100) === 0 ? "gelijk" : `${Math.abs(Math.round(((nieuw - oud) / oud) * 100))}% ${nieuw < oud ? "minder" : "meer"}` : `${nf(Math.abs(nieuw - oud), 1)} kWh ${nieuw < oud ? "minder" : "meer"}`) : "";
 
   return (
     <section className="hz-verg">

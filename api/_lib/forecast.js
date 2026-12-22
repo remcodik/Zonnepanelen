@@ -9,6 +9,24 @@ const MAX_AGE_MS = 60 * 60 * 1000;
 export async function loadForecast(place) {
   const cached = await getJson(CACHE_KEY);
   if (cached && cached.lat === place.lat && Date.now() - cached.fetched_at < MAX_AGE_MS) return cached;
+  try {
+    return await ophalen(place);
+  } catch (err) {
+    // Weerdienst even weg of traag: liever de vorige verwachting (die loopt 2 dagen vooruit) dan een fout.
+    if (cached && cached.lat === place.lat && Date.now() - cached.fetched_at < 24 * MAX_AGE_MS) return cached;
+    throw err;
+  }
+}
+
+async function haal(url) {
+  try {
+    return await fetch(url, { signal: AbortSignal.timeout(5000) });
+  } catch {
+    return fetch(url, { signal: AbortSignal.timeout(5000) }); // één keer opnieuw
+  }
+}
+
+async function ophalen(place) {
   const url = new URL('https://api.open-meteo.com/v1/forecast');
   url.search = new URLSearchParams({
     latitude: place.lat,
@@ -19,11 +37,8 @@ export async function loadForecast(place) {
     forecast_days: '3',
     timezone: 'Europe/Amsterdam',
   });
-  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!r.ok) {
-    if (cached) return cached;
-    throw new HttpError(502, `Weerdienst gaf status ${r.status}`);
-  }
+  const r = await haal(url);
+  if (!r.ok) throw new HttpError(502, `weerdienst gaf status ${r.status}`);
   const j = await r.json();
   const dl = j.daily || {};
   const hm = (s) => (typeof s === 'string' ? s.slice(11, 16) : null);

@@ -1,5 +1,5 @@
 // Dag: de hele dag op één scherm, zonder scrollen. De witte lijn is nu en loopt vanzelf mee;
-// slepen (of de pijltjes) laat een ander moment zien, daarna springt hij terug naar nu.
+// even vasthouden en dan slepen (of de pijltjes) laat een ander moment zien, daarna springt hij terug naar nu.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../api.js";
 import { solar, expectation } from "../derive.js";
@@ -12,6 +12,7 @@ import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
 
 const TERUG_MS = 25000; // zo lang blijft een versleept moment staan
+const VAST_MS = 350; // zo lang vasthouden voordat slepen begint, zodat een losse tik niets verschuift
 const SOORT = { live: "Live gemeten", gemeten: "Gemeten", geschat: "Verloop geschat", verwacht: "Verwachting", voorbeeld: "Zon echt, huis is voorbeeld" };
 
 // Gemeten verloop van vandaag uit Home Assistant, elke 5 minuten bijgewerkt.
@@ -37,7 +38,7 @@ function Punt({ naam, w, extra, uit, onClick, rechts }) {
   );
 }
 
-export default function Dag({ d, ctx, now, go, knoppen }) {
+export default function Dag({ d, ctx, now, go, knoppen, melding }) {
   const log = useLog(d.live);
   const [dag, setDag] = useState(0);
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
@@ -112,8 +113,37 @@ export default function Dag({ d, ctx, now, go, knoppen }) {
     const x = setTimeout(() => { setKies(null); setDag(0); }, TERUG_MS);
     return () => clearTimeout(x);
   }, [kies, dag]);
+  // App opnieuw geopend: altijd bij nu beginnen.
+  useEffect(() => {
+    const terug = () => { if (document.visibilityState === "visible") { setKies(null); setDag(0); } };
+    document.addEventListener("visibilitychange", terug);
+    return () => document.removeEventListener("visibilitychange", terug);
+  }, []);
 
-  const sleep = useRef(false);
+  const sleep = useRef(false), druk = useRef(null);
+  const [pakt, setPakt] = useState(false); // tijdlijn is vastgepakt
+  const [tip, setTip] = useState(false);
+  useEffect(() => { if (!tip) return; const x = setTimeout(() => setTip(false), 2500); return () => clearTimeout(x); }, [tip]);
+  useEffect(() => () => clearTimeout(druk.current?.x), []);
+  const begin = (clientX) => { druk.current = null; sleep.current = true; setPakt(true); setTip(false); uitX({ clientX }); };
+  const neer = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType === "mouse") return begin(e.clientX);
+    clearTimeout(druk.current?.x);
+    const p = { x0: e.clientX, y0: e.clientY };
+    p.x = setTimeout(() => begin(p.x0), VAST_MS);
+    druk.current = p;
+  };
+  const beweeg = (e) => {
+    if (sleep.current) return uitX(e);
+    const p = druk.current;
+    if (p && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 12) { clearTimeout(p.x); druk.current = null; setTip(true); }
+  };
+  const los = (e) => {
+    if (druk.current) { clearTimeout(druk.current.x); druk.current = null; if (e.type === "pointerup") setTip(true); }
+    sleep.current = false;
+    setPakt(false);
+  };
   const zet = (q) => { setIntro(null); const e = dichtbij(D.events, q, 0.15); q = clamp(e ? e.t : q, 0, 23.99); setKies(D.nu != null && Math.abs(q - D.nu) < 0.12 ? null : q); };
   const uitX = (e) => { const r = root.current.getBoundingClientRect(); zet(((e.clientX - r.left) / r.width) * 24); };
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
@@ -136,20 +166,21 @@ export default function Dag({ d, ctx, now, go, knoppen }) {
         </div>
         {knoppen}
       </header>
+      {melding}
       <div className="hz-kop" style={{ color: ink }}>
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">
-          <span className="hz-datum">{new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
-          {live || intro != null ? <span><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</span> : <><button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button><span>{SOORT[f.kind]}</span></>}
+          <span className="hz-datum">{kies != null && dag === 0 ? SOORT[f.kind] : new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
+          {live || intro != null ? <span><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</span> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
           {p != null && <button onClick={() => go("inzicht", "prijzen")}>Beursprijs {Math.round(p * 100)} cent</button>}
         </div>
         <p>{zin(D, t, f)}</p>
       </div>
       <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sleep.current = true; uitX(e); }}
-        onPointerMove={(e) => sleep.current && uitX(e)}
-        onPointerUp={() => { sleep.current = false; }} onPointerCancel={() => { sleep.current = false; }}
-        onKeyDown={(e) => { const st = { ArrowRight: 0.25, ArrowLeft: -0.25 }[e.key]; if (st) { e.preventDefault(); setKies(clamp(t + st, 0, 23.99)); } if (e.key === "Escape") naarDag(0); }} />
+        onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => { const st = { ArrowRight: 0.25, ArrowLeft: -0.25 }[e.key]; if (st) { e.preventDefault(); setKies(clamp(t + st, 0, 23.99)); } if (e.key === "Escape") naarDag(0); }}>
+        {(pakt || tip) && <span className="hz-tip" role="status">{pakt ? "Sleep naar links of rechts" : "Houd even vast om te slepen"}</span>}
+      </div>
 
       <div className="hz-onder">
         <div className="hz-kort">

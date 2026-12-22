@@ -1,4 +1,4 @@
-// Rekenhulpen voor de pagina.
+// Rekenhulpen voor de Thuis-app.
 export const SALDERING_END = "2027-01-01";
 
 export function tariffFor(tariffs, date) {

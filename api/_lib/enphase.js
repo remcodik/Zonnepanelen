@@ -200,7 +200,9 @@ export async function getDaily() {
 }
 
 export function sendError(res, err) {
-  const status = err instanceof HttpError ? err.status : 500;
-  const message = err instanceof HttpError ? err.message : 'Onbekende fout';
-  res.status(status).json({ error: message });
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  // Alleen soort en code loggen: de tekst kan een adres of plaats bevatten.
+  console.error('Onverwachte fout:', err?.name, err?.cause?.code || '');
+  const weg = err?.name === 'TimeoutError' || err?.name === 'AbortError' || err?.message === 'fetch failed';
+  return res.status(weg ? 504 : 500).json({ error: weg ? 'reageert even niet, de app probeert het vanzelf opnieuw' : 'Onbekende fout' });
 }
