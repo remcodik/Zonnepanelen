@@ -1,4 +1,4 @@
-/* De horizon. Alles hangt onder .hz (op <html>), zodat het vorige ontwerp ongemoeid blijft. */
+/* De horizon. Hangt onder .hz op <html> (thuis/index.html), zodat de losse widgets hun eigen kleuren houden. */
 :root.hz{--bg:#F3F1EA;--card:#FBFAF6;--ink:#0F1430;--mute:#4F5672;--line:#D9D6CC;--chip:#E5E2D8;--bar:#C2BFB4;--sun:#8A5200;--sunf:#F0A010;--grid:#3F55B8;--car:#C23A5C;--good:#0F7147;--bad:#B3341C}
 :root.hz.dark{--bg:#080C1E;--card:#2B3563;--ink:#FFFFFF;--mute:#B4BDDC;--line:#28315C;--chip:#1A2246;--bar:#4A568C;--sun:#FFC75A;--sunf:#FFB627;--grid:#9DB0F5;--car:#F2718B;--good:#5FE0A0;--bad:#FF9F8C}
 :root.hz body,:root.hz.dark body{background:var(--bg);font-family:"Familjen Grotesk",Geist,system-ui,sans-serif}
@@ -193,3 +193,6 @@
 .hz-main a.pill{display:inline-flex;align-items:center;justify-content:center}
 .hz-main .zuinig-hero>div[aria-hidden]{display:none}
 .hz-main .set-sec{display:block;margin-top:18px}
+.hz-tabs sup{font-size:11px;font-weight:600;margin-left:3px;line-height:0;display:inline-block;text-decoration:none}
+.hz-kwasten i.kies{box-shadow:none;border:2px dashed var(--mute)}
+@media (max-height:760px) and (orientation:portrait){.hz-kwasten{gap:4px}.hz-kwasten i{width:29px;height:29px}}

@@ -13,6 +13,7 @@ export function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#07080A" : "#F4F3EF");
 }
 applyTheme();
+localStorage.removeItem("thuis:ontwerp"); // keuze tussen twee ontwerpen bestaat niet meer
 mq.addEventListener("change", applyTheme);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
