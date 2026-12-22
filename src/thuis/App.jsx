@@ -123,7 +123,7 @@ export default function App({ auth }) {
       <div className="ipad">
         <aside className="side">
           <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 10px" }}>
-            <img src="/thuis/icon-192.png?v=2" alt="" width="36" height="36" style={{ borderRadius: 9 }} />
+            <img src="/thuis/icon-192.png?v=3" alt="" width="36" height="36" style={{ borderRadius: 9 }} />
             <span style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-.02em" }}>Thuis</span>
           </div>
           <div style={{ padding: "18px 10px 8px", display: "flex", flexDirection: "column", gap: 2 }}>

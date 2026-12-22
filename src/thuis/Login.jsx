@@ -52,7 +52,7 @@ export default function Login({ onOk }) {
     <div className="login">
       <div className="login-glow" aria-hidden="true" />
       <form className="login-card" onSubmit={submit} key={shake} data-shake={shake > 0}>
-        <img src="/thuis/icon-192.png?v=2" alt="" width="84" height="84" className="login-icon" />
+        <img src="/thuis/icon-192.png?v=3" alt="" width="84" height="84" className="login-icon" />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "center" }}>
           <h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: "-.03em" }}>{greeting()}</h1>
           <span className="mute" style={{ fontSize: 15 }}>Log in om je huis te zien en te bedienen</span>
