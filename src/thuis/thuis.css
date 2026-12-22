@@ -154,6 +154,12 @@ button.nk-li{cursor:pointer}
 
 .nk-flow .flow{stroke-width:3}
 .set-link{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--chip);border:0;border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;margin-top:10px}
+/* Nachten niet thuis, als tikbare vakjes, 7 per rij */
+.lg-nachten { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lg-nachten button { border: 0; cursor: pointer; font: inherit; border-radius: 12px; min-height: 52px; padding: 6px 0; background: var(--chip); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+.lg-nachten button span { font-size: 11px; opacity: .75; }
+.lg-nachten button b { font-size: 16px; font-weight: 600; }
+.lg-nachten button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
 .q-afgeleid{color:var(--car);background:color-mix(in srgb,var(--car) 14%,transparent)}.qd.q-afgeleid{background:var(--car)}
 /* Acties: knoppen op één plek + vaste strook op Nu */

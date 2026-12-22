@@ -2,7 +2,8 @@
 // werkdag kost, heen en terug, met de afstand van de bestemming van die dag.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nf, euro, time } from "../format.js";
-import { KM_PER_PCT, ritVan, clamp } from "./model.js";
+import { ritVan, clamp } from "./model.js";
+import { kppOf } from "../../../api/_lib/logeer.js";
 import { AUTO, FONT, scherp } from "./kleur.js";
 
 const STAAT = { charging: "Laadt nu", connect_cable: "Kabel is los", ready_for_charging: "Kabel zit erin", conserving: "Vol, houdt op peil", discharging: "Kabel is los", charging_interrupted: "Laden onderbroken" };
@@ -39,8 +40,10 @@ export default function Accu({ d, ctx, dark }) {
   const vak = useRef(), cv = useRef(), sleep = useRef(false), o = useRef();
   useEffect(() => setDoel(car.target), [car.target]);
   // Echte km per procent van de auto zelf zodra die gekoppeld is, anders de wintermaat van de Enyaq 85.
-  const kpp = car.live && car.range > 0 && car.soc >= 10 ? car.range / car.soc : KM_PER_PCT;
-  const rit = ritVan(ctx.wk);
+  const kpp = kppOf(car);
+  // Begint de volgende rit een paar logeerdagen, dan telt alles tot je weer thuis bent.
+  const trip = ctx.trip?.nu ? ctx.trip : null;
+  const rit = trip ? { km: trip.km, exact: trip.exact, dag: trip.label } : ritVan(ctx.wk);
   o.current = { soc: car.soc, target: doel, kpp, rit, donker: dark, ink: dark ? "#fff" : "#0f1430", geel: dark ? "#ffc75a" : "#8a5200" };
 
   useLayoutEffect(() => {
@@ -64,7 +67,7 @@ export default function Accu({ d, ctx, dark }) {
 
   return (
     <section className="hz-accu">
-      <p className="hz-zin">{rit ? (over >= 0 ? `${rit.dag[0].toUpperCase()}${rit.dag.slice(1)} rijd je ${rit.km} km heen en terug${rit.exact ? "" : " (schatting)"}. Op ${doel}% houd je daarna ${over} km over.` : `Te weinig voor ${rit.dag}: op ${doel}% mis je ${-over} km voor heen en terug.`) : `Op ${doel}% rijd je zo'n ${km} km.`}</p>
+      <p className="hz-zin">{trip ? trip.zin(doel) : rit ? (over >= 0 ? `${rit.dag[0].toUpperCase()}${rit.dag.slice(1)} rijd je ${rit.km} km heen en terug${rit.exact ? "" : " (schatting)"}. Op ${doel}% houd je daarna ${over} km over.` : `Te weinig voor ${rit.dag}: op ${doel}% mis je ${-over} km voor heen en terug.`) : `Op ${doel}% rijd je zo'n ${km} km.`}</p>
       <div ref={vak} style={{ position: "relative" }}>
         <canvas ref={cv} style={{ width: W, height: H, display: "block", touchAction: "pan-y", cursor: "ew-resize" }} role="slider" tabIndex={0} aria-label="Laadlimiet" aria-valuemin={50} aria-valuemax={100} aria-valuenow={doel} aria-valuetext={`${doel}%, ongeveer ${km} km`}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sleep.current = true; zet(e); }} onPointerMove={(e) => sleep.current && zet(e)} onPointerUp={klaar} onPointerCancel={() => { sleep.current = false; setDoel(car.target); }}

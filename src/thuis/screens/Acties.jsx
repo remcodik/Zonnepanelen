@@ -70,6 +70,7 @@ export function actions(d, ctx, knoppen = []) {
         }, `Tot straks: lampen en tv uit. ${zuigen}`);
       },
     },
+    { id: "logeren", k: "Niet thuis", group: "auto", icon: P.huis, c: "var(--good)", t: "Vannacht niet thuis", s: ctx.vannacht ? "Geen laadbeurt thuis vannacht" : "Dan plant de app vannacht geen laadbeurt", on: ctx.vannacht, run: ctx.wisselVannacht },
     { id: "alles-uit", k: "Lampen uit", group: "huis", icon: P.lampen, c: "var(--sunf)", t: "Alle lampen uit", s: "Binnen en buiten", run: () => d.allOff() },
     { id: "roomba", k: "Roomba", group: "huis", icon: P.roomba, c: "var(--good)", t: d.devices.roomba === "cleaning" ? "Roomba naar dock" : "Roomba hele huis", s: "Zuigen of terug naar dock", run: () => ha(() => haService("vacuum", d.devices.roomba === "cleaning" ? "return_to_base" : "start", DEVICES.roomba.vacuum).then(() => d.devices.roomba !== "cleaning" && roombaGestart()), d.devices.roomba === "cleaning" ? "Roomba gaat naar dock" : "Roomba gestart") },
     ...knoppen.map((k) => ({ id: k.id, k: k.label, group: "eigen", icon: P.star, c: k.color, t: k.label, s: k.steps.map((x) => stepLabel(d, x)).join(" · ") || "Nog geen stappen", run: () => runSteps(d, ctx, k.steps, k.label), knop: k })),

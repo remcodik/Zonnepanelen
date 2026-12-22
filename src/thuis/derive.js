@@ -216,8 +216,8 @@ function hourKey(ts) {
   return `${nlDate(ts)}T${String(nlHour(ts)).padStart(2, "0")}`;
 }
 
-export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
-  const now = Date.now();
+export function chargePlanner(d, car, { departure, mode = "zon", houseKw, start: vanaf = 0 }) {
+  const now = Math.max(Date.now(), vanaf); // vanaf: de auto staat pas dan (weer) thuis
   const factor = calibrate((d.history?.days || []).filter((x) => x.date < nlDate()), d.forecast?.days || [], nlDate()) ?? 1.4; // ~kWh per MJ/m² voor 6,48 kWp
   const rad = Object.fromEntries((d.forecast?.hours || []).map((h) => [h.t.slice(0, 13), h.w]));
   const priceBy = Object.fromEntries(priceHours(d).map((h) => [hourKey(h.t), h.price]));

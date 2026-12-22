@@ -15,6 +15,8 @@ export const WEEK_DEFAULT = {
   places: [], // favorieten (laatst gebruikt eerst)
   wake: 30, // wekker zoveel minuten vóór vertrek
   fallbackMin: 30, // reistijd als Google (nog) niets weet
+  nights: [], // nachten niet thuis (YYYY-MM-DD = de avond waarop die nacht begint)
+  stayKm: null, // enkele reis van huis naar je logeerplek in km
 };
 
 export const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -62,6 +64,10 @@ export const destFor = (week, date) => week.destOn?.[date] || week.dest?.[weekda
 export const HOME = { id: "thuis", name: "Thuiswerken", sub: "", home: true };
 export const isHomeDay = (week, date) => Boolean(destFor(week, date)?.home);
 
+// Datum van de nacht waar `ts` bij hoort: tot 5 uur 's ochtends telt de avond ervoor.
+export const nightOf = (ts = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(ts - 5 * 3600000);
+export const shiftDate = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
 // Terugrekenen vanaf aankomst. Vertrek afgerond naar beneden op 5 minuten.
 export function dayPlan(week, travelMin) {
   const arrive = toMin(week.arrive);
@@ -92,6 +98,8 @@ export function cleanWeek(w = {}) {
     offUntil: DATE.test(w.offUntil || "") ? w.offUntil : null,
     skip: (Array.isArray(w.skip) ? w.skip : []).filter((x) => DATE.test(x)).slice(0, 60),
     work: (Array.isArray(w.work) ? w.work : []).filter((x) => DATE.test(x)).slice(0, 60),
+    nights: [...new Set((Array.isArray(w.nights) ? w.nights : []).filter((x) => DATE.test(x)))].sort().slice(-60),
+    stayKm: int(w.stayKm, 0, 500, null),
     dest: Object.fromEntries(Object.entries(w.dest || {}).filter(([k]) => /^[0-6]$/.test(k)).map(([k, v]) => [k, place(v)]).filter(([, v]) => v)),
     destOn: Object.fromEntries(Object.entries(w.destOn || {}).filter(([k]) => DATE.test(k)).slice(0, 60).map(([k, v]) => [k, place(v)]).filter(([, v]) => v)),
     places: (Array.isArray(w.places) ? w.places : []).map(place).filter((p) => p && !p.home).slice(0, 8),
