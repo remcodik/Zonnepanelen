@@ -7,7 +7,7 @@ import { getSettings } from '../settings.js';
 import { loadForecast } from '../forecast.js';
 import { WEEK_DEFAULT, isWorkday, destFor, dayPlan, toMin, fromMin } from '../week.js';
 import { getRoute, travelFor } from '../route.js';
-import { nlTs } from './travel.js';
+import { nlTs } from '../nltime.js';
 import { WEEK_KEY } from './week.js';
 import { getAfval, summarize as afvalSummary } from '../afval.js';
 import { tariffFor, calibrate } from '../../../src/calc.js';

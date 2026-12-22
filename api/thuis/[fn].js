@@ -8,6 +8,7 @@
 //   /api/thuis/check   aansluit-checklist + entity-namen koppelen
 //   /api/thuis/week    werkweek op de server (voor wekker en HA)
 //   /api/thuis/wake    wektijd als tekst voor de iPhone-opdracht
+//   /api/thuis/klok    wekkers die echt aan staan in Klok (iPhone-opdracht stuurt ze)
 //   /api/thuis/sessions laadsessies (voorbeeld, import of later HA)
 //   /api/thuis/deurbel  één deurbelfoto uit HA (alleen ingelogd)
 //   /api/thuis/dynamisch vast vs dynamisch contract per maand (schaduwberekening)
@@ -28,6 +29,7 @@ import scenes from '../_lib/thuis/scenes.js';
 import check from '../_lib/thuis/check.js';
 import week from '../_lib/thuis/week.js';
 import wake from '../_lib/thuis/wake.js';
+import klok from '../_lib/thuis/klok.js';
 import sessions from '../_lib/thuis/sessions.js';
 import deurbel from '../_lib/thuis/deurbel.js';
 import dynamisch from '../_lib/thuis/dynamisch.js';
@@ -57,7 +59,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, roomba, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, roomba, zon: zonPublic };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];

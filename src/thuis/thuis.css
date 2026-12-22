@@ -354,3 +354,11 @@ button.nk-li{cursor:pointer}
 .act-nu{margin-left:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;color:var(--sunf);background:color-mix(in srgb,var(--sunf) 15%,transparent);vertical-align:2px}
 .act-meer{display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;font:inherit;color:inherit;text-align:left}
 .act-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 0 4px}
+
+/* Staat de wekker echt aan? (klok.jsx) */
+.klok{display:flex;align-items:center;gap:7px;min-height:44px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:14px;padding:0;text-align:left;cursor:pointer;min-width:0}
+.klok svg{flex:none}
+.klok b{font-weight:600;white-space:nowrap;flex:none}
+.klok span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;opacity:.75;font-size:13px}
+.klok.goed svg{color:var(--good)}
+.klok.fout{color:#C22F33}.dark .klok.fout{color:#FF8A8D}

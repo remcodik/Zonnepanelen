@@ -193,3 +193,9 @@
 .hz-main a.pill{display:inline-flex;align-items:center;justify-content:center}
 .hz-main .zuinig-hero>div[aria-hidden]{display:none}
 .hz-main .set-sec{display:block;margin-top:18px}
+
+.hz-klok{grid-column:1/-1;min-height:32px}
+.hz-klok.klok.goed svg{color:inherit}
+.hz-klok.klok.fout{width:auto;max-width:100%;justify-self:start;background:#B3262B;color:#fff;border-radius:16px;padding:0 12px}
+.ipad-hz .hz-klok{font-size:17px}.ipad-hz .hz-klok span{font-size:15px}
+.dwars .hz-klok{grid-column:2/-1;min-height:26px}

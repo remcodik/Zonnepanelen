@@ -6,6 +6,7 @@ import { usePlanCtx } from "./Planner.jsx";
 import { tariffFor } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { BronRegel } from "./Bronnen.jsx";
+import { useKlok, WekkerStand } from "../klok.jsx";
 import { VasteActies } from "./Acties.jsx";
 
 export function flowNote(e, tariff) {
@@ -25,12 +26,14 @@ export default function Nu({ d, go }) {
   const ex = useMemo(() => expectation(d), [d.history, d.forecast]);
   const pr = useMemo(() => prices(d), [d.prices]);
   const ctx = usePlanCtx(d);
+  const klok = useKlok();
   const plan = ctx.plan;
   const tariff = tariffFor(d.settings?.tariffs, nlDate());
   const e = d.energy;
 
   return (
     <>
+      <WekkerStand k={klok} go={go} />
       <NuKort d={d} e={e} s={s} ex={ex} pr={pr} tariff={tariff} plan={plan} ctx={ctx} rain={rainSummary(d.rain)} go={go} note={flowNote(e, tariff)} strip={<VasteActies d={d} go={go} ctx={ctx} />} />
       <BronRegel d={d} go={go} style={{ width: "100%" }} />
     </>

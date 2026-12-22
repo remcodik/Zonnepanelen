@@ -145,9 +145,12 @@ function events(d, ctx, { date, offset, sun, laad }) {
     if (nlDate(plan.first) === date) add(laad[0].van, "Auto laadt", plan.sunShare > 50 ? "De auto begint te laden, vooral op je eigen zon." : "De auto begint te laden, het net is dan goedkoop en rustig.", ["laden"]);
     if (nlDate(plan.readyAt) === date) add(laad.at(-1).tot, `Auto op ${Math.round(plan.finalSoc)}%`, `Auto op ${Math.round(plan.finalSoc)}%, klaar voor vertrek.`, ["laden"]);
   }
+  // "Wekker" alleen als hij echt aan staat in Klok; anders heet het berekende moment "Opstaan".
+  const echt = ["ok", "laat"].includes(ctx?.klok?.verdict) ? ctx.klok.next : null;
+  if (echt?.date === date) add(uur(echt.hm), "Wekker", `Je wekker gaat om ${echt.hm}.`, ["instellingen", "werk"]);
   const w = ctx?.wk;
   if (w && w.date === date) {
-    add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Wekker", null, ["laden"]);
+    if (echt?.date !== date) add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Opstaan", null, ["laden"]);
     add(uur(w.depart), "Vertrek", `Tijd om te gaan, dan ben je om ${w.arrive} bij ${w.dest?.name || "je werk"}.`, ["laden"]);
   }
   const a = d.daily?.afval;
