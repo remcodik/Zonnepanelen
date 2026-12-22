@@ -4,7 +4,7 @@
 // Wat je vaak verandert (laadmodus, vertrek per dag, scènes, besparingsdoel, slimme regels)
 // blijft bij de functie zelf; het menu wijst daarheen.
 // Opslag: /api/settings (Redis settings:v1). Home Assistant leest dezelfde tarieven.
-// Opslaan vraagt de pincode (env SETTINGS_PIN).
+// Opslaan kan alleen ingelogd.
 import { useEffect, useState } from "react";
 import { postJson } from "../api.js";
 import { nlDate, euro, dayLabel } from "../format.js";
@@ -42,7 +42,7 @@ function vastPerMaand(r) {
 }
 
 // Voorstel uit een link: #instellingen/tarieven/<base64url van [{from, stroom, ...}]>. Alleen getallen komen
-// erdoor en er wordt niets opgeslagen zonder pincode. Velden die ontbreken komen uit de regel die dan gold.
+// erdoor en er wordt niets opgeslagen tot je op Opslaan tikt. Velden die ontbreken komen uit de regel die dan gold.
 function leesVoorstel() {
   try {
     const raw = location.hash.split("/")[2];
@@ -66,7 +66,6 @@ function Tarieven({ d, go }) {
   const s = d.settings || {};
   const [voorstel, setVoorstel] = useState(leesVoorstel);
   const [rows, setRows] = useState(() => (s.tariffs ? metVoorstel(s.tariffs, voorstel) : []));
-  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
@@ -84,7 +83,7 @@ function Tarieven({ d, go }) {
     setBusy(true);
     setMsg(null);
     try {
-      await postJson("/api/settings", { pin, place: s.place?.name || "", tariffs: rows });
+      await postJson("/api/settings", { place: s.place?.name || "", tariffs: rows });
       if (voorstel) { setVoorstel(null); history.replaceState(null, "", "#instellingen/tarieven"); }
       setMsg({ ok: true, t: "Opgeslagen. Home Assistant gebruikt dezelfde tarieven." });
       d.reload();
@@ -95,7 +94,7 @@ function Tarieven({ d, go }) {
     }
   };
 
-  const opslaan = <Opslaan busy={busy || !d.settings} pin={pin} setPin={setPin} onSave={save} msg={msg} />;
+  const opslaan = <Opslaan busy={busy || !d.settings} onSave={save} msg={msg} />;
 
   return (
     <>
@@ -104,7 +103,7 @@ function Tarieven({ d, go }) {
       {voorstel && rows.length > 0 && (
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <h2 className="h2b">Nieuwe tarieven staan klaar</h2>
-          <p className="note">Ze zijn ingevuld vanaf {voorstel.map((v) => dayLabel(v.from)).join(" en ")}, maar nog niet opgeslagen. Kloppen ze? Vul je pincode in en tik op Opslaan. Je laadvergoeding {voorstel.some((v) => v.laad != null) ? "staat er ook in" : "blijft gelijk"}.</p>
+          <p className="note">Ze zijn ingevuld vanaf {voorstel.map((v) => dayLabel(v.from)).join(" en ")}, maar nog niet opgeslagen. Kloppen ze? Tik op Opslaan. Je laadvergoeding {voorstel.some((v) => v.laad != null) ? "staat er ook in" : "blijft gelijk"}.</p>
           {opslaan}
         </div>
       )}
@@ -169,14 +168,10 @@ function Back({ go }) {
   return <button onClick={() => go("instellingen")} style={back}>‹ Instellingen</button>;
 }
 
-function Opslaan({ busy, pin, setPin, onSave, msg }) {
+function Opslaan({ busy, onSave, msg }) {
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <label className="set-lbl">
-        <span>Pincode <i>nodig om op te slaan</i></span>
-        <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-      </label>
-      <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={onSave}>{busy ? "Opslaan…" : "Opslaan"}</button>
+      <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy} onClick={onSave}>{busy ? "Opslaan…" : "Opslaan"}</button>
       {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
     </div>
   );
@@ -186,7 +181,6 @@ function Adres({ d, go }) {
   const s = d.settings || {};
   const [place, setPlace] = useState(s.place?.name || "");
   const [home, setHome] = useState("");
-  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   useEffect(() => { if (!place && s.place?.name) setPlace(s.place.name); }, [s.place]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -194,7 +188,7 @@ function Adres({ d, go }) {
     setBusy(true);
     setMsg(null);
     try {
-      await postJson("/api/settings", { pin, place, home: home.trim() || undefined });
+      await postJson("/api/settings", { place, home: home.trim() || undefined });
       setMsg({ ok: true, t: "Opgeslagen." });
       setHome("");
       d.reload();
@@ -218,7 +212,7 @@ function Adres({ d, go }) {
         </label>
         <p className="note">Het thuisadres blijft op de server en wordt alleen gebruikt om de rijtijd naar je werk te berekenen.</p>
       </div>
-      <Opslaan busy={busy || !d.settings} pin={pin} setPin={setPin} onSave={save} msg={msg} />
+      <Opslaan busy={busy || !d.settings} onSave={save} msg={msg} />
     </>
   );
 }

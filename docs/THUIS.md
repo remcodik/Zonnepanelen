@@ -147,7 +147,7 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 (`vast`, `net`, `gasVast`, `gasNet` per maand, `korting` = vermindering energiebelasting per jaar). `api/_lib/zonprijs.js` rekent:
 - Terugleverkosten gelden voor elke teruggeleverde kWh, ook tijdens salderen. Teruggeleverd is dus tot 2027 stroom min kosten waard, daarna vergoeding min kosten.
 - Waarde van de opwek (Dag, Inzicht, widget): 30% direct zelf gebruikt tegen het stroomtarief (schatting), de rest teruggeleverd.
-- Tarieven klaarzetten met een link: `#instellingen/tarieven/<base64url van [{from, stroom, ...}]>` vult het scherm in. Opslaan kan alleen met de pincode.
+- Tarieven klaarzetten met een link: `#instellingen/tarieven/<base64url van [{from, stroom, ...}]>` vult het scherm in. Opslaan kan alleen ingelogd.
 
 ## Vast of dynamisch (schaduwberekening)
 `GET /api/thuis/dynamisch` geeft per maand (12 maanden t/m nu) sommen; de app rekent de bedragen
