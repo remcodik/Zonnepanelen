@@ -10,10 +10,10 @@ export async function getSettings() {
 }
 
 // min = -1 voor teruglevering: na de saldering (2027) kan terugleveren geld kosten.
-const num = (v, min = 0) => {
+const num = (v, min = 0, max = 5) => {
   if (v === '' || v == null) return null;
   const n = Number(String(v).replace(',', '.'));
-  if (!Number.isFinite(n) || n < min || n > 5) throw new HttpError(400, `Ongeldig bedrag: ${v}`);
+  if (!Number.isFinite(n) || n < min || n > max) throw new HttpError(400, `Ongeldig bedrag: ${v}`);
   return Math.round(n * 100000) / 100000;
 };
 
@@ -21,7 +21,11 @@ export function cleanTariffs(list) {
   if (!Array.isArray(list)) throw new HttpError(400, 'tariffs moet een lijst zijn');
   const out = list.map((t) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(t.from || '')) throw new HttpError(400, 'Elke regel heeft een geldige "geldig vanaf"-datum nodig');
-    return { from: t.from, stroom: num(t.stroom), terug: num(t.terug, -1), laad: num(t.laad), gas: num(t.gas) };
+    return {
+      from: t.from, stroom: num(t.stroom), terug: num(t.terug, -1), kost: num(t.kost), laad: num(t.laad), gas: num(t.gas),
+      // Vaste kosten: per maand, en de vermindering energiebelasting per jaar.
+      vast: num(t.vast, 0, 500), net: num(t.net, 0, 500), gasVast: num(t.gasVast, 0, 500), gasNet: num(t.gasNet, 0, 500), korting: num(t.korting, 0, 5000),
+    };
   });
   out.sort((a, b) => (a.from < b.from ? -1 : 1));
   if (new Set(out.map((t) => t.from)).size !== out.length) throw new HttpError(400, 'Twee regels met dezelfde datum');

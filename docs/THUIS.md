@@ -136,11 +136,18 @@ starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home As
 Auto > "Wat laden oplevert" (per maand of jaar) en Laadsessies (per beurt en per periode), `src/thuis/screens/Opbrengst.jsx`:
 - Vergoeding = kWh x laadtarief. **Over** = vergoeding min betaalde netstroom, met zon als gratis.
 - **Netto** = over min wat die zon anders had opgebracht: tot 2027 het stroomtarief (salderen), daarna het teruglevertarief
-  uit Instellingen (vergoeding min terugleverkosten, mag 0 of negatief zijn). Is dat vanaf 1-1-2027 niet ingevuld,
+  uit Instellingen, in beide gevallen min de terugleverkosten. Is dat vanaf 1-1-2027 niet ingevuld,
   dan is netto "onbekend"; het oude tarief telt nooit stil door.
 - Zon of net, per uur (`sunSplit` in `api/_lib/dynamisch.js`): eerst het huis, dan de auto. Gemeten met de HomeWizard-uren
   uit Home Assistant (`api/_lib/meter.js`); ontbreekt een uur, dan geschat uit de Enphase-dagopbrengst en een gemiddeld huis.
 - Voorbeeldsessies en echte sessies komen nooit samen: na de eerste import verdwijnt het voorbeeld.
+
+## Tarieven
+Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugleverkosten (`kost`), laadvergoeding, gas en vaste kosten
+(`vast`, `net`, `gasVast`, `gasNet` per maand, `korting` = vermindering energiebelasting per jaar). `api/_lib/zonprijs.js` rekent:
+- Terugleverkosten gelden voor elke teruggeleverde kWh, ook tijdens salderen. Teruggeleverd is dus tot 2027 stroom min kosten waard, daarna vergoeding min kosten.
+- Waarde van de opwek (Dag, Inzicht, widget): 30% direct zelf gebruikt tegen het stroomtarief (schatting), de rest teruggeleverd.
+- Tarieven klaarzetten met een link: `#instellingen/tarieven/<base64url van [{from, stroom, ...}]>` vult het scherm in. Opslaan kan alleen met de pincode.
 
 ## Vast of dynamisch (schaduwberekening)
 `GET /api/thuis/dynamisch` geeft per maand (12 maanden t/m nu) sommen; de app rekent de bedragen
@@ -149,6 +156,7 @@ Auto > "Wat laden oplevert" (per maand of jaar) en Laadsessies (per beurt en per
 - "Zoals 2026": saldering per jaar (overschot krijgt alleen terugleververgoeding; bij dynamisch geen belastingteruggave over het overschot).
 - "Vanaf 2027": zelfde uren zonder saldering, vast met het tarief dat op 1-1-2027 geldt (Instellingen), teruglevering dynamisch = uurprijs.
 - Slim laden: net-deel van elke laadsessie in de goedkoopste uren binnen 14 uur na de start (11 kW).
+- Vast telt de terugleverkosten mee over elke teruggeleverde kWh; bij dynamisch zijn die niet meegerekend.
 - Alleen kosten per kWh; vaste kosten, netbeheer en heffingskorting tellen niet mee.
 - Verbruik per uur: met `HA_URL`/`HA_TOKEN` via de HA-websocket (`recorder/statistics_during_period`, uur, `change`) van
   `METER.import`/`METER.export` in `api/_lib/thuis-config.js` (HomeWizard-tellers; naam aan te passen via de koppeltabel).

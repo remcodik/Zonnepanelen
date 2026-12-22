@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getJson } from "../api.js";
 import { APPLIANCES, LAMP_W } from "../../../api/_lib/thuis-config.js";
-import { tariffFor } from "../../calc.js";
+import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { Q } from "../viz.jsx";
 
@@ -75,8 +75,9 @@ export default function Verbruik({ d }) {
   const tips = [];
   if (koel?.how === "geschat")
     tips.push({ t: "Meet je koelkast en vriezer", s: `Nu geschat op ~${koel.w} W gemiddeld (≈ ${euro(perJaar(koel.w) || 0, 0)} per jaar). Een oude vriezer kan het dubbele zijn: een meetstekker (~€35) laat het in een week zien.` });
-  if (t?.stroom != null && t?.terug != null)
-    tips.push({ t: "Vanaf 2027: verbruik op zonuren", s: `Elke kWh die je zelf gebruikt is dan ${euro(t.stroom - t.terug)} waard. Wasmachine, droger en vaatwasser overdag: ~250 kWh per jaar ≈ ${euro(250 * (t.stroom - t.terug), 0)}.` });
+  const t27 = tariffFor(d.settings?.tariffs, nlDate() < SALDERING_END ? SALDERING_END : nlDate()), terug27 = zonWaarde(t27, SALDERING_END);
+  if (t27?.stroom != null && terug27 != null)
+    tips.push({ t: "Vanaf 2027: verbruik op zonuren", s: `Elke kWh die je zelf gebruikt is dan ${euro(t27.stroom - terug27)} waard. Wasmachine, droger en vaatwasser overdag: ~250 kWh per jaar ≈ ${euro(250 * (t27.stroom - terug27), 0)}.` });
   tips.push({ t: "Sluipverbruik 's nachts", s: `Alles wat 's nachts aan blijft staan, kost per 10 W ${t?.stroom != null ? `${euro(perJaar(10), 0)}` : "≈ €25"} per jaar. Zodra HomeWizard via Home Assistant meet, zie je hier je echte nachtminimum.` });
   if (lampen && lampen.w > 60)
     tips.push({ t: "Lampen", s: `Er brandt nu ~${nf(lampen.w)} W aan lampen. Een scène op 60% in plaats van 100% scheelt ongeveer 40%.` });

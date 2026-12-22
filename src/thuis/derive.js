@@ -93,7 +93,7 @@ export function zonMaanden(s, tariffs) {
   for (const x of s.all) (by[x.date.slice(0, 7)] ||= []).push(x);
   return Object.keys(by).sort().reverse().slice(0, 12).map((ym) => {
     const v = euroValue(by[ym], tariffs || []);
-    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total, bovengrens: `${ym}-01` >= SALDERING_END };
+    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total };
   });
 }
 

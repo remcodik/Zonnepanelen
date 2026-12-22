@@ -4,7 +4,7 @@
 // zonverwachting (Open-Meteo, geijkt op jouw opbrengst) en EPEX-prijzen.
 import { useMemo, useState } from "react";
 import { expectation, prices } from "../derive.js";
-import { tariffFor, SALDERING_END } from "../../calc.js";
+import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, hh, nlDate, addDays } from "../format.js";
 
 // Voorbeeld: 16 IQ8+ omvormers, één doet het duidelijk minder.
@@ -65,7 +65,8 @@ export function ZonWaarde({ d }) {
   const pr = useMemo(() => prices(d), [d.prices]);
   const [day, setDay] = useState(ex?.tomorrow != null ? 1 : 0);
   const date = addDays(nlDate(), day);
-  const t = tariffFor(d.settings?.tariffs, nlDate());
+  const nu = nlDate(), afterSaldering = nu >= SALDERING_END;
+  const t = tariffFor(d.settings?.tariffs, afterSaldering ? nu : SALDERING_END), t0 = tariffFor(d.settings?.tariffs, nu);
   const hrs = hourly(d, date, day ? ex?.tomorrow : ex?.today).map((h) => {
     const p = pr?.hours.find((x) => x.date === date && x.hour === h.hour);
     return { ...h, price: p?.price ?? null };
@@ -74,8 +75,8 @@ export function ZonWaarde({ d }) {
   const peak = hrs.reduce((m, h) => (!m || h.kwh > m.kwh ? h : m), null);
   const strong = hrs.filter((h) => peak && h.kwh >= peak.kwh * 0.6);
   const maxK = Math.max(0.1, ...hrs.map((h) => h.kwh));
-  const zelf = t?.stroom != null && t?.terug != null ? t.stroom - t.terug : null;
-  const afterSaldering = nlDate() >= SALDERING_END;
+  const terug = zonWaarde(t, afterSaldering ? nu : SALDERING_END), nuTerug = zonWaarde(t0, nu);
+  const zelf = t?.stroom != null && terug != null ? t.stroom - terug : null; // zelf gebruiken i.p.v. terugleveren
 
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -107,15 +108,15 @@ export function ZonWaarde({ d }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid var(--line)", paddingTop: 10, fontSize: 13, lineHeight: 1.45 }}>
         {zelf != null ? (
           afterSaldering ? (
-            <span>Elke kWh zon die je zelf gebruikt, scheelt je <b>{euro(zelf)}</b> (stroomprijs {euro(t.stroom)} min terugleververgoeding {euro(t.terug)}).</span>
+            <span>Elke kWh zon die je zelf gebruikt, scheelt je <b>{euro(zelf)}</b> (stroomprijs {euro(t.stroom)} min wat terugleveren netto oplevert, {euro(terug, 3)}).</span>
           ) : (
             <span>
-              Tot 1 januari maakt het met saldering niet uit wanneer je stroom gebruikt. <b>Vanaf 2027</b> is elke kWh die je zelf gebruikt <b>{euro(zelf)}</b> waard in plaats van {euro(t.terug)} terug.
+              {t0?.kost && nuTerug != null ? <>Zon die je nu zelf gebruikt scheelt <b>{euro(t0.stroom - nuTerug)}</b> per kWh aan terugleverkosten.</> : "Tot 1 januari maakt het met salderen niet uit wanneer je stroom gebruikt."} <b>Vanaf 2027</b> scheelt zelf gebruiken <b>{euro(zelf)}</b> per kWh, want terugleveren levert dan netto {euro(terug, 3)} op.
               {total > 0 && <> Een vaatwasser (~1 kWh) op zon scheelt dan ~{euro(zelf)} per keer, de auto op zon (10 kWh) ~{euro(zelf * 10)}.</>}
             </span>
           )
         ) : (
-          <span className="mute">Vul stroom- en terugleverprijs in bij Instellingen om de waarde per kWh te zien.</span>
+          <span className="mute">Vul je stroom- en teruglevertarief vanaf 2027 in bij Instellingen om de waarde per kWh te zien.</span>
         )}
       </div>
     </div>

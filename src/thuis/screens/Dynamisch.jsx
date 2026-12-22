@@ -67,7 +67,7 @@ export default function Dynamisch() {
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span className="mute" style={{ fontSize: 13 }}>Vast of dynamisch? · {c.first} t/m {c.last}{c.partialLast ? " (lopende maand t/m nu)" : ""}</span>
         {c.diff == null ? (
-          <h2 className="h2b" style={{ lineHeight: 1.3 }}>Vul je stroomtarief in bij Instellingen om te vergelijken.</h2>
+          <h2 className="h2b" style={{ lineHeight: 1.3 }}>{scenario === "zonder" ? "Vul bij Instellingen je stroomtarief en teruglevertarief vanaf 1 januari 2027 in om te vergelijken." : "Vul je stroomtarief in bij Instellingen om te vergelijken."}</h2>
         ) : (
           <span style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.25 }}>
             Dynamisch was <span style={{ color: cheaper ? "var(--good)" : "var(--bad)" }}><span className="num">{euro(big, 0)}</span> {cheaper ? "goedkoper" : "duurder"}</span>
@@ -105,9 +105,9 @@ export default function Dynamisch() {
 
       <p className="note">
         {scenario === "zonder"
-          ? <>Zelfde verbruik en uurprijzen, maar zonder saldering en met belasting 2027 ({euro(data.eb2027, 4)}/kWh). Vast rekent met je tarief per 1 januari 2027{data.tariff2027?.terug != null ? ` (terug ${euro(data.tariff2027.terug, 2)})` : ""}. Teruglevering levert bij dynamisch de uurprijs op.</>
+          ? <>Zelfde verbruik en uurprijzen, maar zonder saldering en met belasting 2027 ({euro(data.eb2027, 4)}/kWh). Vast rekent met je tarief per 1 januari 2027{data.tariff2027?.terug != null ? ` (terug ${euro(data.tariff2027.terug, 3)}${data.tariff2027.kost ? ` min ${euro(data.tariff2027.kost, 3)} terugleverkosten` : ""})` : ""}. Teruglevering levert bij dynamisch de uurprijs op.</>
           : <>Met saldering zoals nu: teruglevering wordt weggestreept tegen afname{c.surplus > 0 ? `; het overschot (${nf(c.surplus, 0)} kWh) krijgt alleen de terugleververgoeding` : ""}.</>}{" "}
-        Dynamisch = EPEX-uurprijs + btw + {nf(opslag * 100, 0)} ct opslag + energiebelasting. Alleen kosten per kWh: vaste kosten en netbeheer zijn bij beide gelijk. De laadvergoeding van je werkgever (per kWh) verandert niet.
+        Dynamisch = EPEX-uurprijs + btw + {nf(opslag * 100, 0)} ct opslag + energiebelasting. Eventuele terugleverkosten bij een dynamisch contract zijn niet meegerekend. Alleen kosten per kWh: vaste kosten en netbeheer zijn bij beide gelijk. De laadvergoeding van je werkgever (per kWh) verandert niet.
       </p>
       {data.source !== "ha" && (
         <div className="banner">

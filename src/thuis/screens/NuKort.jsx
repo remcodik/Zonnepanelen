@@ -3,7 +3,8 @@
 // 2) energiestroom als kaartjes: zon boven, net – woning – auto, zelfverbruik-pil
 // 3) "Energie vandaag": ring opgewekt vs verwacht + korte regels
 // Herkomst (gemeten/berekend/geschat/voorbeeld) staat als gekleurde stip; uitleg onderaan.
-import { power, nf, euro, time } from "../format.js";
+import { power, nf, euro, time, nlDate } from "../format.js";
+import { opwekWaarde } from "../../calc.js";
 import { Q_NL } from "../viz.jsx";
 
 const ICON = {
@@ -110,7 +111,7 @@ export function flowNote(e, tariff) {
 export default function NuKort({ d, e, s, ex, pr, tariff, plan, rain, go, note }) {
   const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
   const kwhNu = s.todayWh != null ? s.todayWh / 1000 : null;
-  const waard = kwhNu != null && tariff?.stroom != null ? kwhNu * tariff.stroom : null;
+  const waard = kwhNu != null && opwekWaarde(tariff, nlDate()) != null ? kwhNu * opwekWaarde(tariff, nlDate()) : null;
   const { afval } = d.daily;
 
   const kort = [
@@ -160,7 +161,7 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, rain, go, note }
 function NuTegels({ d, e, s, pr, tariff, go }) {
   const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20;
   const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
-  const waard = s.todayWh != null && tariff?.stroom != null ? (s.todayWh / 1000) * tariff.stroom : null;
+  const waard = s.todayWh != null && opwekWaarde(tariff, nlDate()) != null ? (s.todayWh / 1000) * opwekWaarde(tariff, nlDate()) : null;
   return (
     <>
       <div className="nk-grid">
@@ -169,7 +170,7 @@ function NuTegels({ d, e, s, pr, tariff, go }) {
         <Kpi label={imp ? "Afname" : exp ? "Terug" : "Net"} icon={exp ? "terug" : "af"} color={exp ? "var(--good)" : "var(--grid)"} {...power(Math.abs(e.net ?? 0))} q={e.q?.net} sub={exp ? "naar het net" : imp ? "van het net" : "in balans"} />
         <Kpi label="Laden" icon="auto" color="var(--car)" {...power(e.auto)} q={e.q?.auto} sub={d.car?.soc != null ? `accu ${nf(d.car.soc)}%` : null} onClick={() => go("laden")} />
         <Kpi label="Stroom" icon="euro" color="var(--good)" v={pr?.now ? euro(pr.now.price) : "–"} u="" q={{ q: "gemeten", src: "EPEX-uurprijs" }} sub={pr?.now ? (pr.now.price <= pr.avg ? "onder gemiddeld" : "boven gemiddeld") : null} onClick={() => go("inzicht", "prijzen")} />
-        <Kpi label="Bespaard" icon="blad" color="var(--good)" v={waard != null ? euro(waard) : "–"} u="" q={{ q: "berekend", src: "opbrengst × stroomtarief" }} sub="vandaag" />
+        <Kpi label="Bespaard" icon="blad" color="var(--good)" v={waard != null ? euro(waard) : "–"} u="" q={{ q: "berekend", src: "opbrengst × waarde per kWh (30% zelf gebruikt, geschat)" }} sub="vandaag" />
       </div>
 
       <div className="nk-card">

@@ -40,9 +40,9 @@ function Straks({ tariffs, go }) {
   const nu = tariffFor(tariffs, nlDate()), straks = tariffFor(tariffs, SALDERING_END);
   if (nlDate() >= SALDERING_END || nu?.laad == null) return null;
   const a = zonWaarde(nu, nlDate()), b = zonWaarde(straks, SALDERING_END);
-  if (b == null) return <p className="note"><b>Vanaf 2027</b> stopt salderen. Je teruglevertarief vanaf 1 januari 2027 is nog leeg. Vul daar in wat je krijgt min de terugleverkosten, dat mag 0 of negatief zijn. <button className="act-link" onClick={() => go("instellingen", "tarieven")}>Invullen ›</button></p>;
+  if (b == null) return <p className="note"><b>Vanaf 2027</b> stopt salderen. Je teruglevertarief vanaf 1 januari 2027 is nog leeg. Zonder dat tarief blijft netto vanaf dan onbekend. <button className="act-link" onClick={() => go("instellingen", "tarieven")}>Invullen ›</button></p>;
   if (a == null || straks.laad == null) return null;
-  return <p className="note"><b>Vanaf 2027</b> houd je netto {min(straks.laad - b)} over per kWh zon in de auto. Nu is dat {min(nu.laad - a)}, omdat salderen je zon al {euro(a)} waard maakt.</p>;
+  return <p className="note"><b>Vanaf 2027</b> houd je netto {min(straks.laad - b)} over per kWh zon in de auto. Nu is dat {min(nu.laad - a)}: een kWh zon levert met salderen {euro(a)} op{nu.kost ? ", na aftrek van terugleverkosten" : ""}.</p>;
 }
 
 function maanden(n) {

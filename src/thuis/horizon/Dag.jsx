@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../api.js";
 import { solar, expectation } from "../derive.js";
-import { tariffFor } from "../../calc.js";
+import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
@@ -150,7 +150,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
 
   const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const straks = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events : [])].slice(0, 4);
-  const tarief = tariffFor(d.settings?.tariffs, nlDate(now));
+  const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const p = D.prijs?.[Math.floor(clamp(t, 0, 23.99))];
   const live = kies == null && dag === 0;
@@ -187,7 +187,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
           <button onClick={() => go("nu", "alles")}>
             <span>Dak vandaag</span>
             <b>{dagKwh != null ? `${nf(dagKwh, 1)} kWh` : "geen meting"}{ex?.today != null && <i> van {nf(ex.today, ex.today < 10 ? 1 : 0)} verwacht</i>}</b>
-            <em>{[dagKwh != null && tarief?.stroom != null && `${euro(dagKwh * tarief.stroom)} waard`, zelf != null ? `${zelf}% zelf` : ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
+            <em>{[dagKwh != null && zonPrijs != null && `≈ ${euro(dagKwh * zonPrijs)} waard`, zelf != null ? `${zelf}% zelf` : ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
           </button>
           <button onClick={() => (straks[0]?.go ? go(...straks[0].go) : go("nu", "alles"))} className="hz-hierna">
             <span>Hierna</span>

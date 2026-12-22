@@ -1,6 +1,7 @@
 // GET /api/settings  — woonplaats + tarieven (openbaar leesbaar).
 // POST /api/settings — opslaan, met pincode (env SETTINGS_PIN).
-//   body: { pin, place: "Utrecht" | null, tariffs: [{from, stroom, terug, laad, gas}], home? }
+//   body: { pin, place: "Utrecht" | null, tariffs: [{from, stroom, terug, kost, laad, gas,
+//           vast, net, gasVast, gasNet, korting}], home? }
 // Het thuisadres wordt alleen opgeslagen, nooit teruggegeven (GET toont alleen of ze er zijn).
 // GET geeft ook `current`: het tarief dat vandaag geldt (voor Home Assistant).
 import { sendError, HttpError } from './_lib/enphase.js';

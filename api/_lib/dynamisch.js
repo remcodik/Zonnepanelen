@@ -137,7 +137,7 @@ export function sunSplit(all, list, imp, solarWhByDate) {
 
 // --- Optellen per maand ------------------------------------------------------
 export function monthSums(ym, hours, epex, tariffs) {
-  const m = { month: ym, hours: 0, imp: 0, exp: 0, impEpex: 0, expEpex: 0, fixImp: 0, fixExpS: 0, fixExpT: 0, noTariff: 0, eb: ebFor(Number(ym.slice(0, 4))) };
+  const m = { month: ym, hours: 0, imp: 0, exp: 0, impEpex: 0, expEpex: 0, fixImp: 0, fixExpS: 0, fixExpT: 0, fixKost: 0, noTariff: 0, eb: ebFor(Number(ym.slice(0, 4))) };
   for (const h of hours) {
     const p = epex[h.t];
     if (p == null) continue; // zonder prijs niet vergelijkbaar
@@ -151,7 +151,8 @@ export function monthSums(ym, hours, epex, tariffs) {
     m.fixImp += h.imp * t.stroom;
     m.fixExpS += h.exp * t.stroom;
     m.fixExpT += h.exp * (t.terug ?? 0);
+    m.fixKost += h.exp * (t.kost ?? 0);
   }
-  for (const k of ['imp', 'exp', 'impEpex', 'expEpex', 'fixImp', 'fixExpS', 'fixExpT']) m[k] = Math.round(m[k] * 1000) / 1000;
+  for (const k of ['imp', 'exp', 'impEpex', 'expEpex', 'fixImp', 'fixExpS', 'fixExpT', 'fixKost']) m[k] = Math.round(m[k] * 1000) / 1000;
   return m;
 }
