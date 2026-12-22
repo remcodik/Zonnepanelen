@@ -9,7 +9,8 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 - Rechtsboven op elk scherm: ververs, wandstand, alle acties, instellingen. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
 - Licht: de kwast "Kies" selecteert een lamp zonder te schakelen; daarna stel je hem eronder precies in. Het cijfer bij de tab is het aantal lampen dat aan is.
 - Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
-  (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Slepen kijkt terug of vooruit; na 25 s keert hij terug naar nu.
+  (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Even vasthouden (350 ms) en dan slepen kijkt terug of vooruit; een losse tik doet niets.
+  De gele knop, 25 s niets doen of de app opnieuw openen brengt je terug naar nu.
 - Inzicht, Zon: alle jaren tot en met vandaag naast elkaar, euro per maand, en een waarschuwing als gisteren veel te laag was
   (zelfde regel als de ntfy-melding, `api/_lib/anomaly.js`). De waarschuwing staat ook op Dag.
 - `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, regen, afval, agenda en reistijd.
