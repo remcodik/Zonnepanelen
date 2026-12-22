@@ -3,7 +3,7 @@
 // 2) energiestroom als kaartjes: zon boven, net – woning – auto, zelfverbruik-pil
 // 3) "Energie vandaag": ring opgewekt vs verwacht + korte regels
 // Herkomst (gemeten/berekend/geschat/voorbeeld) staat als gekleurde stip; uitleg onderaan.
-import { power, nf, euro, time, nlDate } from "../format.js";
+import { power, nf, euro, time } from "../format.js";
 import { Q_NL } from "../viz.jsx";
 
 const ICON = {
@@ -21,29 +21,13 @@ const Ico = ({ n, c, s = 15 }) => (
 );
 const QDot = ({ q }) => { const k = q?.q || q; return k ? <span className={`qd q-${k}`} title={`${Q_NL[k] || k}${q?.src ? ` · ${q.src}` : ""}`} /> : null; };
 
-function Spark({ vals, color, mark }) {
-  if (!vals || vals.length < 2) return null;
-  const lo = Math.min(...vals), hi = Math.max(...vals), r = hi - lo || 1;
-  const x = (i) => (i / (vals.length - 1)) * 100, y = (v) => 17 - ((v - lo) / r) * 14;
-  const d = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
-  const id = `sg${color.replace(/\W/g, "")}`;
-  return (
-    <svg className="nk-spark" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={color} stopOpacity=".35" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs>
-      <path d={`${d} L100 20 L0 20Z`} fill={`url(#${id})`} />
-      <path d={d} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
-      {mark != null && <circle cx={x(mark)} cy={y(vals[mark])} r="2.4" fill={color} />}
-    </svg>
-  );
-}
-
-function Kpi({ label, icon, color, v, u, q, sub, spark, onClick }) {
+function Kpi({ label, icon, color, v, u, q, sub, onClick }) {
   const Tag = onClick ? "button" : "div";
   return (
     <Tag className="nk-kpi" onClick={onClick} style={{ "--c": color }}>
       <span className="nk-l"><Ico n={icon} c={color} s={14} />{label}<QDot q={q} /></span>
       <span className="nk-v num">{v}<small>{u}</small></span>
-      {spark || <span className="nk-s">{sub || " "}</span>}
+      <span className="nk-s">{sub || " "}</span>
     </Tag>
   );
 }
@@ -110,12 +94,21 @@ function Ring({ val, of }) {
   );
 }
 
-export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, note, strip }) {
-  const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20;
+// Eén zin over waar de stroom nu vandaan komt.
+export function flowNote(e, tariff) {
+  const zon = e.zon || 0, huis = e.huis || 0, net = e.net || 0, auto = e.auto || 0;
+  const prijs = tariff?.stroom != null ? ` voor ${euro(tariff.stroom)} per kWh` : "";
+  const car = auto > 50 ? ` en de auto ${nf(auto)} W` : "";
+  if (zon < 20) return `Er komt nu geen zonnestroom binnen. Je woning vraagt ${nf(huis)} W${car}; dat komt van het net${prijs}.`;
+  if (net < 0) {
+    const self = Math.round(((zon + net) / zon) * 100);
+    return `Je gebruikt nu ${self}% van je zonnestroom zelf. ${nf(-net)} W gaat naar het net.`;
+  }
+  return `De zon levert ${nf(zon)} W, je woning${car ? " en auto vragen" : " vraagt"} meer. ${nf(net)} W komt van het net${prijs}.`;
+}
+
+export default function NuKort({ d, e, s, ex, pr, tariff, plan, rain, go, note }) {
   const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
-  const priceVals = pr ? pr.hours.filter((h) => !h.tomorrow).map((h) => h.price) : null;
-  const today = nlDate();
-  const zonVals = (d.forecast?.hours || []).filter((h) => String(h.t).slice(0, 10) === today).map((h) => h.w ?? 0).slice(6, 19);
   const kwhNu = s.todayWh != null ? s.todayWh / 1000 : null;
   const waard = kwhNu != null && tariff?.stroom != null ? kwhNu * tariff.stroom : null;
   const { afval } = d.daily;
@@ -134,8 +127,6 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, n
         <span className="nk-bi"><Ico n={selfPct != null ? "blad" : "net"} c={selfPct != null ? "var(--good)" : "var(--grid)"} s={16} /></span>
         <span>{note}</span>
       </div>
-      {strip}
-
       <NuTegels d={d} e={e} s={s} pr={pr} tariff={tariff} go={go} />
       <div className="nk-card nk-today">
         <div className="nk-ringbox">
@@ -165,13 +156,10 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, ctx, rain, go, n
   );
 }
 
-// Zes tegels + stroom, ook gebruikt op het wandscherm.
-export function NuTegels({ d, e, s, pr, tariff, go, flow = true }) {
+// Zes tegels + stroom.
+function NuTegels({ d, e, s, pr, tariff, go }) {
   const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20;
   const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
-  const priceVals = pr ? pr.hours.filter((h) => !h.tomorrow).map((h) => h.price) : null;
-  const today = nlDate();
-  const zonVals = (d.forecast?.hours || []).filter((h) => String(h.t).slice(0, 10) === today).map((h) => h.w ?? 0).slice(6, 19);
   const waard = s.todayWh != null && tariff?.stroom != null ? (s.todayWh / 1000) * tariff.stroom : null;
   return (
     <>
@@ -184,11 +172,10 @@ export function NuTegels({ d, e, s, pr, tariff, go, flow = true }) {
         <Kpi label="Bespaard" icon="blad" color="var(--good)" v={waard != null ? euro(waard) : "–"} u="" q={{ q: "berekend", src: "opbrengst × stroomtarief" }} sub="vandaag" />
       </div>
 
-      {flow && <div className="nk-card">
+      <div className="nk-card">
         <Stroom e={e} selfPct={selfPct} />
         {e.balans?.msg && <div className="banner" style={{ fontSize: 11, marginTop: 4 }}>{e.balans.msg}</div>}
-      </div>}
-
+      </div>
     </>
   );
 }

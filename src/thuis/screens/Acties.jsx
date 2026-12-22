@@ -8,7 +8,6 @@ import { DEVICES, SCENES } from "../../../api/_lib/thuis-config.js";
 import { usePlanCtx } from "./Planner.jsx";
 import Vaatwasser from "./Vaatwasser.jsx";
 import { useKnoppen, MAX_PIN } from "../knoppen.js";
-import { tabNaam } from "../ontwerp.js";
 import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
 
 // Stappen die je in een eigen knop kunt zetten. Zelfde lijst als de server toestaat (STEP_RE).
@@ -79,7 +78,7 @@ export function actions(d, ctx, knoppen = []) {
 }
 
 function PlaceSeg({ value, onChange, nu = true }) {
-  const opts = nu ? [["nu", tabNaam("nu")], ["hier", "Toon"], ["meer", "Klap in"]] : [["hier", "Open"], ["meer", "Klap in"]];
+  const opts = nu ? [["nu", "Dag"], ["hier", "Toon"], ["meer", "Klap in"]] : [["hier", "Open"], ["meer", "Klap in"]];
   return (
     <div className="seg act-place" role="radiogroup" aria-label="Waar staat deze knop" style={{ gridTemplateColumns: `repeat(${opts.length},minmax(0,1fr))` }}>
       {opts.map(([k, l]) => <button key={k} aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}
@@ -92,7 +91,7 @@ function Row({ a, edit, place, onPlace, onEdit }) {
     <div className="row" style={{ gap: 12 }}>
       <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}><Icon d={a.icon} size={19} /></span>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{!edit && place === "nu" && <span className="act-nu">op {tabNaam("nu")}</span>}</span>
+        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{!edit && place === "nu" && <span className="act-nu">op Dag</span>}</span>
         {!edit && <span className="mute" style={{ fontSize: 12 }}>{a.s}</span>}
         {!edit && onEdit && <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig</button>}
       </div>
@@ -165,8 +164,8 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
         </div>
       ))}
       <div className="row" style={{ gap: 12, padding: "4px 0" }}>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>Op het {tabNaam("nu")}-scherm<br /><span className="mute" style={{ fontSize: 12, fontWeight: 400 }}>Max. {MAX_PIN}; de oudste gaat eraf</span></span>
-        <button className="switch sm" aria-label={`Op het ${tabNaam("nu")}-scherm`} aria-pressed={nu} onClick={() => setNu(!nu)}><span /></button>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>Op het Dag-scherm<br /><span className="mute" style={{ fontSize: 12, fontWeight: 400 }}>Max. {MAX_PIN}; de oudste gaat eraf</span></span>
+        <button className="switch sm" aria-label="Op het Dag-scherm" aria-pressed={nu} onClick={() => setNu(!nu)}><span /></button>
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button className="pill on" style={{ flex: 1, height: 42, opacity: ok ? 1 : 0.5 }} disabled={!ok} onClick={() => onSave({ id: k.id, label: label.trim(), color, steps }, nu)}>Bewaar</button>
@@ -274,7 +273,7 @@ export default function Acties({ d, go }) {
     <>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "0 4px" }}>
         <span className="mute" style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>
-          {indeling ? `${tabNaam("nu")} = ook op het ${tabNaam("nu")}-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Tik op een tegel om hem te starten. Met Indeling kies je wat zichtbaar is en wat ingeklapt."}
+          {indeling ? `Dag = ook op het Dag-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Tik op een tegel om hem te starten. Met Indeling kies je wat zichtbaar is en wat ingeklapt."}
         </span>
         <button className={`pill${indeling ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, flex: "none" }} onClick={() => { setIndeling(!indeling); setEdit(null); }}>{indeling ? "Klaar" : "Indeling"}</button>
       </div>

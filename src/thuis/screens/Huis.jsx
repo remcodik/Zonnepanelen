@@ -89,7 +89,7 @@ export default function Huis({ d, auth, go }) {
       />
       <Device
         name="iPad wandscherm" icon={P.ipad} col="var(--ink)" status={`Woonkamer · accu ${nf(dv.ipad)}%`}
-        tag="Lokaal" tagColor="var(--good)" note="Open deze app op de iPad: liggend toont hij het wandscherm. Een slimme stekker laadt hem alleen tussen 20 en 80%."
+        tag="Lokaal" tagColor="var(--good)" note="Open deze app op de iPad en zet rechtsboven de wandstand aan: dan keert hij vanzelf terug naar Dag. Een slimme stekker laadt hem alleen tussen 20 en 80%."
       />
       <Device
         name="Thermostaat" icon={P.nefit} col="var(--mute)" status="Oude Nefit · niet gekoppeld"

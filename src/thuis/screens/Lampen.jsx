@@ -1,9 +1,8 @@
+// Bediening per lamp en scènes; het scherm zelf is horizon/Licht.jsx.
 import { useEffect, useRef, useState } from "react";
-import FloorPlan from "./FloorPlan.jsx";
 import { SCENES } from "../../../api/_lib/thuis-config.js";
 import { sceneDot } from "../scenes.js";
 import { lampCaps } from "../caps.js";
-export { lampCaps };
 
 const K_MIN = 2200, K_MAX = 6500;
 const COLORS = [
@@ -192,62 +191,3 @@ export function Scenes({ d, scene, setScene }) {
 
 export const countOn = (lamps) => lamps.reduce((a, l) => a + (l.off ? 0 : l.onCount || 0), 0);
 export const countAll = (lamps) => lamps.reduce((a, l) => a + l.entities.length, 0);
-
-// Scènes ingeklapt: één regel met de actieve scène, tik = alle scènes.
-function SceneFold({ d, scene, setScene }) {
-  const [open, setOpen] = useState(false);
-  const all = [...SCENES, ...d.customScenes];
-  const cur = all.find((s) => s.id === scene);
-  return (
-    <div className="card" style={{ padding: "10px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} style={{ display: "flex", alignItems: "center", gap: 10, background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", cursor: "pointer", textAlign: "left" }}>
-        {cur && <span style={{ width: 9, height: 9, borderRadius: 5, background: cur.dot, boxShadow: `0 0 8px ${cur.dot}` }} />}
-        <span style={{ flex: 1, fontSize: 15, fontWeight: 500 }}>Scènes{cur ? <span className="mute"> · {cur.label}</span> : null}</span>
-        <span className="mute" style={{ fontSize: 13 }}>{open ? "Inklappen" : `${all.length} scènes`}</span>
-        <span className="mute" style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }}>▾</span>
-      </button>
-      {open && <Scenes d={d} scene={scene} setScene={(id) => { setScene(id); setOpen(false); }} />}
-    </div>
-  );
-}
-
-export default function Lampen({ d, ipad }) {
-  const [selId, setSel] = useState("eettafel");
-  const [scene, setScene] = useState(null);
-  const lamp = d.lamps.find((l) => l.id === selId);
-  const head = (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-      <span className="mute" style={{ fontSize: 15 }}>
-        <span className="num" style={{ color: "var(--ink)", fontWeight: 600 }}>{countOn(d.lamps)}</span> van {countAll(d.lamps)} lampen aan
-      </span>
-      <button className="pill" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button>
-    </div>
-  );
-  const banner = !d.live && <div className="banner">Voorbeeld: de knoppen werken, maar schakelen nog niets. Zodra Home Assistant gekoppeld is, bedien je hier echt je Hue-lampen.</div>;
-  const plan = (
-    <div className="card" style={{ padding: 10, overflow: "hidden" }}>
-      <FloorPlan lamps={d.lamps} selId={selId} onPick={setSel} maxWidth={ipad ? 720 : 640} maxHeight={ipad ? (window.innerWidth > 1060 ? window.innerHeight - 120 : window.innerHeight * 0.58) : Math.round(window.innerHeight * 0.5)} />
-    </div>
-  );
-  if (ipad)
-    return (
-      <div className="two">
-        <div className="col sticky">{plan}</div>
-        <div className="col">
-          {banner}
-          {head}
-          <Scenes d={d} scene={scene} setScene={setScene} />
-          {lamp && <LampPanel d={d} lamp={lamp} />}
-        </div>
-      </div>
-    );
-  return (
-    <>
-      {banner}
-      {head}
-      <SceneFold d={d} scene={scene} setScene={setScene} />
-      {plan}
-      {lamp && <LampPanel d={d} lamp={lamp} />}
-    </>
-  );
-}
