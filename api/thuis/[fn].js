@@ -14,6 +14,7 @@
 //   /api/thuis/leren   verbruik per apparaat afgeleid uit de sprong in woningverbruik
 //   /api/thuis/widget  alle widgetcijfers (ingelogd of ?t=widgetsleutel)
 //   /api/thuis/afval   afvalkalender Lingewaard (volgende ophaaldag)
+//   /api/thuis/agenda  komende afspraken uit Google Agenda (alleen ingelogd)
 //   /api/thuis/knoppen eigen knoppen + welke acties op Nu staan
 //   /api/thuis/dag     vermogen van vandaag per 5 minuten (zon, net, auto) uit Home Assistant
 //   /api/thuis/roomba  op welke dagen de Roomba deze week al zoog
@@ -34,6 +35,7 @@ import dynamisch from '../_lib/thuis/dynamisch.js';
 import leren from '../_lib/thuis/leren.js';
 import widget, { zonPublic } from '../_lib/thuis/widget.js';
 import afval from '../_lib/thuis/afval.js';
+import agenda from '../_lib/thuis/agenda.js';
 import knoppen from '../_lib/thuis/knoppen.js';
 import dag from '../_lib/thuis/dag.js';
 import roomba from '../_lib/thuis/roomba.js';
@@ -57,7 +59,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, roomba, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, afval, agenda, knoppen, dag, roomba, zon: zonPublic };
 
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];

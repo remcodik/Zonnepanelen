@@ -12,6 +12,7 @@ import NuKort, { flowNote } from "../screens/NuKort.jsx";
 import Vandaag from "../screens/Vandaag.jsx";
 import { zonMelding } from "../screens/ZonJaren.jsx";
 import { BronRegel } from "../screens/Bronnen.jsx";
+import Agenda from "../screens/Agenda.jsx";
 import Acties from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
 import Laden from "../screens/Laden.jsx";
@@ -37,7 +38,7 @@ function AllesVanNu({ d, ctx, go }) {
   return (
     <>
       <NuKort d={d} e={d.energy} s={solar(d)} ex={expectation(d)} pr={prices(d)} tariff={tariff} plan={ctx.plan} rain={rainSummary(d.rain)} go={go} note={flowNote(d.energy, tariff)} />
-      <Vandaag d={d} />
+      <Vandaag d={d} go={go} />
       <BronRegel d={d} go={go} style={{ width: "100%" }} />
     </>
   );
@@ -71,14 +72,14 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   const aan = countOn(d.lamps);
   const tabs = (
     <nav className="hz-tabs" aria-label="Hoofdmenu">
-      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zon" : undefined)} aria-current={k === scherm && route.sub !== "alles" ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
+      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zon" : undefined)} aria-current={k === scherm && !["alles", "agenda"].includes(route.sub) ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
     </nav>
   );
   const fouten = [...d.errors, ...(d.ha.mode === "fout" ? [`Home Assistant: ${d.ha.error}. Je ziet nu voorbeelddata.`] : [])];
   const zonFout = zonMelding(zonAlert(d));
   const soort = `${ipad ? " ipad-hz" : ""}${dwars ? " dwars" : ""}`;
 
-  if (scherm === "nu" && route.sub !== "alles") {
+  if (scherm === "nu" && !["alles", "agenda"].includes(route.sub)) {
     const melding = fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
       : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;
     return (
@@ -90,7 +91,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     );
   }
 
-  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", acties: "Acties" }[scherm];
+  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", acties: "Acties" }[scherm];
   const terug = scherm === "nu" || scherm === "acties" ? () => go("nu") : scherm === "laden" && route.sub === "sessies" ? () => go("laden") : null;
   const kolommen = ipad && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
@@ -110,7 +111,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {scherm === "inzicht" && route.sub === "zon" && zonFout && <div className="banner err">{zonFout}</div>}
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
-          {scherm === "nu" && <AllesVanNu d={d} ctx={ctx} go={go} />}
+          {scherm === "nu" && (route.sub === "agenda" ? <Agenda d={d} now={now} /> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
           {scherm === "acties" && <Acties d={d} go={go} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} />}
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}

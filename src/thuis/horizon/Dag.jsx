@@ -7,6 +7,7 @@ import { tariffFor } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
+import { komende, wanneer } from "../agenda.js";
 import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
@@ -44,7 +45,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
   const [intro, setIntro] = useState(null);
   const minuut = Math.floor(now / 30000);
-  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, ctx.plan, ctx.wk, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, d.agenda, ctx.plan, ctx.wk, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = kies ?? intro ?? D.nu ?? 12;
   const f = D.at(t), v = verdeling(f);
   const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
@@ -149,7 +150,8 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
 
   const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
-  const straks = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events : [])].slice(0, 4);
+  const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
+  const afspraken = d.agenda?.items ? komende(d.agenda.items, now).slice(0, 3) : null;
   const tarief = tariffFor(d.settings?.tariffs, nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const p = D.prijs?.[Math.floor(clamp(t, 0, 23.99))];
@@ -195,6 +197,13 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
             {!straks.length && <b>Niets gepland</b>}
           </button>
         </div>
+        {d.agenda && (
+          <button className="hz-agenda" onClick={() => go("nu", "agenda")}>
+            <span>Agenda{d.agenda.stale || d.agenda.warning ? ", niet bijgewerkt" : ""}</span>
+            {afspraken?.map((x) => <b key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i> {x.title}</b>)}
+            {!afspraken?.length && <b>{d.agenda.none ? "Koppel je Google Agenda" : d.agenda.error ? "Agenda niet bereikbaar" : "Geen afspraken"}</b>}
+          </button>
+        )}
         <div className="hz-flow" ref={flow}>
           <div className="hz-kol">
             <Punt naam="Zon" w={kw(f.pv)} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
