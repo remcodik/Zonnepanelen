@@ -222,3 +222,5 @@
 .hz-kwasten i.kies{box-shadow:none;border:2px dashed var(--mute)}
 @media (max-height:760px) and (orientation:portrait){.hz-kwasten{gap:4px}.hz-kwasten i{width:29px;height:29px}}
 @media (max-width:380px){.hz-klok{font-size:13px;gap:5px}.hz-klok span{font-size:12px}.hz-klok.klok.fout{padding:0 10px}}
+/* iPhone dwars: foutmelding in de bovenste rij, zodat het scherm niet uitloopt */
+.dwars .hz-dag>.hz-fout{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 8px);left:210px;right:190px;width:auto;margin:0;padding:3px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
