@@ -7,6 +7,7 @@ import { getJson, haService } from "./api.js";
 import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } from "../../api/_lib/thuis-config.js";
 import { DEMO_LAMPS, DEMO_SCENES, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
+import { komende } from "./agenda.js";
 import { useScenes } from "./scenes.js";
 import { lampCaps } from "./caps.js";
 
@@ -90,8 +91,15 @@ export function useThuis() {
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   }, []);
 
+  // Google Agenda. Mislukt het, dan blijft de vorige lijst staan met een melding erbij.
+  const loadAgenda = useCallback(async () => {
+    const a = await getJson("/api/thuis/agenda").catch((e) => ({ error: e.message }));
+    setCore((c) => ({ ...c, agenda: a.error && c.agenda?.items ? { ...c.agenda, stale: true, warning: a.error } : a }));
+  }, []);
+
   const loadCore = useCallback(async () => {
     setLoading(true);
+    loadAgenda();
     const names = ["summary", "history", "settings", "forecast", "prices", "rain"];
     const paths = ["/api/enphase/summary", "/api/enphase/history", "/api/settings", "/api/forecast", "/api/prices", "/api/rain"];
     const labels = ["Zon nu", "Historie", "Instellingen", "Zonverwachting", "Stroomprijzen", "Buienradar"];
@@ -110,7 +118,7 @@ export function useThuis() {
     setCore((c) => ({ ...c, ...next }));
     setErrors(errs);
     setLoading(false);
-  }, []);
+  }, [loadAgenda]);
 
   const loadHa = useCallback(async () => {
     try {
@@ -233,6 +241,7 @@ export function useThuis() {
     }
     out.push(mk("prijzen", "Stroomprijzen · EnergyZero", core.prices?.fetched_at, 26 * 60, { err: errMap.prices, has: Boolean(core.prices) }));
     out.push(mk("verwachting", "Zonverwachting · Open-Meteo", core.forecast?.fetched_at, 12 * 60, { err: errMap.forecast, has: Boolean(core.forecast) }));
+    if (core.agenda && !core.agenda.none) out.push(mk("agenda", "Agenda · Google", core.agenda.at, 60, { err: core.agenda.error || core.agenda.warning, has: Boolean(core.agenda.items) }));
     out.push(mk("regen", "Regen · Buienradar", core.rain?.fetched_at, 30, { err: errMap.rain, has: Boolean(core.rain) }));
     return out;
   }, [core, errMap, ha, live, states]);
@@ -402,14 +411,20 @@ export function useThuis() {
     const ak = core.afval?.next;
     if (core.afval?.none) out.afval = { ...out.afval, reason: core.afval.reason };
     if (ak) out.afval = { what: ak.text, days: ak.days, when: ak.when, date: ak.date, soorten: ak.soorten, upcoming: core.afval.upcoming || [], live: true, src: "Afvalwijzer Lingewaard" };
-    if (!live) return { ...out, live: Boolean(ak) };
+    // Google Agenda rechtstreeks: de eerstvolgende afspraak met een tijd die nog moet beginnen.
+    const ga = core.agenda?.items;
+    if (ga) {
+      const x = komende(ga, Date.now()).find((q) => q.time && q.start > Date.now());
+      out.agenda = { title: x?.title ?? "Geen afspraken", start: x ? `${x.date}T${x.time}` : null, live: true };
+    }
+    if (!live) return { ...out, live: Boolean(ak || ga) };
     const a = states[DAILY.agenda], r = states[DAILY.reistijd], f = states[DAILY.afval];
-    if (a?.message) out.agenda = { title: a.message, start: a.start_time, live: true };
+    if (!ga && a?.message) out.agenda = { title: a.message, start: a.start_time, live: true };
     if (r && num(states, DAILY.reistijd) != null) out.reistijd = { min: Math.round(num(states, DAILY.reistijd)), live: true };
     if (!ak && f && f.state && f.state !== "unavailable") out.afval = { what: f.state, days: f.days ?? null, live: true };
     out.live = Boolean(out.agenda.live || out.reistijd.live || out.afval.live);
     return out;
-  }, [live, states, core.afval]);
+  }, [live, states, core.afval, core.agenda]);
 
   const devices = useMemo(() => {
     if (!live) return DEMO_DEVICES;
@@ -444,6 +459,7 @@ export function useThuis() {
 
   return {
     ...core,
+    loadAgenda,
     ...extra,
     sources,
     car,

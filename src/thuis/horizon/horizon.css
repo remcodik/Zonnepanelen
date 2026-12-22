@@ -40,6 +40,10 @@
 .hz-kort span{font-size:13px;color:#B4BDDC}
 .hz-kort b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .hz-kort i,.hz-kort em{font-style:normal;font-weight:500;color:#D5DBF0;white-space:nowrap}
+.hz-agenda{display:flex;flex-direction:column;width:100%;margin-top:6px;border:0;background:none;color:#fff;padding:0;text-align:left;font-size:14px;line-height:20px;cursor:pointer;min-width:0}
+.hz-agenda span{font-size:13px;color:#B4BDDC}
+.hz-agenda b{flex:none;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hz-agenda i{font-style:normal;font-weight:600;font-feature-settings:"tnum";color:#FFC75A}
 .hz-hierna b i{font-feature-settings:"tnum";color:#FFC75A;font-weight:600}
 .hz-flow{display:grid;grid-template-columns:minmax(92px,auto) minmax(60px,1fr) minmax(112px,auto);margin-top:8px;height:clamp(118px,17vh,150px)}
 .hz-kol{display:flex;flex-direction:column;justify-content:space-between}
@@ -156,12 +160,14 @@
 .ipad-hz .hz-tijd{font-size:clamp(84px,14vh,124px)}
 .ipad-hz .hz-meta{font-size:17px;line-height:26px}
 .ipad-hz .hz-kop p{font-size:22px;line-height:29px;min-height:29px;max-width:660px}
-.ipad-hz .hz-onder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto auto;column-gap:44px;row-gap:12px;padding:14px 32px 6px}
+.ipad-hz .hz-onder{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.35fr) minmax(0,.85fr);grid-template-rows:auto auto;column-gap:32px;row-gap:12px;padding:14px 32px 6px}
 .ipad-hz .hz-flow{grid-column:1;grid-row:1/3;height:218px;margin:0}
 .ipad-hz .hz-kort{height:122px;gap:24px}
 .ipad-hz .hz-kort button{font-size:17px;line-height:24px}
 .ipad-hz .hz-kort span{font-size:15px}
-.ipad-hz .hz-pins{margin:0}
+.ipad-hz .hz-agenda{margin:0;grid-column:3;grid-row:1;align-self:start;font-size:17px;line-height:24px}
+.ipad-hz .hz-agenda span{font-size:15px}
+.ipad-hz .hz-pins{margin:0;grid-column:2/4;grid-row:2}
 .ipad-hz .hz-pins .act-tile{font-size:15px;min-height:80px}
 .ipad-hz .hz-punt{height:52px}
 .ipad-hz .hz-punt span{font-size:16px;line-height:20px}
@@ -182,13 +188,15 @@
 .dwars .hz-kop p{grid-column:2;grid-row:1;min-height:0;font-size:16px;line-height:20px;margin:0}
 .dwars .hz-meta{grid-column:3;font-size:13px;line-height:18px}
 .dwars .hz-mid{min-height:90px}
-.dwars .hz-onder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:24px;padding:6px 16px 8px 20px}
+.dwars .hz-onder{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,.8fr);column-gap:18px;padding:6px 16px 8px 20px}
 .dwars .hz-kort{height:42px;margin-bottom:6px}
 .dwars .hz-kort em{display:none}
 .dwars .hz-flow{grid-column:1;grid-row:1/3;height:112px;margin:0}
 .dwars .hz-punt{height:34px}.dwars .hz-punt b{font-size:17px;line-height:19px}
-.dwars .hz-pins{margin:0}.dwars .hz-pins .act-tile{min-height:60px;font-size:12px}
-@media (max-height:700px) and (orientation:portrait){.hz-kop p{font-size:16px;line-height:20px;min-height:40px}.hz-kort{height:42px}.hz-kort em,.hz-kort b:nth-of-type(n+2){display:none}.hz-flow{height:112px}.hz-punt{height:34px}.hz-pins .act-tile{min-height:60px}.hz-tabs button{height:46px}}
+.dwars .hz-agenda{margin:0;grid-column:3;grid-row:1;height:42px;overflow:hidden}
+.dwars .hz-agenda span,.dwars .hz-agenda b:nth-of-type(n+3){display:none}
+.dwars .hz-pins{margin:0;grid-column:2/4;grid-row:2}.dwars .hz-pins .act-tile{min-height:60px;font-size:12px}
+@media (max-height:700px) and (orientation:portrait){.hz-agenda b:nth-of-type(n+3){display:none}.hz-agenda{margin-top:2px}.hz-kop p{font-size:16px;line-height:20px;min-height:40px}.hz-kort{height:42px}.hz-kort em,.hz-kort b:nth-of-type(n+2){display:none}.hz-flow{height:112px}.hz-punt{height:34px}.hz-pins .act-tile{min-height:60px}.hz-tabs button{height:46px}}
 .hz-main .card,.hz-main .tile{border-radius:0!important}
 .hz-main a.pill{display:inline-flex;align-items:center;justify-content:center}
 .hz-main .zuinig-hero>div[aria-hidden]{display:none}

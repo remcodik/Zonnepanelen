@@ -1,6 +1,7 @@
 // Sobere "Vandaag"-kaart: regen (echt, Buienradar), afval, agenda + reistijd.
 import { nf } from "../format.js";
 import { rainSummary } from "../rain.js";
+import { komende, wanneer } from "../agenda.js";
 
 function leaveAt(start, min) {
   const m = /^(\d{1,2}):(\d{2})/.exec(start?.includes("T") ? start.split("T")[1] : start || "");
@@ -8,6 +9,8 @@ function leaveAt(start, min) {
   const t = Number(m[1]) * 60 + Number(m[2]) - min - 5;
   return `${String(Math.floor(((t + 1440) % 1440) / 60)).padStart(2, "0")}:${String(((t % 60) + 60) % 60).padStart(2, "0")}`;
 }
+
+export const afspraakTijd = (a) => (a.start?.includes("T") ? a.start.split("T")[1].slice(0, 5) : a.start || "");
 
 const afvalText = (a) => (a.days === 0 ? `Vandaag ${a.what}` : a.days === 1 ? `Morgen ${a.what} aan de weg` : a.days != null ? `${a.what} over ${a.days} dagen` : a.what);
 
@@ -24,9 +27,10 @@ function Row({ k, v, demo, children }) {
   );
 }
 
-export default function Vandaag({ d }) {
+export default function Vandaag({ d, go }) {
   const r = rainSummary(d.rain);
   const { agenda, reistijd, afval } = d.daily;
+  const lijst = d.agenda?.items ? komende(d.agenda.items, Date.now()).slice(0, 4) : null;
   const leave = leaveAt(agenda.start, reistijd.min);
   return (
     <div className="card" style={{ padding: "6px 20px" }}>
@@ -40,7 +44,9 @@ export default function Vandaag({ d }) {
         )}
       </Row>
       <Row k="Afval" v={afvalText(afval)} demo={!afval.live} />
-      <Row k="Agenda" v={`${agenda.start?.includes("T") ? agenda.start.split("T")[1].slice(0, 5) : agenda.start} ${agenda.title}`} demo={!agenda.live} />
+      <Row k="Agenda" v={lijst ? (lijst.length ? lijst.map((x) => <span key={`${x.start}${x.title}`} className="ag-regel"><span className="num mute">{wanneer(x, Date.now())}</span> {x.title}</span>) : "Geen afspraken") : `${afspraakTijd(agenda)} ${agenda.title}`} demo={!agenda.live}>
+        {go && <button className="act-link" onClick={() => go("nu", "agenda")}>{d.agenda?.none ? "Koppelen" : "Alles"}</button>}
+      </Row>
       <Row k="Reistijd" v={`${nf(reistijd.min)} min naar werk${leave ? ` · vertrek ${leave}` : ""}`} demo={!reistijd.live} />
     </div>
   );

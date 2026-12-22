@@ -12,6 +12,7 @@ import Wand from "./screens/Wand.jsx";
 import Sessies from "./screens/Sessies.jsx";
 import Instellingen from "./screens/Instellingen.jsx";
 import Acties from "./screens/Acties.jsx";
+import Agenda from "./screens/Agenda.jsx";
 import Horizon from "./horizon/Horizon.jsx";
 import { ontwerp, kiesOntwerp } from "./ontwerp.js";
 
@@ -84,7 +85,7 @@ export default function App({ auth }) {
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
   const SET_T = { menu: "Instellingen", tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status" };
-  const title = route.screen === "instellingen" ? SET_T[route.sub] || "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : route.screen === "acties" ? "Acties" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
+  const title = route.screen === "instellingen" ? SET_T[route.sub] || "Instellingen" : route.screen === "laden" && route.sub === "sessies" ? "Laadsessies" : route.screen === "acties" ? "Acties" : route.screen === "nu" && route.sub === "agenda" ? "Agenda" : TABS.find(([k]) => k === route.screen)?.[1] || "Nu";
   const toggleTheme = () => {
     localStorage.setItem("thuis:theme", dark ? "light" : "dark");
     applyTheme();
@@ -106,7 +107,7 @@ export default function App({ auth }) {
         </div>
       ))}
       {d.ha.mode === "fout" && <div className="banner err">Home Assistant: {d.ha.error}. Ik laat voorbeelddata zien.</div>}
-      {route.screen === "nu" && (ipad ? <Wand d={d} now={now} /> : <Nu d={d} go={go} />)}
+      {route.screen === "nu" && (route.sub === "agenda" ? <Agenda d={d} now={now} /> : ipad ? <Wand d={d} now={now} /> : <Nu d={d} go={go} />)}
       {route.screen === "lampen" && <Lampen d={d} ipad={ipad} />}
       {route.screen === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
       {route.screen === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <Laden d={d} ipad={ipad} go={go} />)}
@@ -166,7 +167,7 @@ export default function App({ auth }) {
           </div>
         </aside>
         <main className="ipad-main">
-          {route.screen !== "nu" && <h1 className="ipad-title">{title}</h1>}
+          {(route.screen !== "nu" || route.sub === "agenda") && <h1 className="ipad-title">{title}</h1>}
           <div className={cols ? "stack cols" : "stack"}>{screen}</div>
         </main>
         {d.toast && <div className="toast">{d.toast}</div>}

@@ -34,9 +34,10 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Stroomprijs per uur, goedkoopste uren | EPEX via EnergyZero | echt |
 | Zonverwachting per dag en per uur | Open-Meteo, geijkt op eigen opbrengst | echt |
 | Regen komende 2 uur | Buienradar (`/api/rain`) | echt |
+| Agenda, komende 14 dagen | Google Agenda, geheim iCal-adres (`/api/thuis/agenda`) | echt zodra `AGENDA_ICAL_URL` in Vercel staat |
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
-| Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, agenda, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
+| Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
 | Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik) | HA-historie | voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
 
@@ -99,6 +100,15 @@ elke entity die de app verwacht. De entity-namen in `api/_lib/thuis-config.js` z
 HA een naam niet, kies dan in het scherm de juiste uit de voorgestelde HA-entities. De koppeling
 staat in Redis (`thuis:entitymap`); de app blijft intern de vaste namen gebruiken en vertaalt bij
 lezen (`/api/thuis/state`) en bedienen (`/api/thuis/service`). Koppelen kan alleen ingelogd.
+
+## Google Agenda
+Rechtstreeks via het geheime iCal-adres, alleen lezen, zonder Home Assistant of OAuth.
+1. Google Agenda op de laptop > tandwiel > Instellingen > je agenda > Agenda integreren > "Geheim adres in iCal-indeling".
+2. Vercel (Production): `AGENDA_ICAL_URL`. Meerdere agenda's: adressen met een spatie ertussen. Daarna opnieuw deployen.
+- Het adres is een geheim en komt nooit in een antwoord of foutmelding. Gelekt: in Google op "Resetten" klikken.
+- Zonder `APP_PASSWORD` geeft de route geen afspraken. Cache 10 minuten in Redis (`agenda:v1`).
+- Herhalingen, uitzonderingen en tijdzones: `api/_lib/agenda.js` (bibliotheek `ical.js`). Afgewezen en geannuleerde afspraken vallen weg.
+- Dag toont de eerste drie; `#nu/agenda` toont twee weken. "Verberg" geldt per titel, op alle toestellen (Redis `agenda:verborgen`).
 
 ## Wekker (iPhone Opdrachten)
 

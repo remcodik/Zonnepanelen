@@ -157,6 +157,8 @@ function events(d, ctx, { date, offset, sun, laad }) {
     const r = rainSummary(d.rain);
     if (r?.start) add(uur(r.start), "Regen", r.text, ["nu", "alles"]);
   }
+  // Afspraken: stip op de horizon en een zin bij het slepen. De lijst zelf staat onder "Agenda".
+  for (const x of d.agenda?.items || []) if (x.time && x.date === date && !x.hidden) ev.push({ t: uur(x.time), kort: x.title, zin: `${x.title} om ${x.time}${x.place ? `, ${x.place.split(",")[0]}` : ""}.`, go: ["nu", "agenda"], agenda: true });
   return ev.sort((x, y) => x.t - y.t);
 }
 

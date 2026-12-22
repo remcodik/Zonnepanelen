@@ -1,3 +1,5 @@
+import { komende, wanneer } from "../agenda.js";
+import { afspraakTijd } from "./Vandaag.jsx";
 import { NuTegels } from "./NuKort.jsx";
 import { tariffFor } from "../../calc.js";
 // Wandscherm (iPad aan de muur, /thuis/#wand): vier tegels per onderwerp.
@@ -85,6 +87,7 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
   const r = rainSummary(d.rain);
   const { agenda, reistijd, afval } = d.daily;
   const wk = ctx.wk;
+  const lijst = d.agenda?.items ? komende(d.agenda.items, now) : null;
   const lamp = d.lamps.find((l) => l.id === selId);
   const importing = (e.net ?? 0) > 0;
   const open = (v, id = null) => { setView(v); setSel(id); setTouch((x) => x + 1); };
@@ -148,7 +151,8 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
         </Tile>
 
         <Tile cls="wv-morgen" tag="📅 Agenda" onOpen={() => open("agenda")}>
-          <div className="wv-vrow"><span>Agenda</span><b>{agenda.start?.includes("T") ? agenda.start.split("T")[1].slice(0, 5) : agenda.start} {agenda.title}</b></div>
+          {lijst ? (lijst.length ? lijst.slice(0, short ? 1 : 3).map((x) => <div key={`${x.start}${x.title}`} className="wv-vrow"><span>{wanneer(x, now)}</span><b>{x.title}</b></div>) : <div className="wv-vrow"><span>Agenda</span><b>Geen afspraken</b></div>)
+            : <div className="wv-vrow"><span>Agenda</span><b>{afspraakTijd(agenda)} {agenda.title}</b></div>}
           <div className="wv-vrow"><span>Reistijd</span><b>{nf(reistijd.min)} min{wk ? ` · vertrek ${wk.depart}` : ""}</b></div>
           <div className="wv-vrow"><span>Laden klaar</span><b>{wk?.ready || time(ctx.readyBy)}</b></div>
           <div className="wv-vrow"><span>Afval</span><b>{afvalText(afval)}</b></div>
@@ -222,12 +226,13 @@ export default function WandFull({ d, now, onExit, ctx, pr, s }) {
     );
   if (view === "agenda")
     sheet = (
-      <Sheet tag="📅 Agenda · morgen" cls="wv-morgen" now={now} onBack={back}>
+      <Sheet tag="📅 Agenda" cls="wv-morgen" now={now} onBack={back}>
         <div className="wv-body" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
           <div className="wv-col">
             <div className="wv-panel" style={{ gap: 4 }}>
-              <span className="mute" style={{ fontSize: 12 }}>Eerstvolgende afspraak{agenda.live ? "" : " · voorbeeld"}</span>
-              <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-.02em" }}>{agenda.start?.includes("T") ? agenda.start.split("T")[1].slice(0, 5) : agenda.start} {agenda.title}</span>
+              <span className="mute" style={{ fontSize: 12 }}>{lijst ? "Komende afspraken" : `Eerstvolgende afspraak${agenda.live ? "" : " · voorbeeld"}`}</span>
+              {lijst?.length ? lijst.slice(0, short ? 3 : 6).map((x) => <div key={`${x.start}${x.title}`} className="wv-vrow" style={{ fontSize: 17 }}><span>{wanneer(x, now)}</span><b>{x.title}</b></div>)
+                : <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-.02em" }}>{afspraakTijd(agenda)} {agenda.title}</span>}
             </div>
             {wk && (
               <div className="wv-steps">

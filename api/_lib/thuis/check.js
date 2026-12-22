@@ -7,6 +7,7 @@ import { sourceGroups, allEntities } from '../thuis-config.js';
 import { getMap, setMapping, toActual } from '../entitymap.js';
 import { getRoute } from '../route.js';
 import { getSettings } from '../settings.js';
+import { agendaConfigured } from '../agenda.js';
 
 const env = (k) => Boolean(process.env[k]);
 const STOP = new Set(['hue', 'light', 'lamp', 'sensor', 'switch', 'the', 'de', 'het']);
@@ -54,6 +55,7 @@ export default async function check(req, res) {
       { key: 'ha', label: 'Home Assistant bereikbaar', ok: false, how: 'Nabu Casa of Tailscale Funnel aan, dan HA_URL en HA_TOKEN (long-lived token) in Vercel.' },
       { key: 'google', label: 'Google rijtijd', ok: env('GOOGLE_MAPS_API_KEY') && Boolean(route.home), how: 'GOOGLE_MAPS_API_KEY in Vercel (Routes API + Places API New) en je thuisadres op /#instellingen.' , detail: [env('GOOGLE_MAPS_API_KEY') ? null : 'sleutel ontbreekt', route.home ? null : 'thuisadres ontbreekt'].filter(Boolean).join(', ') },
       { key: 'basis', label: 'Zon, prijzen en tarieven', ok: env('ENPHASE_REFRESH_TOKEN') && Boolean(settings.place) && t.length > 0, how: 'Werkt al: Enphase, woonplaats en tarieven.', detail: [settings.place ? null : 'woonplaats ontbreekt', t.length ? null : 'tarieven ontbreken', t.at(-1)?.gas == null ? 'gasprijs nog leeg' : null].filter(Boolean).join(', ') },
+      { key: 'agenda', label: 'Google Agenda', ok: agendaConfigured(), how: 'Google Agenda (laptop) > Instellingen > je agenda > Agenda integreren > Geheim adres in iCal-indeling. Zet dat in Vercel (Production) als AGENDA_ICAL_URL en deploy opnieuw. Meer agenda\'s: spatie ertussen.' },
       { key: 'meldingen', label: 'Meldingen (ntfy)', ok: env('NTFY_TOPIC'), how: 'NTFY_TOPIC in Vercel + ntfy-app op iPhone.' },
     ];
     let all = null, haError = null;
