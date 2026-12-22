@@ -1,5 +1,5 @@
 // Kleine fetch-hulpen. De toegangssleutel (APP_ACCESS_KEY) wordt eenmalig via
-// ?key=... meegegeven en daarna onthouden, net als op het oude dashboard.
+// ?key=... meegegeven en daarna onthouden.
 export function appKey() {
   const fromUrl = new URLSearchParams(location.search).get("key");
   if (fromUrl) {

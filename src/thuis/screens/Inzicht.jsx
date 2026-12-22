@@ -5,6 +5,7 @@ import { kwh, euro, hh, dayLabel } from "../format.js";
 import { P, Icon } from "../icons.jsx";
 import Verbanden from "./Verbanden.jsx";
 import { Panelen, ZonWaarde } from "./ZonExtra.jsx";
+import { Jaren, Maanden } from "./ZonJaren.jsx";
 import Zuinig from "./Zuinig.jsx";
 import Dynamisch from "./Dynamisch.jsx";
 import { DeltaBar, DeltaChip, PriceRange } from "../viz.jsx";
@@ -23,6 +24,8 @@ function Zon({ d }) {
   const series = useMemo(() => solarSeries(s, period), [s, period]);
   return (
     <>
+      <Jaren s={s} />
+      <Maanden s={s} tariffs={d.settings?.tariffs} />
       <div className="card" style={{ padding: "22px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ marginBottom: 18 }}>
           <DeltaBar big label={`${s.year} tot nu`} pct={diff} better="higher" base={`${s.prevYear} op dezelfde dag`} />
@@ -93,6 +96,10 @@ function Zon({ d }) {
           </span>
         </div>
       </div>
+      <a className="zj-enphase" href="https://enphase.com" target="_blank" rel="noreferrer">
+        <img src="https://enphase.com/themes/custom/smalcode/dist/images/logo-white.svg" alt="Enphase" height="16" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+        Powered by Enphase
+      </a>
     </>
   );
 }

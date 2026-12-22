@@ -1,4 +1,8 @@
 {
+  "redirects": [
+    { "source": "/", "destination": "/thuis/", "permanent": false },
+    { "source": "/index.html", "destination": "/thuis/", "permanent": false }
+  ],
   "crons": [
     { "path": "/api/enphase/cron", "schedule": "0 4 * * *" },
     { "path": "/api/avond", "schedule": "0 18 * * *" }
