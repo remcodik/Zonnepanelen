@@ -142,6 +142,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen }) {
       <div className="hz-kop" style={{ color: ink }}>
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">
+          <span className="hz-datum">{new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
           {live || intro != null ? <span><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</span> : <><button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button><span>{SOORT[f.kind]}</span></>}
           {p != null && <button onClick={() => go("inzicht", "prijzen")}>Beursprijs {Math.round(p * 100)} cent</button>}
         </div>

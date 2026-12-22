@@ -5,7 +5,7 @@ import { Scenes, LampPanel, countOn, countAll } from "../screens/Lampen.jsx";
 import { lampCaps } from "../caps.js";
 import { hx, rgb, scherp } from "./kleur.js";
 
-// Maten in mm, zelfde tekening als screens/plan.svg.txt.
+// Maten in mm, zelfde tekening als docs/plattegrond.svg.txt.
 const FULL = { x: -600, y: 150, w: 11500, h: 14900 };
 const VAK = { x: -330, y: -200, w: 8200, h: 14300 };
 const HUIS = [[0, 1720], [5000, 1720], [5000, 0], [7140, 0], [7140, 10750], [5700, 10750], [5700, 13480], [4190, 13480], [4190, 13900], [0, 13900]];
@@ -17,7 +17,8 @@ const SPOTS = {
   spots_c: [[1550, 7950], [1550, 8400], [3000, 8400], [3000, 7950]],
 };
 const BUITEN = new Set(["achter_l", "achter_r", "voordeur"]);
-const KWASTEN = [["Uit", null], ["Warm", "#FFC27A", 2700], ["Helder", "#FFF1DC", 4500], ["Gloed", "#FF8A4C"], ["Paars", "#A27BFF"], ["Blauw", "#5AA9FF"], ["Groen", "#5FE0A0"]];
+const KIES = "Kies";
+const KWASTEN = [[KIES], ["Uit", null], ["Warm", "#FFC27A", 2700], ["Helder", "#FFF1DC", 4500], ["Gloed", "#FF8A4C"], ["Paars", "#A27BFF"], ["Blauw", "#5AA9FF"], ["Groen", "#5FE0A0"]];
 
 const punten = (lamps) => lamps.flatMap((l) => l.members.map((m, i) => {
   const [x, y] = SPOTS[l.id]?.[i] || [FULL.x + (l.x / 100) * FULL.w, FULL.y + (l.y / 100) * FULL.h];
@@ -69,7 +70,7 @@ function teken(el, w, list, sel, donker) {
 }
 
 export default function Licht({ d, dark, ipad }) {
-  const [kwast, setKwast] = useState(1);
+  const [kwast, setKwast] = useState(2);
   const [bri, setBri] = useState(70);
   const [sel, setSel] = useState("eettafel");
   const [scene, setScene] = useState(null);
@@ -93,7 +94,8 @@ export default function Licht({ d, dark, ipad }) {
     streek.current.add(hit.id);
     setSel(hit.lamp.id);
     if (hit.off) return setTip(`${hit.lamp.name} is niet bereikbaar. Staat de wandschakelaar uit?`);
-    const [, c, kelvin] = KWASTEN[kwast], caps = lampCaps(hit.lamp);
+    const [naam, c, kelvin] = KWASTEN[kwast], caps = lampCaps(hit.lamp);
+    if (naam === KIES) return setTip(`${hit.lamp.name} gekozen. Je stelt hem hieronder precies in.`);
     const patch = !c ? { on: false } : { on: true, ...(caps.dim ? { bri } : {}), ...(kelvin && caps.ct ? { kelvin } : caps.color ? { c } : {}) };
     // Nog een keer tikken met dezelfde kleur doet de lamp uit.
     const zelfde = eerste && hit.on && c && (!caps.dim || Math.abs(hit.bri - bri) < 3) && (!caps.color || (kelvin ? hit.kelvin === kelvin : hit.c.toUpperCase() === c));
@@ -113,7 +115,7 @@ export default function Licht({ d, dark, ipad }) {
       </div>
       <div className="hz-kwasten" role="group" aria-label="Kleur om mee te vegen">
         {KWASTEN.map(([n, c], i) => (
-          <button key={n} aria-pressed={i === kwast} onClick={() => setKwast(i)}><i style={c ? { background: c } : null} className={c ? "" : "uit"} />{n}</button>
+          <button key={n} aria-pressed={i === kwast} onClick={() => setKwast(i)}><i style={c ? { background: c } : null} className={c ? "" : n === KIES ? "kies" : "uit"} />{n}</button>
         ))}
       </div>
     </div>
