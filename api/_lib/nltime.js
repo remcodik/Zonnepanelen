@@ -31,3 +31,13 @@ export const prevMonth = (ym) => {
 export function monthRange(ym) {
   return [nlMidnightUtc(`${ym}-01`).getTime(), nlMidnightUtc(`${nextMonth(ym)}-01`).getTime()];
 }
+
+// NL-tijd (YYYY-MM-DD + HH:MM) naar ms, met zomer-/wintertijd.
+export function nlTs(date, hhmm) {
+  for (const off of [1, 2]) {
+    const ts = Date.parse(`${date}T${hhmm}:00Z`) - off * 3600000;
+    const h = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(ts);
+    if (Number(h) === Number(hhmm.slice(0, 2))) return ts;
+  }
+  return Date.parse(`${date}T${hhmm}:00Z`);
+}

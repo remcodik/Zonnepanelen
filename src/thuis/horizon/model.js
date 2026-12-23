@@ -150,9 +150,12 @@ function events(d, ctx, { date, offset, sun, laad }) {
     if (nlDate(plan.first) === date) add(laad[0].van, "Laden (advies)", `Advies: laat de auto dan laden, ${plan.sunShare > 50 ? "vooral op je eigen zon" : "van het net"}. De app start dit niet zelf.`, ["laden"]);
     if (nlDate(plan.readyAt) === date) add(laad.at(-1).tot, `Op ${Math.round(plan.finalSoc)}% (advies)`, `Volg je het laadadvies, dan zit de auto nu op ${Math.round(plan.finalSoc)}%.`, ["laden"]);
   }
+  // "Wekker" alleen als hij echt aan staat in Klok; anders heet het berekende moment "Opstaan".
+  const echt = ["ok", "laat"].includes(ctx?.klok?.verdict) ? ctx.klok.next : null;
+  if (echt?.date === date) add(uur(echt.hm), "Wekker", `Je wekker gaat om ${echt.hm}.`, ["instellingen", "werk"]);
   const w = ctx?.wk;
   if (w && w.date === date) {
-    add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Wekker", null, ["laden"]);
+    if (echt?.date !== date) add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Opstaan", null, ["laden"]);
     add(uur(w.depart), "Vertrek", `Tijd om te gaan, dan ben je om ${w.arrive} bij ${w.dest?.name || "je werk"}.`, ["laden"]);
   }
   const a = d.daily?.afval;
