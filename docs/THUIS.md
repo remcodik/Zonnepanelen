@@ -201,8 +201,17 @@ Knoppen "Limiet 80%", "Limiet 100%" (number.set_value op de Škoda-laadlimiet) e
 ## Verbruik: huis en auto apart
 
 De meter ziet huis en laadpaal samen. `api/_lib/verbruik.js` rekent per uur `huis = zon + afname - teruglevering - auto`.
-De auto komt uit, in deze volgorde: ingelezen laadsessies, het vermogen van de laadpaal, of herkenning:
-zon + net piekt boven 9,5 kW, het uur ligt minstens 2 kWh boven normaal en de accu van de auto liep niet
-aantoonbaar gelijk. Dan is de auto het verschil met het normale huisverbruik van dat klokuur ("geschat").
+De auto komt uit, in deze volgorde:
+
+1. ingelezen laadsessies ("gemeten");
+2. het vermogen van de laadpaal ("gemeten");
+3. het laadvermogen dat de Škoda-koppeling meldt (elke 5 minuten), als de meter minstens de helft ervan ook ziet;
+   anders laadt de auto ergens anders ("geschat");
+4. herkenning zonder gemeld vermogen ("geschat"): de accu liep op en het huis vroeg meer dan normaal, met de
+   stijging van de accu als maximum; of zon + net piekte boven 9,5 kW terwijl de accu niet aantoonbaar gelijk bleef.
+
+Er is dus geen vast laadvermogen aangenomen: 1 fase, 3 fasen en terugregelen bij een volle accu tellen mee.
+Niet herkend wordt voorverwarmen aan de kabel zonder dat de accu oploopt; dat telt bij het huis.
+De sensor voor het laadvermogen koppelt de app zelf (`vindLaadvermogen`). "Laadt nu" gebruikt dezelfde regels (`laadNu`).
 Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
 en blijven bewaard als Home Assistant opnieuw begint.

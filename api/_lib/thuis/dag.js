@@ -5,7 +5,8 @@
 import { sendError } from '../enphase.js';
 import { requireRead, loginRequired } from '../auth.js';
 import { haConfigured, haStatistics } from '../ha.js';
-import { POWER } from '../thuis-config.js';
+import { POWER, DEVICES } from '../thuis-config.js';
+import { laadNu } from '../verbruik.js';
 import { nlParts, nlMidnightUtc } from '../nltime.js';
 
 const STEP = 5;
@@ -27,9 +28,11 @@ export default async function handler(req, res) {
   try {
     const now = Date.now();
     const start = nlMidnightUtc(nlParts(now).date).getTime();
-    const ids = [POWER.zon, POWER.net, POWER.auto];
+    const ids = [POWER.zon, POWER.net, POWER.auto, DEVICES.skoda.power];
     const st = await haStatistics(ids, start, now, { period: '5minute', type: 'mean', units: { power: 'W' } });
-    const [zon, net, auto] = ids.map((e) => toSlots(st[e], start, now));
+    const [zon, net, paal, gemeld] = ids.map((e) => toSlots(st[e], start, now));
+    // Geen paalmeting: het vermogen dat de auto meldt, zolang de meter het ook ziet (anders laadt hij elders).
+    const auto = paal.some((w) => w != null) ? paal : gemeld.map((w, i) => (w == null || net[i] == null ? null : laadNu({ totaal: (zon[i] ?? 0) + net[i], laadW: w }).w));
     return res.status(200).json({ mode: 'live', start, step: STEP, zon, net, auto });
   } catch (err) {
     return sendError(res, err);
