@@ -3,7 +3,7 @@
 import { sendError, HttpError } from '../enphase.js';
 import { requireRead, requireControl, loginRequired } from '../auth.js';
 import { haConfigured, haFetch } from '../ha.js';
-import { sourceGroups, allEntities } from '../thuis-config.js';
+import { sourceGroups, allEntities, HINTS } from '../thuis-config.js';
 import { getMap, setMapping, toActual } from '../entitymap.js';
 import { getRoute } from '../route.js';
 import { getSettings } from '../settings.js';
@@ -13,14 +13,15 @@ const STOP = new Set(['hue', 'light', 'lamp', 'sensor', 'switch', 'the', 'de', '
 const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w));
 
 // Beste kandidaten uit HA: zelfde domein, meeste overlap met naam en label.
-function candidates(all, canon, label, taken) {
+export function candidates(all, canon, label, taken) {
   const dom = canon.split('.')[0];
   const want = new Set([...words(canon.split('.')[1]), ...words(label)]);
   return all
     .filter((s) => s.entity_id.startsWith(`${dom}.`) && !taken.has(s.entity_id))
     .map((s) => {
       const have = [...words(s.entity_id.split('.')[1]), ...words(s.attributes?.friendly_name)];
-      const score = have.reduce((n, w) => n + (want.has(w) ? 2 : [...want].some((x) => x.length > 3 && (w.includes(x) || x.includes(w))) ? 1 : 0), 0);
+      const score = have.reduce((n, w) => n + (want.has(w) ? 2 : [...want].some((x) => x.length > 3 && (w.includes(x) || x.includes(w))) ? 1 : 0), 0)
+        + (HINTS[canon]?.test(s.entity_id) || HINTS[canon]?.test(s.attributes?.friendly_name || '') ? 100 : 0);
       return { id: s.entity_id, name: s.attributes?.friendly_name || '', score };
     })
     .filter((c) => c.score > 0)

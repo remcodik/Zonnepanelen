@@ -50,6 +50,10 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 4. Entity-namen controleren in `api/_lib/thuis-config.js`. Dat is het enige
    bestand met HA-namen; de server leest en schakelt alleen wat daar staat.
 
+Zon en net mogen rechtstreeks aan de Envoy- en HomeWizard-sensor gekoppeld worden (Huis > Aansluiten); `packages/bronnen.yaml`
+is daarvoor niet nodig. kW wordt omgerekend naar W, en de app rekent het huisverbruik zelf uit (zon + net - auto).
+Gebruik voor `HA_TOKEN` een aparte HA-gebruiker zonder beheerdersrechten.
+
 `GET /api/thuis/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
 `POST /api/thuis/service` schakelt alleen ingelogd, en alleen toegestane acties op
 entiteiten uit de config. Alle Thuis-endpoints zitten in één functie
