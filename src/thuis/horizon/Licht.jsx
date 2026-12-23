@@ -1,7 +1,8 @@
 // Licht: kies onderaan een kleur en veeg over de lampen op de plattegrond. Het licht valt
 // zoals in huis: het stopt bij de muren. De laatst aangeraakte lamp kun je eronder precies instellen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Scenes, LampPanel, countOn, countAll, useLive } from "../screens/Lampen.jsx";
+import { Scenes, SceneBeheer, LampPanel, countOn, countAll, useLive } from "../screens/Lampen.jsx";
+import { TabActies } from "../screens/Acties.jsx";
 import { lampCaps } from "../caps.js";
 import { hx, rgb, scherp } from "./kleur.js";
 
@@ -69,7 +70,9 @@ function teken(el, w, list, sel, donker) {
   }
 }
 
-export default function Licht({ d, dark, ipad }) {
+export default function Licht({ d, dark, ipad, go, ctx, beheer: beheer0 = false }) {
+  const [beheer, setBeheer] = useState(beheer0);
+  const fav = d.scenes.filter((s) => s.fav && !s.verborgen);
   const [kwast, setKwast] = useState(2);
   const [bri, setBri] = useState(70);
   const [sel, setSel] = useState("eettafel");
@@ -130,9 +133,14 @@ export default function Licht({ d, dark, ipad }) {
     <>
       <label className="hz-bri"><span>{briLabel}</span><input className="rng" type="range" min="1" max="100" disabled={vast} value={Math.max(1, stand)} onChange={(e) => (kies ? setLampBri : setBri)(+e.target.value)} style={{ "--p": `${stand}%`, "--fill": "var(--sunf)", opacity: vast ? 0.4 : 1 }} /><b>{vast ? "" : kies && !lamp.on && !lampBri ? "uit" : `${stand}%`}</b></label>
       {!d.live && <p className="note">Voorbeeld: de lampen reageren hier, maar thuis gebeurt nog niets tot de Pi draait.</p>}
-      <section className="hz-sec">
-        <div className="hz-sh"><h2>Scènes</h2><button className="act-link" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button></div>
-        <Scenes d={d} scene={scene} setScene={setScene} />
+      <section className="hz-sec" id="sc-beheer">
+        <div className="hz-sh"><h2>{beheer ? "Scènes beheren" : "Alle scènes"}</h2>
+          <span style={{ display: "flex", gap: 16 }}>
+            {!beheer && <button className="act-link" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button>}
+            <button className="act-link" aria-pressed={beheer} onClick={() => setBeheer(!beheer)}>{beheer ? "Klaar" : "Beheer"}</button>
+          </span>
+        </div>
+        {beheer ? <SceneBeheer d={d} /> : <Scenes d={d} scene={scene} setScene={setScene} onBeheer={() => setBeheer(true)} />}
       </section>
       <section className="hz-sec">
         <div className="hz-sh"><h2>Eén lamp precies instellen</h2></div>
@@ -143,7 +151,16 @@ export default function Licht({ d, dark, ipad }) {
       </section>
     </>
   );
+  // Favorieten: scènes met ★ plus acties die je bovenaan Licht zette (Acties > Indeling).
+  const favs = (fav.length > 0 || null) && (
+    <TabActies d={d} go={go} ctx={ctx} tab="licht" titel="Favorieten" compact kies={{ t: "Beheer", go: () => { setBeheer(true); setTimeout(() => document.getElementById("sc-beheer")?.scrollIntoView({ behavior: "smooth" }), 50); } }}
+      voor={fav.map((s) => (
+        <button key={s.id} className="scene-chip" aria-pressed={s.id === scene} onClick={() => { setScene(s.id); d.runScene(s.id); }}>
+          <span className="sc-dot" style={{ width: 10, height: 10, background: s.dot, boxShadow: `0 0 8px ${s.dot}` }} />{s.label}
+        </button>
+      ))} />
+  );
   const kop = <p className="hz-zin" aria-live="polite">{tip || (aan ? `${aan} van ${countAll(d.lamps)} lampen aan. Kies een kleur en veeg over de lampen.` : "Alles is uit. Kies een kleur en tik een lamp aan.")}</p>;
-  if (ipad) return <div className="hz-twee"><div>{kop}{plan}</div><div>{rest}</div></div>;
-  return <>{kop}{plan}{rest}</>;
+  if (ipad) return <div className="hz-twee"><div>{kop}{plan}</div><div>{favs}{rest}</div></div>;
+  return <>{kop}{favs}{plan}{rest}</>;
 }

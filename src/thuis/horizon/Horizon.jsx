@@ -12,7 +12,7 @@ import NuKort, { flowNote } from "../screens/NuKort.jsx";
 import Vandaag from "../screens/Vandaag.jsx";
 import { zonMelding } from "../screens/ZonJaren.jsx";
 import { BronRegel } from "../screens/Bronnen.jsx";
-import Acties from "../screens/Acties.jsx";
+import Acties, { TabActies } from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
 import Laden from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
@@ -111,10 +111,11 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
           {scherm === "nu" && <AllesVanNu d={d} ctx={ctx} go={go} />}
-          {scherm === "acties" && <Acties d={d} go={go} ctx={ctx} />}
-          {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} />}
-          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
+          {scherm === "acties" && <Acties key={route.sub || "-"} d={d} go={go} ctx={ctx} sub={route.sub} />}
+          {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
+          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><TabActies d={d} go={go} ctx={ctx} tab="auto" /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} />}
+          {scherm === "huis" && <TabActies d={d} go={go} ctx={ctx} tab="huis" />}
           {scherm === "huis" && <Huis d={d} auth={auth} go={go} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>

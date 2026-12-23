@@ -79,7 +79,8 @@ export function useThuis() {
   const [demoEnt, setDemoEnt] = useState(demoEntities);
   const [override, setOverride] = useState({}); // optimistisch, tot de volgende HA-poll
   const [demoRules, setDemoRules] = useState({});
-  const { customScenes, saveScene, deleteScene } = useScenes();
+  const sc = useScenes();
+  const { customScenes } = sc;
   const [toast, setToast] = useState(null);
   const [errMap, setErrMap] = useState({});
   const toastTimer = useRef();
@@ -319,12 +320,14 @@ export function useThuis() {
   // Vaste scènes (thuis-config.js) en eigen scènes (opgeslagen per entity): de app zet zelf de lampen.
   const runScene = useCallback(
     (sceneId) => {
+      // Eigen scène of vaste scène met vastgelegde lampen: precies die stand. Anders de standaard.
       const custom = customScenes.find((x) => x.id === sceneId);
-      if (custom) return applyTargets(custom.lights, custom.label);
+      if (custom && Object.keys(custom.lights || {}).length) return applyTargets(custom.lights, custom.label);
       const scene = SCENES.find((s) => s.id === sceneId);
-      return applyTargets(sceneTargets(scene, ent), scene.label);
+      if (!scene) return say("Deze scène bestaat niet meer");
+      return applyTargets(sceneTargets(scene, ent), custom?.label || scene.label);
     },
-    [applyTargets, customScenes, ent],
+    [applyTargets, customScenes, ent, say],
   );
 
   // Huidige stand vastleggen als eigen scène.
@@ -487,8 +490,12 @@ export function useThuis() {
     runScene,
     snapshot,
     customScenes,
-    saveScene,
-    deleteScene,
+    scenes: sc.scenes,
+    saveScene: sc.saveScene,
+    deleteScene: sc.deleteScene,
+    patchScene: sc.patchScene,
+    resetScene: sc.resetScene,
+    moveScene: sc.moveScene,
     rules,
     toggleRule,
     reload: () => {
