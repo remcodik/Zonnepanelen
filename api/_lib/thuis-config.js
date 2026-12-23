@@ -24,6 +24,15 @@ export const METER = {
   export: 'sensor.p1_meter_energy_export',
 };
 
+// Herkenning van de echte sensoren in de aansluit-checklist (Engelse en Nederlandse namen van
+// HomeWizard en Envoy). Getest op entity-id plus weergavenaam; een treffer staat bovenaan de keuzelijst.
+export const HINTS = {
+  [POWER.zon]: /current[ _]power[ _]production|huidige[ _](stroom|energie|vermogens)?productie/i,
+  [POWER.net]: /p1[ _]meter[ _](active[ _])?(power|vermogen)$/i,
+  [METER.import]: /energy[ _]import$|energie[ _]?afname([ _]totaal)?$/i,
+  [METER.export]: /energy[ _]export$|energie[ _]?teruglevering([ _]totaal)?$/i,
+};
+
 // x/y in % van de plattegrond (zelfde ontwerp als het designconcept).
 // type: color (kleur + wittint) | ct (alleen wittint) | dim (alleen helderheid) | plug (aan/uit).
 // Echte entity-namen uit laptop-HA (16 dec). Wat een lamp kan, leest de app live uit HA

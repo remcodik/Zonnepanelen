@@ -4,7 +4,7 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES, INVERTER_RE } from './thuis-config.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER } from './thuis-config.js';
 import { getMap, toActual, reverse } from './entitymap.js';
 
 export function haConfigured() {
@@ -28,6 +28,15 @@ export async function haFetch(path, init = {}) {
   return r.json();
 }
 
+// De app rekent in W; de Envoy-integratie geeft vermogen vaak in kW.
+const POWER_IDS = new Set(Object.values(POWER));
+export function toWatt(id, s) {
+  const unit = s.attributes?.unit_of_measurement;
+  const v = Number(s.state);
+  if (!POWER_IDS.has(id) || unit !== 'kW' || s.state === '' || !Number.isFinite(v)) return { state: s.state, unit };
+  return { state: String(Math.round(v * 1000)), unit: 'W' };
+}
+
 // Alleen de entiteiten uit thuis-config.js, compact.
 export async function getStates() {
   const wanted = allEntities();
@@ -39,8 +48,7 @@ export async function getStates() {
     if (!wanted.has(id) && !INVERTER_RE.test(id)) continue;
     const a = s.attributes || {};
     states[id] = {
-      state: s.state,
-      unit: a.unit_of_measurement,
+      ...toWatt(id, s),
       brightness: a.brightness,
       rgb: a.rgb_color,
       color_temp_kelvin: a.color_temp_kelvin,
