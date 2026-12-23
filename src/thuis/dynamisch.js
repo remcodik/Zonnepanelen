@@ -1,6 +1,8 @@
 // Vast vs dynamisch: bedragen uit de maandsommen van /api/thuis/dynamisch.
-// Alleen stroomkosten per kWh. Vaste leveringskosten, netbeheer en de
+// Alleen stroomkosten per kWh; bij vast ook de terugleverkosten over elke teruggeleverde kWh. Vaste leveringskosten, netbeheer en de
 // heffingskorting tellen niet mee (verschillen per leverancier, niet per uur).
+import { zonWaarde, SALDERING_END } from "../calc.js";
+
 const BTW = 1.21;
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const daysIn = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
@@ -9,13 +11,13 @@ const daysIn = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).g
 // scenario "zonder" = hetzelfde jaar alsof saldering al gestopt is (tarieven en belasting 2027)
 export function compare(data, { scenario = "met", opslag = 0.02 } = {}) {
   if (!data?.months?.length) return null;
-  const t27 = data.tariff2027 || data.tariffNow;
-  const fixedOk = scenario === "met" ? data.months.some((m) => m.hours > m.noTariff) : t27?.stroom != null;
+  const t27 = data.tariff2027 || data.tariffNow, terug27 = zonWaarde(t27, SALDERING_END); // na terugleverkosten
+  const fixedOk = scenario === "met" ? data.months.some((m) => m.hours > m.noTariff) : t27?.stroom != null && terug27 != null;
   const rows = data.months.map((m) => {
     const eb = scenario === "met" ? m.eb : data.eb2027;
     const dynImp = m.impEpex * BTW + m.imp * (opslag + eb);
     const dynExp = m.expEpex * BTW + (scenario === "met" ? m.exp * eb : 0);
-    const fixed = !fixedOk ? null : scenario === "met" ? m.fixImp - m.fixExpS : m.imp * t27.stroom - m.exp * (t27.terug ?? 0);
+    const fixed = !fixedOk ? null : scenario === "met" ? m.fixImp - m.fixExpS + (m.fixKost || 0) : m.imp * t27.stroom - m.exp * terug27;
     const dyn = dynImp - dynExp;
     const slim = m.evGrid ? (m.evEpex - m.evCheap) * BTW : 0;
     const [y, mo] = m.month.split("-");

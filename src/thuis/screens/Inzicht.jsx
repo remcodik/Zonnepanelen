@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { solar, prices, salderingDays, solarSeries } from "../derive.js";
 import Bars from "./Bars.jsx";
-import { kwh, euro, hh, dayLabel } from "../format.js";
-import { P, Icon } from "../icons.jsx";
+import { kwh, euro, hh, dayLabel, nlDate } from "../format.js";
+import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import Verbanden from "./Verbanden.jsx";
 import { Panelen, ZonWaarde } from "./ZonExtra.jsx";
 import { Jaren, Maanden } from "./ZonJaren.jsx";
 import Zuinig from "./Zuinig.jsx";
 import Dynamisch from "./Dynamisch.jsx";
+import { useVerbruik } from "../verbruik.js";
 import { DeltaBar, DeltaChip, PriceRange } from "../viz.jsx";
 
 const PERIODS = [
@@ -37,7 +38,7 @@ function Zon({ d }) {
         </span>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
           <Stat k="Beste dag" v={s.best ? `${kwh(s.best.wh)} kWh` : "–"} s={s.best ? dayLabel(s.best.date) : ""} />
-          <Stat k={`Waarde ${s.year}`} v={s.value ? `≈ ${euro(s.value.eur, 0)}` : "–"} s={s.value ? "met saldering" : "tarief invullen"} color="var(--good)" />
+          <Stat k={`Waarde ${s.year}`} v={s.value ? `≈ ${euro(s.value.eur, 0)}` : "–"} s={s.value ? "na terugleverkosten" : "tarief invullen"} color="var(--good)" />
           <Stat k={`${s.year} tot nu`} v={`${kwh(s.ytd, 0)} kWh`} s={diff != null ? `${diff >= 0 ? "+" : "−"}${Math.abs(diff)}% vs ${s.prevYear}` : ""} sColor={diff != null && diff < 0 ? "var(--bad)" : "var(--good)"} />
         </div>
       </div>
@@ -142,18 +143,38 @@ function PriceBars({ pr, height = 110 }) {
   );
 }
 
+// Vast contract: wat een kWh jou kost en oplevert. De beursprijs verandert de rekening niet.
+function JouwPrijs({ tariffs }) {
+  const nu = nlDate(), t = tariffFor(tariffs, nu);
+  if (t?.stroom == null) return null;
+  const straks = nu < SALDERING_END ? zonWaarde(tariffFor(tariffs, SALDERING_END), SALDERING_END) : null;
+  const min = (v) => (v == null ? "onbekend" : v < 0 ? `−${euro(-v, 3)}` : euro(v, 3));
+  return (
+    <div className="card va" style={{ gap: 8 }}>
+      <h2 className="hz-groot">Jij betaalt vast {euro(t.stroom)} per kWh, elk uur van de dag</h2>
+      <div>
+        <div className="ob-som"><span>Van het net</span><b className="num">{euro(t.stroom, 3)}</b></div>
+        <div className="ob-som"><span>Zon teruggeleverd, na kosten</span><b className="num">{min(zonWaarde(t, nu))}</b></div>
+        {nu < SALDERING_END && <div className="ob-som"><span>Zon teruggeleverd vanaf 2027</span><b className="num">{min(straks)}</b></div>}
+      </div>
+    </div>
+  );
+}
+
 function Prijzen({ d }) {
   const pr = useMemo(() => prices(d), [d.prices]);
   const days = salderingDays();
-  if (!pr) return <><div className="banner">Nog geen prijzen geladen.</div><Dynamisch /></>;
+  if (!pr) return <><JouwPrijs tariffs={d.settings?.tariffs} /><div className="banner">Nog geen prijzen geladen.</div><Dynamisch /></>;
   const when = (h) => `${h.tomorrow ? "Morgen" : "Vandaag"} · ${euro(h.price)}/kWh`;
   return (
     <>
-      <div className="card"><PriceRange pr={pr} /></div>
+      <JouwPrijs tariffs={d.settings?.tariffs} />
+      <Dynamisch />
+      <div className="card va"><h2 className="h2b">Beursprijs, ter info</h2><PriceRange pr={pr} /></div>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="mute" style={{ fontSize: 13 }}>Stroom nu{pr.now ? ` · ${hh(pr.now.hour)}–${hh(pr.now.hour + 1)}u` : ""}</span>
+            <span className="mute" style={{ fontSize: 13 }}>Beursprijs nu{pr.now ? ` · ${hh(pr.now.hour)}–${hh(pr.now.hour + 1)}u` : ""}</span>
             <span className="num" style={{ fontSize: 48, fontWeight: 500, lineHeight: 1, letterSpacing: "-.05em" }}>{pr.now ? euro(pr.now.price) : "–"}</span>
           </div>
           <div className="mute" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, fontSize: 12 }}>
@@ -202,27 +223,19 @@ function Prijzen({ d }) {
           </div>
         </div>
       )}
-      <Dynamisch />
-      <p className="note">Je hebt een vast contract: deze uurprijzen (EPEX via EnergyZero) zijn ter info, voor slim laden en voor de vergelijking hierboven.</p>
+      <p className="note">De beursprijzen (EPEX via EnergyZero) veranderen je rekening niet. Ze tellen alleen voor de vergelijking met een dynamisch contract.</p>
     </>
   );
 }
 
 export default function Inzicht({ d, sub }) {
+  const vb = useVerbruik(d);
   return (
     <>
-      {sub === "zuinig" && <Zuinig d={d} />}
+      {sub === "zuinig" && <Zuinig d={d} vb={vb} />}
       {sub === "zon" && <Zon d={d} />}
       {sub === "prijzen" && <Prijzen d={d} />}
-      {sub === "verbanden" && (
-        <>
-          <div className="banner">
-            <Icon d={P.info} size={16} style={{ flex: "none" }} />
-            Voorbeelddata. Deze grafieken worden echt zodra HomeWizard en Home Assistant een paar weken meten.
-          </div>
-          <Verbanden />
-        </>
-      )}
+      {sub === "verbanden" && <Verbanden d={d} vb={vb} />}
     </>
   );
 }

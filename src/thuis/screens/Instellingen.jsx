@@ -4,37 +4,74 @@
 // Wat je vaak verandert (laadmodus, vertrek per dag, scènes, besparingsdoel, slimme regels)
 // blijft bij de functie zelf; het menu wijst daarheen.
 // Opslag: /api/settings (Redis settings:v1). Home Assistant leest dezelfde tarieven.
-// Opslaan vraagt de pincode (env SETTINGS_PIN).
+// Opslaan kan alleen ingelogd.
 import { useEffect, useState } from "react";
 import { postJson } from "../api.js";
-import { nlDate, euro } from "../format.js";
+import { nlDate, euro, dayLabel } from "../format.js";
+import { tariffFor } from "../../calc.js";
 import { logout } from "../Login.jsx";
 import WorkWeek from "./WorkWeek.jsx";
 import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
 import { useWerkweek } from "../werkweek.js";
-import { usePlanCtx, LaadSetup } from "./Planner.jsx";
+import { LaadSetup } from "./Planner.jsx";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
-  ["terug", "Terug", "€/kWh, mag −"],
+  ["terug", "Terugleververgoeding", "€/kWh"],
+  ["kost", "Terugleverkosten", "€/kWh"],
   ["laad", "Laden", "€/kWh vergoed"],
   ["gas", "Gas", "€/m³"],
 ];
+const VAST = [
+  ["vast", "Levering stroom", "€/maand"],
+  ["net", "Netbeheer stroom", "€/maand"],
+  ["gasVast", "Levering gas", "€/maand"],
+  ["gasNet", "Netbeheer gas", "€/maand"],
+  ["korting", "Vermindering energiebelasting", "€/jaar"],
+];
+const ALLES = [...FIELDS, ...VAST].map(([k]) => k);
+const getal = (v) => (v === "" || v == null ? null : Number(String(v).replace(",", ".")));
+const naarRij = (t) => ({ from: t.from, ...Object.fromEntries(ALLES.map((k) => [k, show(t[k])])) });
+
+// Vaste kosten per maand, met de belastingkorting eraf. null als er niets is ingevuld.
+function vastPerMaand(r) {
+  if (VAST.every(([k]) => getal(r[k]) == null)) return null;
+  return VAST.slice(0, 4).reduce((a, [k]) => a + (getal(r[k]) || 0), 0) - (getal(r.korting) || 0) / 12;
+}
+
+// Voorstel uit een link: #instellingen/tarieven/<base64url van [{from, stroom, ...}]>. Alleen getallen komen
+// erdoor en er wordt niets opgeslagen tot je op Opslaan tikt. Velden die ontbreken komen uit de regel die dan gold.
+function leesVoorstel() {
+  try {
+    const raw = location.hash.split("/")[2];
+    if (!raw) return null;
+    const list = JSON.parse(atob(raw.replace(/-/g, "+").replace(/_/g, "/")));
+    const ok = list.slice(0, 5).filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.from))
+      .map((t) => ({ from: t.from, ...Object.fromEntries(ALLES.filter((k) => Number.isFinite(t[k])).map((k) => [k, t[k]])) }));
+    return ok.length ? ok : null;
+  } catch { return null; }
+}
+function metVoorstel(tariffs, voorstel) {
+  const by = new Map((tariffs || []).map((t) => [t.from, t]));
+  for (const v of voorstel || []) by.set(v.from, { ...tariffFor([...by.values()].sort((a, b) => (a.from < b.from ? -1 : 1)), v.from), ...v });
+  return [...by.values()].sort((a, b) => (a.from < b.from ? -1 : 1)).map(naarRij);
+}
+
 const show = (v) => (v == null ? "" : String(v).replace(".", ","));
-const blank = () => ({ from: nlDate(), stroom: "", terug: "", laad: "", gas: "" });
+const blank = () => naarRij({ from: nlDate() });
 
 function Tarieven({ d, go }) {
   const s = d.settings || {};
-  const [rows, setRows] = useState(() => (s.tariffs || []).map((t) => ({ ...t, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
-  const [pin, setPin] = useState("");
+  const [voorstel, setVoorstel] = useState(leesVoorstel);
+  const [rows, setRows] = useState(() => (s.tariffs ? metVoorstel(s.tariffs, voorstel) : []));
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
   // Instellingen kwamen later binnen dan het scherm opende: alsnog invullen.
   useEffect(() => {
-    if (!rows.length && s.tariffs?.length) setRows(s.tariffs.map((t) => ({ ...t, stroom: show(t.stroom), terug: show(t.terug), laad: show(t.laad), gas: show(t.gas) })));
+    if (!rows.length && s.tariffs?.length) setRows(metVoorstel(s.tariffs, voorstel));
   }, [s.tariffs, s.place]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = nlDate();
@@ -46,7 +83,8 @@ function Tarieven({ d, go }) {
     setBusy(true);
     setMsg(null);
     try {
-      await postJson("/api/settings", { pin, place: s.place?.name || "", tariffs: rows });
+      await postJson("/api/settings", { place: s.place?.name || "", tariffs: rows });
+      if (voorstel) { setVoorstel(null); history.replaceState(null, "", "#instellingen/tarieven"); }
       setMsg({ ok: true, t: "Opgeslagen. Home Assistant gebruikt dezelfde tarieven." });
       d.reload();
     } catch (e) {
@@ -56,13 +94,23 @@ function Tarieven({ d, go }) {
     }
   };
 
+  const opslaan = <Opslaan busy={busy || !d.settings} onSave={save} msg={msg} />;
+
   return (
     <>
       <Back go={go} />
+      {msg?.ok && <div className="banner" style={{ color: "var(--good)", fontSize: 15 }}>{msg.t}</div>}
+      {voorstel && rows.length > 0 && (
+        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <h2 className="h2b">Nieuwe tarieven staan klaar</h2>
+          <p className="note">Ze zijn ingevuld vanaf {voorstel.map((v) => dayLabel(v.from)).join(" en ")}, maar nog niet opgeslagen. Kloppen ze? Tik op Opslaan. Je laadvergoeding {voorstel.some((v) => v.laad != null) ? "staat er ook in" : "blijft gelijk"}.</p>
+          {opslaan}
+        </div>
+      )}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span className="mute" style={{ fontSize: 12 }}>Nu geldig</span>
+        <span className="mute" style={{ fontSize: 12 }}>{voorstel ? "Straks geldig, na opslaan" : "Nu geldig"}</span>
         {activeIdx != null ? (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8, marginTop: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(96px,1fr))", gap: 10, marginTop: 6, alignItems: "end" }}>
             {FIELDS.map(([k, l]) => (
               <div key={k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <span className="mute" style={{ fontSize: 11 }}>{l}</span>
@@ -71,6 +119,7 @@ function Tarieven({ d, go }) {
             ))}
           </div>
         ) : <span style={{ fontSize: 14 }}>Nog geen tarief ingevuld.</span>}
+        {activeIdx != null && vastPerMaand(rows[activeIdx]) != null && <p style={{ fontSize: 15, marginTop: 10 }}>Vaste kosten: <b className="num">{euro(vastPerMaand(rows[activeIdx]))}</b> per maand, met de belastingkorting eraf.</p>}
         <p className="note" style={{ marginTop: 8 }}>Eén plek voor je tarieven: de Thuis-app en Home Assistant lezen allebei deze lijst. Een nieuwe regel geldt vanaf zijn datum, de oude blijft voor de periode daarvoor.</p>
       </div>
 
@@ -85,7 +134,7 @@ function Tarieven({ d, go }) {
               </label>
               <button className="pill" style={{ color: "var(--bad)", alignSelf: "flex-end" }} onClick={() => setRows((rs) => rs.filter((_, j) => j !== r.i))} aria-label="Regel verwijderen">Weg</button>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, alignItems: "end" }}>
               {FIELDS.map(([k, l, hint]) => (
                 <label key={k} className="set-lbl">
                   <span>{l} <i>{hint}</i></span>
@@ -93,19 +142,23 @@ function Tarieven({ d, go }) {
                 </label>
               ))}
             </div>
+            <details>
+              <summary className="mute" style={{ fontSize: 14, minHeight: 32, cursor: "pointer" }}>Vaste kosten{vastPerMaand(r) != null ? `: ${euro(vastPerMaand(r))} per maand` : " invullen"}</summary>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, alignItems: "end" }}>
+                {VAST.map(([k, l, hint]) => (
+                  <label key={k} className="set-lbl">
+                    <span>{l} <i>{hint}</i></span>
+                    <input className="set-in num" inputMode="decimal" placeholder="0,00" value={r[k]} onChange={(e) => set(r.i, k, e.target.value)} />
+                  </label>
+                ))}
+              </div>
+            </details>
           </div>
         ))}
         <button className="pill" onClick={() => setRows((rs) => [...rs, blank()])}>+ Nieuw tarief (bijv. per 1 januari)</button>
       </div>
 
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <label className="set-lbl">
-          <span>Pincode <i>nodig om op te slaan</i></span>
-          <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-        </label>
-        <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin || !d.settings} onClick={save}>{busy ? "Opslaan…" : "Opslaan"}</button>
-        {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
-      </div>
+      {!voorstel && opslaan}
     </>
   );
 }
@@ -115,14 +168,10 @@ function Back({ go }) {
   return <button onClick={() => go("instellingen")} style={back}>‹ Instellingen</button>;
 }
 
-function Opslaan({ busy, pin, setPin, onSave, msg }) {
+function Opslaan({ busy, onSave, msg }) {
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <label className="set-lbl">
-        <span>Pincode <i>nodig om op te slaan</i></span>
-        <input className="set-in num" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />
-      </label>
-      <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy || !pin} onClick={onSave}>{busy ? "Opslaan…" : "Opslaan"}</button>
+      <button className="pill on" style={{ height: 44, fontSize: 15 }} disabled={busy} onClick={onSave}>{busy ? "Opslaan…" : "Opslaan"}</button>
       {msg && <span style={{ fontSize: 13, color: msg.ok ? "var(--good)" : "var(--bad)" }}>{msg.t}</span>}
     </div>
   );
@@ -132,7 +181,6 @@ function Adres({ d, go }) {
   const s = d.settings || {};
   const [place, setPlace] = useState(s.place?.name || "");
   const [home, setHome] = useState("");
-  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   useEffect(() => { if (!place && s.place?.name) setPlace(s.place.name); }, [s.place]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,7 +188,7 @@ function Adres({ d, go }) {
     setBusy(true);
     setMsg(null);
     try {
-      await postJson("/api/settings", { pin, place, home: home.trim() || undefined });
+      await postJson("/api/settings", { place, home: home.trim() || undefined });
       setMsg({ ok: true, t: "Opgeslagen." });
       setHome("");
       d.reload();
@@ -164,13 +212,12 @@ function Adres({ d, go }) {
         </label>
         <p className="note">Het thuisadres blijft op de server en wordt alleen gebruikt om de rijtijd naar je werk te berekenen.</p>
       </div>
-      <Opslaan busy={busy || !d.settings} pin={pin} setPin={setPin} onSave={save} msg={msg} />
+      <Opslaan busy={busy || !d.settings} onSave={save} msg={msg} />
     </>
   );
 }
 
-function Laad({ d, go }) {
-  const ctx = usePlanCtx(d);
+function Laad({ d, go, ctx }) {
   return (<><Back go={go} /><LaadSetup d={d} ctx={ctx} /></>);
 }
 
@@ -217,7 +264,7 @@ function Menu({ d, go, auth, theme }) {
       <span className="set-sec">Geld</span>
       <div className="card set-group">
         <Item icon="€" bg="var(--sunf)" title="Tarieven" onClick={() => go("instellingen", "tarieven")}
-          sub={cur ? `Stroom ${euro(cur.stroom, 3)} · terug ${euro(cur.terug, 3)} · laden ${euro(cur.laad, 2)}` : "Stroom, terug, laden, gas"} />
+          sub={cur ? `Stroom ${euro(cur.stroom, 3)} · terug ${euro(cur.terug, 3)}${cur.kost ? ` min ${euro(cur.kost, 3)}` : ""} · laden ${euro(cur.laad, 2)}` : "Stroom, terug, laden, gas"} />
       </div>
 
       <span className="set-sec">Huis en werk</span>
@@ -238,8 +285,9 @@ function Menu({ d, go, auth, theme }) {
 
       <span className="set-sec">Staat bij de functie</span>
       <div className="card set-group">
-        <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Auto: vertrektijd, nu vol, voorverwarmen" />
-        <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen")} sub="Licht: eigen scènes maken en wissen" />
+        <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Auto: vertrektijd en laadadvies; Nu vol en Verwarm zijn knoppen" />
+        <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen", "scenes")} sub="Licht: scènes maken, wijzigen en verbergen" />
+        <Item icon="▦" bg="var(--chip)" title="Knoppen" onClick={() => go("acties", "indelen-dag")} sub="Welke knoppen bovenaan Dag, Licht, Auto, Huis en Acties staan" />
         <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Verbruik" />
         <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis")} sub="Huis: regels aan of uit" />
       </div>
@@ -255,11 +303,11 @@ function Menu({ d, go, auth, theme }) {
   );
 }
 
-export default function Instellingen({ d, go, sub, auth, theme }) {
+export default function Instellingen({ d, go, ctx, sub, auth, theme }) {
   if (sub === "tarieven") return <Tarieven d={d} go={go} />;
   if (sub === "adres") return <Adres d={d} go={go} />;
   if (sub === "werk") return <Werk d={d} go={go} />;
-  if (sub === "laden") return <Laad d={d} go={go} />;
+  if (sub === "laden") return <Laad d={d} go={go} ctx={ctx} />;
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
   if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;
   return <Menu d={d} go={go} auth={auth} theme={theme} />;

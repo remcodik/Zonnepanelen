@@ -55,7 +55,7 @@ export function Maanden({ s, tariffs }) {
   if (!r.length) return null;
   const max = Math.max(1, ...r.map((x) => x.wh));
   const eur = r.reduce((a, x) => a + (x.eur || 0), 0), met = r.filter((x) => x.eur != null).length;
-  const deels = r.some((x) => x.deels), na = r.some((x) => x.bovengrens);
+  const deels = r.some((x) => x.deels);
   return (
     <div className="card zj">
       <h2 className="h2b zj-kop">{met ? `≈ ${euro(eur, 0)} aan zonnestroom in ${met} ${met === 1 ? "maand" : "maanden"}` : "Opbrengst per maand"}</h2>
@@ -70,9 +70,8 @@ export function Maanden({ s, tariffs }) {
         ))}
       </div>
       <p className="note">
-        {met ? "Elke kWh tegen je stroomtarief van die dag." : "Vul je stroomtarief in bij Instellingen, dan zie je hier ook euro's."}
+        {met ? "Geschat: 30% gebruik je direct zelf (dat bespaart inkoop), de rest lever je terug, na aftrek van terugleverkosten." : "Vul je stroomtarief in bij Instellingen, dan zie je hier ook euro's."}
         {deels && " * Niet elke dag van die maand heeft een tarief."}
-        {na && " Vanaf 2027 is dit het maximum, omdat salderen dan stopt."}
       </p>
     </div>
   );

@@ -12,7 +12,7 @@ import NuKort, { flowNote } from "../screens/NuKort.jsx";
 import Vandaag from "../screens/Vandaag.jsx";
 import { zonMelding } from "../screens/ZonJaren.jsx";
 import { BronRegel } from "../screens/Bronnen.jsx";
-import Acties from "../screens/Acties.jsx";
+import Acties, { KnopRij } from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
 import Laden from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
@@ -64,7 +64,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     <div className="hz-knoppen">
       <button onClick={d.reload} aria-label="Ververs"><Icon d={P.refresh} size={20} style={d.loading ? { animation: "spin 1s linear infinite" } : null} /></button>
       <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>
-      <button onClick={() => go("acties")} aria-label="Alle acties" aria-pressed={scherm === "acties"}><Icon d={P.acties} size={20} /></button>
+      <button className="hz-actieknop" onClick={() => go("acties")} aria-label="Alle acties" aria-pressed={scherm === "acties"}><Icon d={P.nu} size={17} />Acties</button>
       <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Tandwiel /></button>
     </div>
   );
@@ -90,8 +90,10 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     );
   }
 
-  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", acties: "Acties" }[scherm];
-  const terug = scherm === "nu" || scherm === "acties" ? () => go("nu") : scherm === "laden" && route.sub === "sessies" ? () => go("laden") : null;
+  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
+  // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
+  const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
+  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : null;
   const kolommen = ipad && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
@@ -111,12 +113,13 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
           {scherm === "nu" && <AllesVanNu d={d} ctx={ctx} go={go} />}
-          {scherm === "acties" && <Acties d={d} go={go} />}
-          {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} />}
-          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
+          {scherm === "acties" && <Acties key={route.sub || "-"} d={d} go={go} ctx={ctx} sub={route.sub} />}
+          {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
+          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} />}
+          {scherm === "huis" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
           {scherm === "huis" && <Huis d={d} auth={auth} go={go} />}
-          {scherm === "instellingen" && <Instellingen d={d} go={go} sub={route.sub} auth={auth} theme={theme} />}
+          {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>
       </main>
       {tabs}

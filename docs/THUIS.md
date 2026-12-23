@@ -40,7 +40,8 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
 | Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, agenda, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
-| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik) | HA-historie | voorbeeld |
+| Verbruik van het huis en de auto apart (Inzicht > Verbruik) | HA-uurstatistieken (`/api/thuis/verbruik`) | echt met HA; auto geschat uit het vermogen tot de paal of laadsessies gemeten zijn |
+| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
 
 ## Home Assistant koppelen
@@ -49,6 +50,14 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 3. In Vercel (alleen Production): `HA_URL`, `HA_TOKEN` en `APP_PASSWORD` (als dat er nog niet staat).
 4. Entity-namen controleren in `api/_lib/thuis-config.js`. Dat is het enige
    bestand met HA-namen; de server leest en schakelt alleen wat daar staat.
+
+Zon en net mogen rechtstreeks aan de Envoy- en HomeWizard-sensor gekoppeld worden (Huis > Aansluiten); `packages/bronnen.yaml`
+is daarvoor niet nodig. kW wordt omgerekend naar W, en de app rekent het huisverbruik zelf uit (zon + net - auto).
+Gebruik voor `HA_TOKEN` een aparte HA-gebruiker zonder beheerdersrechten.
+
+Verbinden loopt via `api/_lib/ha-net.js`: maximaal 25 s, bij lezen na 5 s een tweede poging ernaast, schakelen altijd precies
+één keer. De melding in de app noemt de oorzaak (te traag, adres niet gevonden, geweigerd, certificaat, token).
+Hapert het even, dan blijven de laatste echte cijfers 5 minuten staan.
 
 `GET /api/thuis/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
 `POST /api/thuis/service` schakelt alleen ingelogd, en alleen toegestane acties op
@@ -67,7 +76,9 @@ Vol (tot laadlimiet) vóór vertrek, zoveel mogelijk zon:
 1. Per uur tot vertrek: zonverwachting (uur-instraling × eigen ijkfactor) min huisverbruik.
 2. "Zon eerst": laden in uren met ≥ 2,5 kW overschot. De Alfen laadt 3-fase,
    minimaal 4,1 kW; het net vult aan.
-3. Rest in de goedkoopste EPEX-uren vóór vertrek. "Nu vol" laadt direct.
+3. Rest in de goedkoopste EPEX-uren vóór vertrek.
+Het plan is een advies: niets start of stopt het laden vanzelf. Alleen "Nu vol" stuurt de auto echt (switch van de
+Škoda-integratie), met een melding als de kabel los is of het starten mislukt.
 Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 min) of handmatig.
 
 ## Werkweek en rijtijd
@@ -89,8 +100,8 @@ Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 mi
 4. Inloggegevens → API-sleutel maken → Sleutel beperken: API-beperking op alleen die twee API's.
 5. In Vercel (Production): `GOOGLE_MAPS_API_KEY`. Daarna opnieuw deployen.
 6. Optioneel: budgetmelding van €1 in Facturering.
-Geld: werkgever vergoedt elke kWh (laadtarief); zon kost alleen de gemiste
-terugleververgoeding, net het stroomtarief.
+Geld: werkgever vergoedt elke kWh (laadtarief); zon kost wat hij anders had opgebracht
+(tot 2027 het stroomtarief door salderen, daarna de terugleververgoeding), net het stroomtarief.
 De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
 Accucapaciteit staat op 77 kWh (gok) in `src/thuis/derive.js` (`CAR`).
 
@@ -144,6 +155,23 @@ Bronnen (`/api/thuis/sessions`): `demo` zolang er niets is; `import` zodra je ee
 inleest (kolommen worden herkend op naam: start/gestart, eind/gestopt, kWh/energie, bedrag, laadpas; dubbele
 starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home Assistant de Alfen via Modbus leest.
 
+### Wat laden oplevert
+Auto > "Wat laden oplevert" (per maand of jaar) en Laadsessies (per beurt en per periode), `src/thuis/screens/Opbrengst.jsx`:
+- Vergoeding = kWh x laadtarief. **Over** = vergoeding min betaalde netstroom, met zon als gratis.
+- **Netto** = over min wat die zon anders had opgebracht: tot 2027 het stroomtarief (salderen), daarna het teruglevertarief
+  uit Instellingen, in beide gevallen min de terugleverkosten. Is dat vanaf 1-1-2027 niet ingevuld,
+  dan is netto "onbekend"; het oude tarief telt nooit stil door.
+- Zon of net, per uur (`sunSplit` in `api/_lib/dynamisch.js`): eerst het huis, dan de auto. Gemeten met de HomeWizard-uren
+  uit Home Assistant (`api/_lib/meter.js`); ontbreekt een uur, dan geschat uit de Enphase-dagopbrengst en een gemiddeld huis.
+- Voorbeeldsessies en echte sessies komen nooit samen: na de eerste import verdwijnt het voorbeeld.
+
+## Tarieven
+Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugleverkosten (`kost`), laadvergoeding, gas en vaste kosten
+(`vast`, `net`, `gasVast`, `gasNet` per maand, `korting` = vermindering energiebelasting per jaar). `api/_lib/zonprijs.js` rekent:
+- Terugleverkosten gelden voor elke teruggeleverde kWh, ook tijdens salderen. Teruggeleverd is dus tot 2027 stroom min kosten waard, daarna vergoeding min kosten.
+- Waarde van de opwek (Dag, Inzicht, widget): 30% direct zelf gebruikt tegen het stroomtarief (schatting), de rest teruggeleverd.
+- Tarieven klaarzetten met een link: `#instellingen/tarieven/<base64url van [{from, stroom, ...}]>` vult het scherm in. Opslaan kan alleen ingelogd.
+
 ## Vast of dynamisch (schaduwberekening)
 `GET /api/thuis/dynamisch` geeft per maand (12 maanden t/m nu) sommen; de app rekent de bedragen
 (`src/thuis/dynamisch.js`), zodat opslag (1/2/3 ct) en scenario in de app te kiezen zijn.
@@ -151,13 +179,42 @@ starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home As
 - "Zoals 2026": saldering per jaar (overschot krijgt alleen terugleververgoeding; bij dynamisch geen belastingteruggave over het overschot).
 - "Vanaf 2027": zelfde uren zonder saldering, vast met het tarief dat op 1-1-2027 geldt (Instellingen), teruglevering dynamisch = uurprijs.
 - Slim laden: net-deel van elke laadsessie in de goedkoopste uren binnen 14 uur na de start (11 kW).
+- Vast telt de terugleverkosten mee over elke teruggeleverde kWh; bij dynamisch zijn die niet meegerekend.
 - Alleen kosten per kWh; vaste kosten, netbeheer en heffingskorting tellen niet mee.
 - Verbruik per uur: met `HA_URL`/`HA_TOKEN` via de HA-websocket (`recorder/statistics_during_period`, uur, `change`) van
   `METER.import`/`METER.export` in `api/_lib/thuis-config.js` (HomeWizard-tellers; naam aan te passen via de koppeltabel).
   Hele maanden komen in Redis (`meter:YYYY-MM`), EPEX ook (`epex:YYYY-MM`). Zonder HA: huisprofiel (~3.100 kWh/jr) + echte
   Enphase-dagopbrengst + laadsessies.
 
+## Scènes
+- Avond, Film, Helder en Nacht staan in `SCENES` in `api/_lib/thuis-config.js`. De app schakelt de lampen zelf via `light.turn_on`/`turn_off`; er is geen scène of script in HA nodig. "Alles uit" werkt net zo.
+
 ## Afval en Acties (19 dec)
 - Afval: `/api/thuis/afval` leest de open afvalwijzer van Lingewaard (postcode + huisnummer uit het thuisadres in Instellingen, 12 u cache in Redis `afval:v1`). Kaart bovenaan Huis, regel op Nu, widget `w.html#afval`, Scriptable-parameter `afval`.
 - Herinnering: Vercel Cron `/api/avond` om 18:00 UTC (19:00–20:00 NL) stuurt via ntfy "Morgen GFT" als er morgen iets wordt opgehaald.
 - Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Dag staan max. 4 vastgezette acties. Andere schermen houden alleen hun eigen knoppen (laadmodus bij Auto, scènes bij Licht); Huis verwijst met "Acties ›".
+
+## Scènes en favorieten beheren (23 dec)
+- Licht > Alle scènes > **Beheer**: per scène ★ (bovenaan Licht bij Favorieten), volgorde (↑↓), Wijzig (naam, kleur, "Leg huidige lampen vast", Probeer). Vaste scènes (thuis-config SCENES) kun je aanpassen, verbergen en terugzetten ("Standaard terug"); eigen scènes verwijderen met bevestiging. Herkomst staat erbij ("Vast", "Eigen, 19 dec"); dubbele namen krijgen een label.
+- Opslag: Redis `thuis:scenes`. Een regel met de id van een vaste scène is een aanpassing daarop (lights leeg = standaardstand); volgorde van de lijst = volgorde in de app.
+- Acties > Indeling: eigen naam voor vaste acties, en "Ook bovenaan op" Licht / Auto / Huis (max 8 per scherm). Opslag `thuis:knoppen` velden `tabs` en `namen`. Auto en Huis tonen die als "Snel", Licht samen met de ★-scènes als "Favorieten".
+
+## Knoppen opgeruimd (23 dec, PR na 44)
+- Elke tab dezelfde opbouw: **Knoppen** bovenaan met "Wijzig ›" rechts (KnopRij), dan de inhoud, onderaan ingeklapte blokken (Uitklap). Dag is de uitzondering: hij scrolt niet, de knoppen staan onderaan met "Wijzig" als vijfde tegel.
+- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max 12 per scherm: de eerste 4 altijd in beeld, de rest achter "Meer knoppen" (op Dag een paneel boven de strook). In Knoppen indelen: "▼ Naar Meer" / "▲ Altijd in beeld". Scènes zijn knoppen `scene:<id>`.
+- Opslag `thuis:knoppen` v 2: `{ v: 2, knoppen, namen, schermen: { dag, licht, auto, huis, acties } }`. Oude opslag (pins, tabs, meer, ★-scènes) wordt bij lezen omgezet, niets gaat verloren.
+- Op zon / Goedkoopst zijn knoppen die alleen het laadadvies wijzigen (met uitleg). Nu vol en Verwarm staan niet meer dubbel in het laadadvies.
+- "Kies" op Licht heet "Alleen kiezen" (handje): selecteert een lamp zonder te schakelen en klapt "Eén lamp precies instellen" open.
+- Terug gaat naar het vorige scherm in de app. Huis: Škoda → Auto, Roomba/Tv → Acties > Huis, Vaatwasser → Acties met Vaatwasser open. Instellingen kreeg "Knoppen".
+
+### Laadlimiet en temperatuur als knop (23 dec, PR 46)
+Knoppen "Limiet 80%", "Limiet 100%" (number.set_value op de Škoda-laadlimiet) en "Auto 20°" (tik = 18 → 20 → 22 → 24°, climate.set_temperature, server staat 16–28° toe). Ook als stap in een eigen knop: `limiet-80|100`, `temp-18|20|22|24`. Roomba/andere apparaten volgen als ze in HA gekoppeld zijn: nieuwe knop = item in basisActies + stap in stepList/runSteps + STEP_RE.
+
+## Verbruik: huis en auto apart
+
+De meter ziet huis en laadpaal samen. `api/_lib/verbruik.js` rekent per uur `huis = zon + afname - teruglevering - auto`.
+De auto komt uit, in deze volgorde: ingelezen laadsessies, het vermogen van de laadpaal, of herkenning:
+zon + net piekt boven 9,5 kW, het uur ligt minstens 2 kWh boven normaal en de accu van de auto liep niet
+aantoonbaar gelijk. Dan is de auto het verschil met het normale huisverbruik van dat klokuur ("geschat").
+Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
+en blijven bewaard als Home Assistant opnieuw begint.

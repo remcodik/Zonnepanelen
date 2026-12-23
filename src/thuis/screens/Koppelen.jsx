@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "../api.js";
 
-const TONE = { ok: ["var(--good)", "✓"], mist: ["var(--bad)", "!"], onbereikbaar: ["var(--sun)", "!"], wacht: ["var(--pm)", "·"] };
+const TONE = { ok: ["var(--good)", "✓"], mist: ["var(--bad)", "!"], onbereikbaar: ["var(--sun)", "!"], wacht: ["var(--pm)", "·"], app: ["var(--good)", "✓"] };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const STATUS_NL = { ok: "gevonden", mist: "niet gevonden", onbereikbaar: "onbereikbaar", wacht: "wacht op HA" };
 
@@ -27,15 +27,39 @@ function Ring({ done, total }) {
   );
 }
 
-function Item({ it, onMap, busy }) {
+// Zoeken in alle HA-entities van hetzelfde soort (sensor, switch, ...).
+function Zoek({ it, all, onMap, busy }) {
+  const [q, setQ] = useState("");
+  const dom = `${it.canon.split(".")[0]}.`;
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = all.filter((e) => e.id.startsWith(dom) && w.every((x) => `${e.id} ${e.name}`.toLowerCase().includes(x)));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 6 }}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Typ een deel van de naam" aria-label={`Zoek voor ${it.label}`}
+        style={{ font: "inherit", fontSize: 16, padding: "9px 10px", borderRadius: 10, border: "1px solid var(--line)", background: "var(--card)", color: "var(--ink)", minWidth: 0 }} />
+      {hits.slice(0, 20).map((e) => (
+        <button key={e.id} disabled={busy} onClick={() => onMap(it.canon, e.id)}
+          style={{ font: "inherit", textAlign: "left", background: "transparent", border: 0, borderBottom: "1px solid var(--line)", padding: "10px 2px", color: "var(--ink)", cursor: "pointer" }}>
+          <span style={{ display: "block", fontSize: 14 }}>{e.name || e.id}</span>
+          <span className="num mute" style={{ fontSize: 11, wordBreak: "break-all" }}>{e.id}</span>
+        </button>
+      ))}
+      <span className="mute" style={{ fontSize: 12 }}>{hits.length === 0 ? "Niets gevonden" : hits.length > 20 ? `Nog ${hits.length - 20} meer, typ verder` : ""}</span>
+    </div>
+  );
+}
+
+function Item({ it, all, onMap, busy }) {
+  const [zoek, setZoek] = useState(false);
   const [c, sym] = TONE[it.status];
+  const good = it.status === "ok" || it.status === "app";
   return (
     <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
-      <span style={{ width: 20, height: 20, borderRadius: 10, flex: "none", marginTop: 1, display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700, color: it.status === "ok" ? "#fff" : c, background: it.status === "ok" ? c : "transparent", border: it.status === "ok" ? 0 : `1.5px solid ${c}` }}>{sym}</span>
+      <span style={{ width: 20, height: 20, borderRadius: 10, flex: "none", marginTop: 1, display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700, color: good ? "#fff" : c, background: good ? c : "transparent", border: good ? 0 : `1.5px solid ${c}` }}>{sym}</span>
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
           <span style={{ fontSize: 14, fontWeight: 500 }}>{it.label}</span>
-          <span className="mute" style={{ fontSize: 12, flex: "none" }}>{it.status === "ok" && it.state != null ? it.state : STATUS_NL[it.status]}</span>
+          <span className="mute" style={{ fontSize: 12, flex: "none" }}>{it.status === "ok" && it.state != null ? it.state : it.note || STATUS_NL[it.status]}</span>
         </div>
         <span className="num mute" style={{ fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {it.actual}{it.mapped ? ` (app: ${it.canon})` : ""}
@@ -47,6 +71,10 @@ function Item({ it, onMap, busy }) {
             {it.candidates.map((c) => <option key={c.id} value={c.id}>{c.name ? `${c.name} · ${c.id}` : c.id}</option>)}
           </select>
         )}
+        {it.status === "mist" && (
+          <button onClick={() => setZoek(!zoek)} aria-expanded={zoek} style={{ alignSelf: "flex-start", background: "transparent", border: 0, padding: "6px 0", color: "var(--grid)", font: "inherit", fontSize: 13, cursor: "pointer" }}>{zoek ? "Sluit zoeken" : "Zoek in alles"}</button>
+        )}
+        {zoek && it.status === "mist" && <Zoek it={it} all={all} onMap={onMap} busy={busy} />}
         {it.mapped && (
           <button onClick={() => onMap(it.canon, null)} disabled={busy} style={{ alignSelf: "flex-start", background: "transparent", border: 0, padding: 0, color: "var(--grid)", fontSize: 12, cursor: "pointer" }}>Koppeling herstellen</button>
         )}
@@ -62,21 +90,22 @@ export default function Koppelen({ d, go }) {
   const [busy, setBusy] = useState(false);
   const load = () => getJson("/api/thuis/check").then(setData).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
-  const onMap = async (canon, actual) => {
+  const post = async (body) => {
     setBusy(true);
-    try { await postJson("/api/thuis/check", { canon, actual }); await load(); d.reload(); } catch (e) { d.say(e.message); }
+    try { await postJson("/api/thuis/check", body); await load(); d.reload(); } catch (e) { d.say(e.message); }
     setBusy(false);
   };
+  const onMap = (canon, actual) => post({ canon, actual });
   if (err) return <div className="banner err">{err}</div>;
   if (!data) return <div className="card mute">Even kijken wat er al staat…</div>;
   if (!Array.isArray(data.groups) || !Array.isArray(data.steps)) return <div className="banner err">Kon de checklist niet laden.</div>;
 
   const ents = data.groups.flatMap((g) => g.items);
   const stepsOk = data.steps.filter((s) => s.ok).length;
-  const done = stepsOk + ents.filter((i) => i.status === "ok").length;
+  const done = stepsOk + ents.filter((i) => i.status === "ok" || i.status === "app").length;
   const total = data.steps.length + ents.length;
   const copy = () => {
-    const lines = ["Thuis-app: nog niet gekoppeld", ...data.steps.filter((s) => !s.ok).map((s) => `- ${s.label}: ${s.detail || s.how}`), ...data.groups.flatMap((g) => g.items.filter((i) => i.status !== "ok").map((i) => `- ${g.label} / ${i.label}: ${i.actual} (${STATUS_NL[i.status]})`))];
+    const lines = ["Thuis-app: nog niet gekoppeld", ...data.steps.filter((s) => !s.ok).map((s) => `- ${s.label}: ${s.detail || s.how}`), ...data.groups.flatMap((g) => g.items.filter((i) => i.status !== "ok" && i.status !== "app").map((i) => `- ${g.label} / ${i.label}: ${i.actual} (${STATUS_NL[i.status]})`))];
     navigator.clipboard?.writeText(lines.join("\n")).then(() => d.say("Lijst gekopieerd"));
   };
 
@@ -119,7 +148,12 @@ export default function Koppelen({ d, go }) {
           {open === g.key && (
             <div style={{ paddingBottom: 10 }}>
               <p className="note" style={{ fontSize: 12, marginBottom: 4 }}>{g.how}</p>
-              {g.items.map((it) => <Item key={it.canon} it={it} onMap={onMap} busy={busy} />)}
+              {g.items.filter((i) => i.sure).length > 1 && (
+                <button className="pill" disabled={busy} style={{ margin: "6px 0" }} onClick={() => post({ maps: g.items.filter((i) => i.sure).map((i) => ({ canon: i.canon, actual: i.sure })) })}>
+                  {busy ? "Bezig met koppelen…" : `Koppel ${g.items.filter((i) => i.sure).length} herkende onderdelen`}
+                </button>
+              )}
+              {g.items.map((it) => <Item key={it.canon} it={it} all={data.entities || []} onMap={onMap} busy={busy} />)}
             </div>
           )}
         </div>

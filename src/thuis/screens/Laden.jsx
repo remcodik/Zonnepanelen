@@ -1,48 +1,59 @@
 import { euro, nf } from "../format.js";
 import { PlanCard } from "./Planner.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getJson } from "../api.js";
 import { nlDate } from "../format.js";
 import { enrich, totals } from "../sessies.js";
 import WorkWeek from "./WorkWeek.jsx";
+import Opbrengst from "./Opbrengst.jsx";
 import Wekker from "./Wekker.jsx";
+import Uitklap from "./Uitklap.jsx";
 
-// Alles onder de accubalk (horizon/Accu.jsx): laadplan, werkweek, wekker en laadsessies. Beide delen ctx.
+// Alles onder de accubalk (horizon/Accu.jsx): laadplan, werkweek, wekker, wat laden oplevert en laadsessies. Beide delen ctx.
 export default function Laden({ d, ipad, go, ctx }) {
+  const [data, setData] = useState(null);
+  useEffect(() => { getJson("/api/thuis/sessions").then(setData).catch(() => setData({ sessions: [] })); }, []);
+  const list = useMemo(() => enrich(data?.sessions || [], d.settings?.tariffs), [data, d.settings]);
+  // Onderaan ingeklapt, zoals op elke tab: werkweek en wekker, en wat laden oplevert.
+  const week = (
+    <Uitklap titel="Werkweek en wekker" sub="Vertrek per dag, vrij, vakantie, wekker">
+      <WorkWeek d={d} go={go} />
+      <Wekker d={d} go={go} />
+    </Uitklap>
+  );
   const extra = (
     <>
+      <Uitklap titel="Wat laden oplevert" sub="Laadpaal, vergoeding en terugleveren">
       <div className="grid2">
         <div className="tile"><span className="k">Laadpaal</span><span style={{ fontSize: 15, fontWeight: 600 }}>Alfen Eve Pro-line</span><span className="s">11 kW · 3-fase · MID</span></div>
         <div className="tile"><span className="k">Beheer en vergoeding</span><span style={{ fontSize: 15, fontWeight: 600 }}>E-Flux</span><span className="s" style={{ color: "var(--sun)" }}>Overstap loopt</span></div>
       </div>
 
-      <Terugblik d={d} />
-      <SessiesKaart d={d} go={go} />
+      {data && <Opbrengst d={d} list={list} demo={data.source === "demo"} go={go} />}
+      </Uitklap>
+      <SessiesKaart data={data} list={list} go={go} />
     </>
   );
   if (ipad)
     return (
       <div className="two">
         <div className="col"><PlanCard d={d} ctx={ctx} go={go} /></div>
-        <div className="col"><WorkWeek d={d} go={go} /><Wekker d={d} go={go} />{extra}</div>
+        <div className="col">{week}{extra}</div>
       </div>
     );
   return (
     <>
       <PlanCard d={d} ctx={ctx} go={go} />
-      <WorkWeek d={d} go={go} />
-      <Wekker d={d} go={go} />
+      {week}
       {extra}
     </>
   );
 }
 
 // Deze maand in het kort; tik voor alle sessies, filter en Excel.
-function SessiesKaart({ d, go }) {
-  const [data, setData] = useState(null);
-  useEffect(() => { getJson("/api/thuis/sessions").then(setData).catch(() => setData({ sessions: [] })); }, []);
+function SessiesKaart({ data, list: alle, go }) {
   const month = nlDate().slice(0, 7);
-  const list = data ? enrich(data.sessions || [], d.settings?.tariffs).filter((s) => s.day.startsWith(month)) : [];
+  const list = alle.filter((s) => s.day.startsWith(month));
   const t = totals(list);
   return (
     <button className="card" onClick={() => go("laden", "sessies")} style={{ display: "flex", alignItems: "center", gap: 14, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", border: 0 }}>
@@ -57,67 +68,5 @@ function SessiesKaart({ d, go }) {
       </span>
       <span className="mute" style={{ fontSize: 20 }}>›</span>
     </button>
-  );
-}
-
-// Terugblik slim laden: per maand hoeveel kWh, welk deel overdag (kans op zon)
-// en wat de werkgever vergoedt. Bron: laadsessies (import, later Alfen via HA).
-const MND = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
-function overdag(s) {
-  // deel van de sessie tussen 10:00 en 16:00 NL-tijd (ruwe maat voor zon-kans)
-  if (!s.end || s.end <= s.start) return 0;
-  let day = 0;
-  for (let t = s.start; t < s.end; t += 15 * 60000) {
-    const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", hour: "2-digit", hourCycle: "h23" }).format(t));
-    if (h >= 10 && h < 16) day += 1;
-  }
-  return day / Math.ceil((s.end - s.start) / (15 * 60000));
-}
-function Terugblik({ d }) {
-  const [data, setData] = useState(null);
-  useEffect(() => { getJson("/api/thuis/sessions").then(setData).catch(() => setData({ sessions: [] })); }, []);
-  if (!data) return null;
-  const list = enrich(data.sessions || [], d.settings?.tariffs);
-  const months = [];
-  const now = nlDate();
-  for (let i = 5; i >= 0; i--) {
-    const dt = new Date(`${now.slice(0, 7)}-15T12:00:00Z`);
-    dt.setUTCMonth(dt.getUTCMonth() - i);
-    const key = dt.toISOString().slice(0, 7);
-    const ms = list.filter((s) => s.day.startsWith(key));
-    const kwh = ms.reduce((a, s) => a + s.kwh, 0);
-    const day = ms.reduce((a, s) => a + s.kwh * overdag(s), 0);
-    months.push({ key, l: MND[Number(key.slice(5)) - 1], kwh, day, amount: totals(ms).amount });
-  }
-  const max = Math.max(1, ...months.map((m) => m.kwh));
-  const sumK = months.reduce((a, m) => a + m.kwh, 0), sumD = months.reduce((a, m) => a + m.day, 0);
-  const sumE = months.every((m) => m.amount != null) ? months.reduce((a, m) => a + m.amount, 0) : null;
-  const share = sumK ? Math.round((sumD / sumK) * 100) : 0;
-  return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <span className="mute" style={{ fontSize: 12 }}>Terugblik slim laden · 6 maanden{data.source === "demo" ? " · voorbeeld" : ""}</span>
-      <h2 className="h2b" style={{ lineHeight: 1.3 }}>
-        {sumK ? <>{nf(sumK, 0)} kWh geladen{sumE != null ? <>, {euro(sumE, 0)} vergoed</> : null}. {share}% overdag, als er zon kan zijn.</> : "Nog geen laadsessies. Importeer je E-Flux-export bij Laadsessies."}
-      </h2>
-      {sumK > 0 && <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, alignItems: "end", height: 110 }} role="img" aria-label="Geladen kWh per maand">
-        {months.map((m) => (
-          <div key={m.key} title={`${m.l}: ${nf(m.kwh, 0)} kWh, ${nf(m.day, 0)} overdag`} style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%" }}>
-            <div style={{ height: `${(m.kwh / max) * 100}%`, minHeight: m.kwh ? 3 : 0, borderRadius: 6, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "flex-end", background: "var(--car)" }}>
-              <div style={{ height: `${m.kwh ? (m.day / m.kwh) * 100 : 0}%`, background: "var(--sunf)" }} />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, marginTop: -6 }}>
-        {months.map((m) => <span key={m.key} className="mute" style={{ fontSize: 11, textAlign: "center" }}>{m.l}</span>)}
-      </div>
-      <div className="legend">
-        <span><i style={{ background: "var(--sunf)" }} />overdag (10–16u)</span>
-        <span><i style={{ background: "var(--car)" }} />avond en nacht</span>
-      </div>
-      </>}
-      <p className="note">Overdag is een ruwe maat voor laden op zon. Precies zonaandeel kan pas als de laadpaal en de P1-meter samen in Home Assistant meten.</p>
-    </div>
   );
 }

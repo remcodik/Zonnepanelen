@@ -4,28 +4,32 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES, INVERTER_RE } from './thuis-config.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER } from './thuis-config.js';
 import { getMap, toActual, reverse } from './entitymap.js';
+import { haBase, haRequest } from './ha-net.js';
 
 export function haConfigured() {
   return Boolean(process.env.HA_URL && process.env.HA_TOKEN);
 }
 
 export async function haFetch(path, init = {}) {
-  const base = process.env.HA_URL.replace(/\/+$/, '');
-  let r;
-  try {
-    r = await fetch(`${base}${path}`, {
-      ...init,
-      headers: { Authorization: `Bearer ${process.env.HA_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
-    throw new HttpError(502, 'Home Assistant niet bereikbaar');
-  }
+  const r = await haRequest(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
   if (r.status === 401) throw new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)');
   if (!r.ok) throw new HttpError(502, `Home Assistant gaf status ${r.status}`);
-  return r.json();
+  try {
+    return JSON.parse(r.buf.toString('utf8'));
+  } catch {
+    throw new HttpError(502, 'Onverwacht antwoord, controleer HA_URL');
+  }
+}
+
+// De app rekent in W; de Envoy-integratie geeft vermogen vaak in kW.
+const POWER_IDS = new Set(Object.values(POWER));
+export function toWatt(id, s) {
+  const unit = s.attributes?.unit_of_measurement;
+  const v = Number(s.state);
+  if (!POWER_IDS.has(id) || unit !== 'kW' || s.state === '' || !Number.isFinite(v)) return { state: s.state, unit };
+  return { state: String(Math.round(v * 1000)), unit: 'W' };
 }
 
 // Alleen de entiteiten uit thuis-config.js, compact.
@@ -39,8 +43,7 @@ export async function getStates() {
     if (!wanted.has(id) && !INVERTER_RE.test(id)) continue;
     const a = s.attributes || {};
     states[id] = {
-      state: s.state,
-      unit: a.unit_of_measurement,
+      ...toWatt(id, s),
       brightness: a.brightness,
       rgb: a.rgb_color,
       color_temp_kelvin: a.color_temp_kelvin,
@@ -56,8 +59,13 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return { states, devices: discoverDevices(list, wanted) };
+  return { states, devices: discoverDevices(list, wanted), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
 }
+
+// HA antwoordt wel, maar bijna leeg: net opgestart of koppelingen uitgevallen. Dan geen cijfers tonen
+// alsof ze gemeten zijn. Normaal heeft dit huis ~300 entiteiten.
+export const HA_MIN = 30;
+export const haLeegTekst = (n) => `Home Assistant start nog op of de koppelingen zijn uitgevallen: maar ${n} entiteiten. Even wachten, of in HA kijken bij Instellingen > Apparaten`;
 
 // Verbruik per apparaat, automatisch: alles in HA met een vermogenssensor (W/kW),
 // plus apparaten zonder meter waarvan de stand een redelijke schatting geeft
@@ -112,6 +120,12 @@ export async function callService(domain, service, entityIds, data = {}) {
     if (Array.isArray(data.rgb_color) && data.rgb_color.length === 3) clean.rgb_color = data.rgb_color.map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))));
     if (data.color_temp_kelvin != null) clean.color_temp_kelvin = Math.max(2000, Math.min(6500, Math.round(Number(data.color_temp_kelvin))));
   }
+  if (domain === 'media_player' && service === 'volume_mute') clean.is_volume_muted = Boolean(data.is_volume_muted);
+  if (domain === 'climate' && service === 'set_temperature') {
+    const t = Math.round(Number(data.temperature) * 2) / 2;
+    if (!(t >= 16 && t <= 28)) throw new HttpError(400, 'Temperatuur 16 tot 28 graden');
+    clean.temperature = t;
+  }
   if (domain === 'number' && service === 'set_value') {
     const v = Math.round(Number(data.value));
     if (!Number.isFinite(v) || v < 50 || v > 100) throw new HttpError(400, 'Laadlimiet moet tussen 50 en 100% liggen');
@@ -129,11 +143,22 @@ export async function callService(domain, service, entityIds, data = {}) {
 // Uurstatistieken (long-term statistics) via de HA-websocket: één aanroep geeft
 // per uur de toename van een kWh-teller, ook maanden terug. Werkt ook via
 // Nabu Casa en Tailscale Funnel. Geeft { [entity]: [{ start, change }] }.
-// opts: { period: '5minute' | 'hour', type: 'change' | 'mean', units } voor vermogen per 5 minuten.
-export async function haStatistics(entityIds, startMs, endMs, { period = 'hour', type = 'change', units = { energy: 'kWh' } } = {}) {
+// opts: { period: '5minute' | 'hour', type: 'change' | 'mean' | [meerdere], units } voor vermogen per 5 minuten.
+// Verbinden via Funnel kan traag zijn: lukt het niet, dan nog één keer.
+export async function haStatistics(...args) {
+  try {
+    return await statisticsOnce(...args);
+  } catch (e) {
+    if (!(e instanceof HttpError) || !/niet bereikbaar/.test(e.message)) throw e;
+    return statisticsOnce(...args);
+  }
+}
+
+async function statisticsOnce(entityIds, startMs, endMs, { period = 'hour', type = 'change', units = { energy: 'kWh' } } = {}) {
+  const types = [].concat(type);
   const map = await getMap();
   const actual = entityIds.map((e) => toActual(map, e));
-  const url = `${process.env.HA_URL.replace(/\/+$/, '').replace(/^http/, 'ws')}/api/websocket`;
+  const url = `${haBase().replace(/^http/, 'ws')}/api/websocket`;
   const result = await new Promise((resolve, reject) => {
     let ws;
     const timer = setTimeout(() => { try { ws?.close(); } catch { /* */ } reject(new HttpError(502, 'Home Assistant antwoordt niet (statistieken)')); }, 15000);
@@ -146,7 +171,7 @@ export async function haStatistics(entityIds, startMs, endMs, { period = 'hour',
     ws.onerror = () => done(reject, new HttpError(502, 'Home Assistant niet bereikbaar'));
     ws.onmessage = (ev) => {
       const msg = JSON.parse(String(ev.data));
-      if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: process.env.HA_TOKEN }));
+      if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: String(process.env.HA_TOKEN).trim() }));
       else if (msg.type === 'auth_invalid') done(reject, new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)'));
       else if (msg.type === 'auth_ok') {
         ws.send(JSON.stringify({
@@ -156,7 +181,7 @@ export async function haStatistics(entityIds, startMs, endMs, { period = 'hour',
           end_time: new Date(endMs).toISOString(),
           statistic_ids: actual,
           period,
-          types: [type],
+          types,
           units,
         }));
       } else if (msg.type === 'result' && msg.id === 1) {
@@ -167,7 +192,7 @@ export async function haStatistics(entityIds, startMs, endMs, { period = 'hour',
   });
   const out = {};
   entityIds.forEach((e, i) => {
-    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), [type]: r[type] }));
+    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), ...Object.fromEntries(types.map((k) => [k, r[k]])) }));
   });
   return out;
 }

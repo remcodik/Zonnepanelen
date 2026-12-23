@@ -1,6 +1,7 @@
 // GET /api/thuis/widget — alle widgetcijfers in één antwoord, voor de losse widgetpagina's
 // (/thuis/w.html#zon) en de iPhone-widgets via Scriptable (?t=<widgetsleutel>).
 // Alleen echte bronnen: Enphase, Open-Meteo, Google-reistijd, werkweek. Geen HA nodig.
+import { opwekWaarde } from '../zonprijs.js';
 import { getSummary, getDaily, getJson, sendError, HttpError, nlDate, addDays } from '../enphase.js';
 import { requireRead, loginRequired, isAuthed, widgetToken, widgetTokenValid } from '../auth.js';
 import { getSettings } from '../settings.js';
@@ -77,13 +78,13 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     report_hm: summary?.last_report_at ? nlHourMin(summary.last_report_at) : null,
   };
 
-  // 15 Zon in euro (tegen het stroomtarief van die dag: tot 2027 telt elke kWh mee via saldering)
+  // 15 Zon in euro: geschat eigen gebruik tegen het stroomtarief, de rest na terugleverkosten
   const eur = (f) => {
     let e = 0, n = 0;
     for (const x of all.filter(f)) {
-      const t = tariffFor(tariffs, x.date);
-      if (t?.stroom == null) continue;
-      e += (x.wh / 1000) * t.stroom;
+      const w = opwekWaarde(tariffFor(tariffs, x.date), x.date);
+      if (w == null) continue;
+      e += (x.wh / 1000) * w;
       n += 1;
     }
     return n ? r2(e) : null;
@@ -92,7 +93,7 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     today: eur((x) => x.date === today),
     month: eur((x) => x.date.startsWith(today.slice(0, 7))),
     year: eur((x) => x.date.startsWith(today.slice(0, 4))),
-    tariff: tariffFor(tariffs, today)?.stroom ?? null,
+    tariff: opwekWaarde(tariffFor(tariffs, today), today),
     kwh_month: r1(all.filter((x) => x.date.startsWith(today.slice(0, 7))).reduce((a, x) => a + x.wh, 0) / 1000),
     kwh_year: Math.round(all.filter((x) => x.date.startsWith(today.slice(0, 4))).reduce((a, x) => a + x.wh, 0) / 1000),
   };

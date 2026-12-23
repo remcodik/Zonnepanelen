@@ -5,9 +5,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, haService } from "./api.js";
 import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } from "../../api/_lib/thuis-config.js";
-import { DEMO_LAMPS, DEMO_SCENES, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
+import { DEMO_LAMPS, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
-import { useScenes } from "./scenes.js";
+import { useScenes, sceneTargets } from "./scenes.js";
+
+// Laadschakelaar aan, of laadstatus "charging" (ook in het Nederlands: "laden", "aan het laden").
+const laadtVolgensAuto = (states, k) => states[k.charging]?.state === "on" || /^(charging|laden|aan het laden|opladen)$/i.test(states[k.chargeState]?.state || "");
 import { lampCaps } from "./caps.js";
 
 // Per entity: wat de lamp kan (live modes, anders type van de lamp).
@@ -79,7 +82,8 @@ export function useThuis() {
   const [demoEnt, setDemoEnt] = useState(demoEntities);
   const [override, setOverride] = useState({}); // optimistisch, tot de volgende HA-poll
   const [demoRules, setDemoRules] = useState({});
-  const { customScenes, saveScene, deleteScene } = useScenes();
+  const sc = useScenes();
+  const { customScenes } = sc;
   const [toast, setToast] = useState(null);
   const [errMap, setErrMap] = useState({});
   const toastTimer = useRef();
@@ -123,13 +127,19 @@ export function useThuis() {
     return () => clearTimeout(t);
   }, [errMap, loadCore]);
 
+  // Eén verzoek tegelijk. Een hapering laat de laatste echte cijfers nog 5 minuten staan.
+  const haBusy = useRef(false);
   const loadHa = useCallback(async () => {
+    if (haBusy.current) return;
+    haBusy.current = true;
     try {
       const r = await getJson("/api/thuis/state");
       setHa(r);
       setOverride({});
     } catch (e) {
-      setHa({ mode: "fout", error: e.message });
+      setHa((h) => (h.mode === "live" && Date.now() - h.fetched_at < 5 * 60000 ? h : { mode: "fout", error: e.message }));
+    } finally {
+      haBusy.current = false;
     }
   }, []);
 
@@ -153,8 +163,8 @@ export function useThuis() {
   }, [loadCore]);
 
   useEffect(() => {
-    if (ha.mode !== "live") return;
-    const t = setInterval(() => document.visibilityState === "visible" && loadHa(), HA_POLL_MS);
+    if (ha.mode !== "live" && ha.mode !== "fout") return;
+    const t = setInterval(() => document.visibilityState === "visible" && loadHa(), ha.mode === "live" ? HA_POLL_MS : 30000);
     return () => clearInterval(t);
   }, [ha.mode, loadHa]);
 
@@ -180,13 +190,17 @@ export function useThuis() {
       q.net = net != null ? { q: "gemeten", src: "HomeWizard P1", at: at(POWER.net) } : { q: "ontbreekt", src: "HomeWizard P1 geeft niets" };
       const k = DEVICES.skoda;
       const carLive = num(states, k.soc) != null;
-      const carCharging = carLive && states[k.charging]?.state === "on";
+      // Laadt de auto? De Škoda meldt het op twee plekken (laadschakelaar en laadstatus); de schakelaar
+      // blijft soms uit als de auto zelf start (planning, kabel erin). Laatste vangnet: kabel zit erin en
+      // het net levert meer dan 5 kW (meer dan het huis normaal vraagt): dan laadt hij vrijwel zeker.
+      const plugged = states[k.plug]?.state === "on";
+      const carCharging = carLive && (laadtVolgensAuto(states, k) || (plugged && (num(states, POWER.net) ?? 0) > 5000));
       let auto = num(states, POWER.auto);
       if (auto != null) q.auto = { q: "gemeten", src: "Alfen laadpaal", at: at(POWER.auto) };
       else if (carCharging) {
         // Geen paalmeting: aannemen dat de auto 11 kW trekt, maar nooit meer dan zon + net − 200 W basis.
         auto = Math.max(0, Math.min(11000, (zon ?? 0) + (net ?? 0) - 200));
-        q.auto = { q: "geschat", src: "Škoda meldt laden; paal nog niet gemeten, 11 kW aangenomen", at: at(k.charging) };
+        q.auto = { q: "geschat", src: laadtVolgensAuto(states, k) ? "Škoda meldt laden; paal nog niet gemeten, 11 kW aangenomen" : "kabel zit erin en net > 5 kW: laden aangenomen", at: at(k.charging) };
       } else {
         auto = 0;
         q.auto = carLive ? { q: "berekend", src: "Škoda meldt: laadt niet", at: at(k.charging) } : { q: "geschat", src: "paal en auto nog niet gekoppeld, 0 aangenomen" };
@@ -280,7 +294,7 @@ export function useThuis() {
       });
       try {
         const fitted = Object.fromEntries(Object.entries(norm).map(([e, v]) => [e, fitCaps(e, v, ent[e])]));
-        for (const [svc, ents, data] of batchCalls(fitted)) await haService("light", svc, ents, data);
+        await Promise.all(batchCalls(fitted).map(([svc, ents, data]) => haService("light", svc, ents, data)));
       } catch (e) {
         say(`${label || "Lampen"}: ${e.message}`);
         loadHa();
@@ -310,27 +324,17 @@ export function useThuis() {
     [applyTargets],
   );
 
-  // Vaste scènes (HA-scènes) en eigen scènes (opgeslagen per entity).
+  // Vaste scènes (thuis-config.js) en eigen scènes (opgeslagen per entity): de app zet zelf de lampen.
   const runScene = useCallback(
-    async (sceneId) => {
+    (sceneId) => {
+      // Eigen scène of vaste scène met vastgelegde lampen: precies die stand. Anders de standaard.
       const custom = customScenes.find((x) => x.id === sceneId);
-      if (custom) return applyTargets(custom.lights, custom.label);
-      if (!live) {
-        setDemoEnt((d) => {
-          const n = { ...d };
-          for (const l of LAMPS) for (const e of l.entities) n[e] = { ...n[e], kelvin: null, ...DEMO_SCENES[sceneId](l.id), off: n[e].off };
-          return n;
-        });
-        return;
-      }
-      try {
-        await haService("scene", "turn_on", SCENES.find((s) => s.id === sceneId).entity);
-        setTimeout(loadHa, 800);
-      } catch (e) {
-        say(e.message);
-      }
+      if (custom && Object.keys(custom.lights || {}).length) return applyTargets(custom.lights, custom.label);
+      const scene = SCENES.find((s) => s.id === sceneId);
+      if (!scene) return say("Deze scène bestaat niet meer");
+      return applyTargets(sceneTargets(scene, ent), custom?.label || scene.label);
     },
-    [live, say, loadHa, applyTargets, customScenes],
+    [applyTargets, customScenes, ent, say],
   );
 
   // Huidige stand vastleggen als eigen scène.
@@ -374,9 +378,11 @@ export function useThuis() {
       soc,
       range: num(states, k.range),
       plugged: states[k.plug]?.state === "on",
+      cableOut: states[k.plug]?.state === "off",
       climate: states[k.climate] ? !["off", "unavailable"].includes(states[k.climate].state) : false,
       target: num(states, k.limit) ?? 80,
-      charging: states[k.charging]?.state === "on",
+      temp: Number(states[k.climate]?.attributes?.temperature) || 20,
+      charging: laadtVolgensAuto(states, k) || (states[k.plug]?.state === "on" && (num(states, POWER.net) ?? 0) > 5000),
       chargeState: states[k.chargeState]?.state,
       unlocked: states[k.lock]?.state === "on",
       doorsOpen: states[k.doors]?.state === "on",
@@ -391,20 +397,39 @@ export function useThuis() {
     async (what, value) => {
       const k = DEVICES.skoda;
       if (!car.live) {
-        setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : what === "limit" ? { ...c, target: value } : { ...c, charging: !c.charging }));
+        setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : what === "temp" ? { ...c, temp: value } : { ...c, target: value }));
         return;
       }
       try {
         if (what === "climate") await haService("climate", car.climate ? "turn_off" : "turn_on", k.climate);
         if (what === "limit") await haService("number", "set_value", k.limit, { value });
-        if (what === "charging") await haService("switch", car.charging ? "turn_off" : "turn_on", k.charging);
-        say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : "Doorgegeven aan de Skoda");
+        if (what === "temp") await haService("climate", "set_temperature", k.climate, { temperature: value });
+        say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : what === "temp" ? `Škoda verwarmt naar ${value}°` : what === "limit" ? `Laadlimiet ${value}%` : "Doorgegeven aan de Skoda");
         setTimeout(loadHa, 1500);
       } catch (e) {
         say(`Skoda: ${e.message}`);
       }
     },
     [car, say, loadHa],
+  );
+
+  // Laden starten of stoppen. Geeft null als het gelukt is, anders de reden.
+  const setCharging = useCallback(
+    async (on) => {
+      if (!car.live) {
+        if (live) return "de Škoda geeft nu geen gegevens";
+        setDemoCar((c) => ({ ...c, charging: on }));
+        return null;
+      }
+      try {
+        await haService("switch", on ? "turn_on" : "turn_off", DEVICES.skoda.charging);
+        setTimeout(loadHa, 1500);
+        return null;
+      } catch (e) {
+        return e.message;
+      }
+    },
+    [car.live, live, loadHa],
   );
 
   // ---- Dag: agenda, reistijd, afval (HA) ----
@@ -430,7 +455,7 @@ export function useThuis() {
       tv: st(DEVICES.tv.player) ?? DEMO_DEVICES.tv,
       vaat: st(DEVICES.vaat.state) ?? DEMO_DEVICES.vaat,
       ipad: num(states, DEVICES.ipad.battery) ?? DEMO_DEVICES.ipad,
-      presence: st(DEVICES.presence) ?? DEMO_DEVICES.presence,
+      presence: st(DEVICES.presence) ?? null, // geen persoon in HA = onbekend, niet "thuis" uit het voorbeeld
     };
   }, [live, states]);
 
@@ -459,6 +484,7 @@ export function useThuis() {
     sources,
     car,
     carAction,
+    setCharging,
     daily,
     devices,
     loading,
@@ -473,8 +499,12 @@ export function useThuis() {
     runScene,
     snapshot,
     customScenes,
-    saveScene,
-    deleteScene,
+    scenes: sc.scenes,
+    saveScene: sc.saveScene,
+    deleteScene: sc.deleteScene,
+    patchScene: sc.patchScene,
+    resetScene: sc.resetScene,
+    moveScene: sc.moveScene,
     rules,
     toggleRule,
     reload: () => {

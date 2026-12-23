@@ -112,8 +112,8 @@
 .hz-kwasten i.uit{background:linear-gradient(135deg,transparent 47%,var(--mute) 47% 53%,transparent 53%)}
 .hz-kwasten button[aria-pressed=true]{font-weight:700}
 .hz-kwasten button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
-.hz-bri{display:flex;align-items:center;gap:12px;margin:14px 0 6px;font-size:15px}
-.hz-bri input{flex:1;min-width:0}.hz-bri b{width:42px;text-align:right}
+.hz-bri{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:14px 0 6px;font-size:15px}
+.hz-bri span{flex-basis:100%}.hz-bri input{flex:1;min-width:0}.hz-bri b{width:42px;text-align:right}
 .hz-sec{border-top:1px solid var(--line);padding:16px 0;margin-top:12px}
 .hz-sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .hz-sh h2{font-size:21px;line-height:27px;font-weight:600;letter-spacing:-.015em}
@@ -224,3 +224,84 @@
 @media (max-width:380px){.hz-klok{font-size:13px;gap:5px}.hz-klok span{font-size:12px}.hz-klok.klok.fout{padding:0 10px}}
 /* iPhone dwars: foutmelding in de bovenste rij, zodat het scherm niet uitloopt */
 .dwars .hz-dag>.hz-fout{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 8px);left:210px;right:190px;width:auto;margin:0;padding:3px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Wat laden oplevert */
+.ob-kaart{display:flex;flex-direction:column;gap:12px}
+.ob-rij{display:grid;grid-template-columns:minmax(0,1fr) 68px 68px 74px;gap:6px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.ob-rij>*:not(:first-child){text-align:right;white-space:nowrap}
+.ob-rij.kop{border:0;padding:0 0 4px;font-size:14px;color:var(--mute)}
+.ob-rij i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+.ob-rij small{display:block;padding-left:18px;font-size:14px;color:var(--mute)}
+.ob-som{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.ob-rij small,.ob-som>:last-child{white-space:nowrap}
+.ob-som b{font-size:18px}
+.ob-som.licht{color:var(--mute)}
+.ob .note{padding-top:6px}
+.ob-staven{display:flex;gap:4px;height:128px}
+.ob-staven button{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:none;color:var(--mute);padding:0;cursor:pointer}
+.ob-staven button>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-bottom:1px solid var(--line)}
+.ob-staven i{display:block;width:100%;max-width:44px;opacity:.5}
+.ob-staven i:first-child{border-radius:4px 4px 0 0}
+.ob-staven em{font-style:normal;font-size:14px;line-height:24px}
+.ob-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.ob-staven button[aria-pressed=true] i{opacity:1}
+.ob-zon{font-size:12px;color:var(--mute)}
+
+/* Verbruik: huis en auto apart */
+.va{display:flex;flex-direction:column;gap:14px}
+.va .seg button{min-width:0}
+.va-staven{display:flex;gap:5px}
+.va-staven.dicht{gap:2px}
+.va-staven button{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:none;color:var(--mute);padding:0;cursor:pointer}
+.va-staven button>span{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-bottom:1px solid var(--line)}
+.va-staven i{display:block;width:100%;max-width:34px;flex:none;border-radius:4px 4px 0 0}
+.va-staven i.huis{background:var(--grid);opacity:.55}
+.va-staven i.auto{background:var(--car);opacity:.55}
+.va-staven i.auto+i.huis{border-radius:0}
+.va-staven button[aria-pressed=true] i{opacity:1}
+.va-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.va-staven i.loopt{background:repeating-linear-gradient(135deg,var(--grid) 0 4px,transparent 4px 7px);box-shadow:inset 0 0 0 1px var(--grid)}
+.va-staven u{align-self:center;width:6px;height:6px;border-radius:3px;margin-top:5px;flex:none}
+.va-staven u.aan{background:var(--car)}
+.va-staven em{font-style:normal;font-size:14px;line-height:20px;height:20px;white-space:nowrap}
+.va-legenda{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.va-legenda i,.va-groot i,.va-rij i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;flex:none}
+.va-legenda label{margin-left:auto;display:flex;align-items:center;gap:8px}
+.va-naam{font-size:17px;margin-bottom:-8px}
+.va-naam::first-letter{text-transform:uppercase}
+.va-groot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:15px}
+.va-groot b{font-size:30px;line-height:34px;letter-spacing:-.03em;font-weight:600}
+.va-groot small{font-size:16px;font-weight:500;letter-spacing:0}
+.va-uur{display:flex;flex-direction:column;gap:8px}
+.va-balk{display:flex;gap:2px;height:24px;border-radius:6px;overflow:hidden}
+.va-balk i{display:block;flex-basis:0}
+.va-rij{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:12px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.va-rij small{display:block;font-size:14px;line-height:18px;font-weight:500;color:var(--mute)}
+.va-rij span small{padding-left:16px}
+.va-rij>.q{justify-self:end;margin-top:3px}
+.va-rij>b{text-align:right;font-weight:600;white-space:nowrap}
+.va-ring{display:flex;align-items:center;gap:20px}
+.va-ring>div:last-child{display:flex;flex-direction:column;gap:5px;font-size:16px;line-height:21px;min-width:0}
+.va-doel{display:flex;flex-direction:column;gap:8px;font-size:15px}
+.va-mnd{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.va-mnd div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+.va-mnd .num{min-height:16px}
+.va-mnd i{width:100%;max-width:34px;aspect-ratio:1;border-radius:50%}
+.va-mnd i.leeg{border:1.5px dashed var(--bar)}
+.va-mnd i.nu{box-shadow:0 0 0 2px var(--ink)}
+
+/* Verbanden */
+.vb-kop{display:flex;flex-direction:column;gap:3px;font-size:14px}
+.vb-as{display:flex;justify-content:space-between;font-size:13px;margin-top:-10px}
+.vb-tegel b{font-size:30px;line-height:34px;font-weight:600;letter-spacing:-.03em}
+.hz-main .vb-tegel .k,.hz-main .vb-tegel .s{font-size:14px}
+.vb-mini{display:flex;align-items:flex-end;gap:3px;height:40px}
+.vb-mini i{flex:1;max-width:14px;border-radius:3px 3px 0 0;opacity:.85}
+.vb-kost{display:grid;gap:5px;height:160px}
+.vb-kost>div{display:flex;flex-direction:column;min-height:0}
+.vb-kost span{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-bottom:1px solid var(--line)}
+.vb-kost span.onder{justify-content:flex-start;border:0}
+.vb-kost i{display:block;width:100%;max-width:44px;flex-shrink:1}
+.vb-kost-as{display:grid;gap:5px;font-size:13px;text-align:center}
+.vb-kost-as b{display:block;color:var(--ink);font-weight:600;font-size:12px}
+.va-uitleg summary{min-height:32px;font-size:15px;font-weight:600;color:var(--grid);cursor:pointer}

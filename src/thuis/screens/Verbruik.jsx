@@ -1,4 +1,5 @@
-// Waar gaat je stroom heen: verbruik per (soort) apparaat, nu en per jaar in euro's.
+// Waar gaat je huisstroom heen: verbruik per (soort) apparaat, nu en per jaar in euro's.
+// De auto staat er apart onder: daar valt niet op te besparen.
 // De slimme meter meet alleen het hele huis. Daarom:
 //   auto       laadpaal (of 0)
 //   lampen     schatting uit helderheid × vermogen per lamp (zoals PowerCalc)
@@ -7,8 +8,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { getJson } from "../api.js";
 import { APPLIANCES, LAMP_W } from "../../../api/_lib/thuis-config.js";
-import { tariffFor } from "../../calc.js";
+import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
+import { sluipNu } from "../verbruik.js";
 import { Q } from "../viz.jsx";
 
 function lampW(l) {
@@ -62,12 +64,15 @@ export function useBreakdown(d) {
   }, [d.energy, d.lamps, d.meters, d.verbruikers, leer]);
 }
 
-export default function Verbruik({ d }) {
+export default function Verbruik({ d, sluip }) {
   const b = useBreakdown(d);
   const [openLamp, setOpenLamp] = useState(false);
   const t = tariffFor(d.settings?.tariffs, nlDate());
   const perJaar = (w) => (t?.stroom != null ? (w / 1000) * 8760 * t.stroom : null);
-  const total = Math.max(1, b.parts.reduce((a, p) => a + p.w, 0));
+  const auto = b.parts.find((p) => p.id === "auto");
+  const thuis = b.parts.filter((p) => p.id !== "auto");
+  const total = Math.max(1, thuis.reduce((a, p) => a + p.w, 0));
+  const nacht = sluip ? sluipNu(sluip.dagen) : null;
   const lampen = b.parts.find((p) => p.id === "lampen");
   const koel = b.parts.find((p) => p.id === "koel");
 
@@ -75,9 +80,12 @@ export default function Verbruik({ d }) {
   const tips = [];
   if (koel?.how === "geschat")
     tips.push({ t: "Meet je koelkast en vriezer", s: `Nu geschat op ~${koel.w} W gemiddeld (≈ ${euro(perJaar(koel.w) || 0, 0)} per jaar). Een oude vriezer kan het dubbele zijn: een meetstekker (~€35) laat het in een week zien.` });
-  if (t?.stroom != null && t?.terug != null)
-    tips.push({ t: "Vanaf 2027: verbruik op zonuren", s: `Elke kWh die je zelf gebruikt is dan ${euro(t.stroom - t.terug)} waard. Wasmachine, droger en vaatwasser overdag: ~250 kWh per jaar ≈ ${euro(250 * (t.stroom - t.terug), 0)}.` });
-  tips.push({ t: "Sluipverbruik 's nachts", s: `Alles wat 's nachts aan blijft staan, kost per 10 W ${t?.stroom != null ? `${euro(perJaar(10), 0)}` : "≈ €25"} per jaar. Zodra HomeWizard via Home Assistant meet, zie je hier je echte nachtminimum.` });
+  const t27 = tariffFor(d.settings?.tariffs, nlDate() < SALDERING_END ? SALDERING_END : nlDate()), terug27 = zonWaarde(t27, SALDERING_END);
+  if (t27?.stroom != null && terug27 != null)
+    tips.push({ t: "Vanaf 2027: verbruik op zonuren", s: `Elke kWh die je zelf gebruikt is dan ${euro(t27.stroom - terug27)} waard. Wasmachine, droger en vaatwasser overdag: ~250 kWh per jaar ≈ ${euro(250 * (t27.stroom - terug27), 0)}.` });
+  tips.push(nacht != null
+    ? { t: `Altijd aan: ${nf(nacht)} W`, s: `Dat is het laagste uur van de nacht${perJaar(nacht) != null ? ` en kost ${euro(perJaar(nacht), 0)} per jaar` : ""}. Loop 's avonds langs wat nog aan staat: elke 10 W minder scheelt ${euro(perJaar(10) ?? 25, 0)} per jaar.` }
+    : { t: "Sluipverbruik 's nachts", s: `Alles wat 's nachts aan blijft staan, kost per 10 W ${euro(perJaar(10) ?? 25, 0)} per jaar. Na 3 gemeten nachten zie je hier je echte nachtminimum.` });
   if (lampen && lampen.w > 60)
     tips.push({ t: "Lampen", s: `Er brandt nu ~${nf(lampen.w)} W aan lampen. Een scène op 60% in plaats van 100% scheelt ongeveer 40%.` });
 
@@ -85,24 +93,23 @@ export default function Verbruik({ d }) {
     <>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <span className="mute" style={{ fontSize: 12 }}>Waar gaat je stroom nu heen</span>
-          <span className="num" style={{ fontSize: 13 }}>{nf(b.huis)} W woning + auto</span>
+          <h2 className="h2b">Nu in huis: {nf(total)} W</h2>
         </div>
         <div style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", background: "var(--chip)" }} role="img" aria-label="Verbruik per soort apparaat">
-          {b.parts.filter((p) => p.w > 0).map((p) => (
+          {thuis.filter((p) => p.w > 0).map((p) => (
             <span key={p.id} title={`${p.name}: ${nf(p.w)} W`} style={{ width: `${(p.w / total) * 100}%`, background: p.c, borderRight: "2px solid var(--card)" }} />
           ))}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {[...b.parts].sort((x, y) => (x.id === "overig") - (y.id === "overig") || y.w - x.w).map((p) => (
+          {[...thuis].sort((x, y) => (x.id === "overig") - (y.id === "overig") || y.w - x.w).map((p) => (
             <div key={p.id}>
               <div className="row" style={{ padding: "9px 0", gap: 10, opacity: p.w > 0 || p.id === "overig" ? 1 : 0.55, cursor: p.kids ? "pointer" : undefined }} onClick={p.kids ? () => setOpenLamp(!openLamp) : undefined}>
                 <span style={{ width: 10, height: 10, borderRadius: 3, background: p.c, flex: "none" }} />
-                <span style={{ flex: 1, fontSize: 14, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span style={{ flex: 1, fontSize: 16, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   <span className={`qd q-${p.how}`} title={p.how} style={{ marginRight: 6, verticalAlign: "middle" }} />{p.name}{p.kids && <span className="mute" style={{ fontSize: 12 }}> {openLamp ? "▴" : "▾"}</span>}
                 </span>
-                <span className="num" style={{ fontSize: 14, width: 64, textAlign: "right" }}>{p.w > 0 || p.id === "overig" ? `${nf(p.w)} W` : "uit"}</span>
-                <span className="num mute" style={{ fontSize: 12, width: 70, textAlign: "right" }}>{p.id === "auto" ? "vergoed" : p.auto ? (p.kwh != null && t?.stroom != null ? `${euro(p.kwh * t.stroom)}/keer` : "") : p.w > 0 && perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
+                <span className="num" style={{ fontSize: 16, width: 64, textAlign: "right" }}>{p.w > 0 || p.id === "overig" ? `${nf(p.w)} W` : "uit"}</span>
+                <span className="num mute" style={{ fontSize: 14, width: 70, textAlign: "right" }}>{p.auto ? (p.kwh != null && t?.stroom != null ? `${euro(p.kwh * t.stroom)}/keer` : "") : p.w > 0 && perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
               </div>
               {p.sub && <div className="mute" style={{ fontSize: 11.5, margin: "-6px 0 6px 20px" }}>{p.sub}</div>}
               {p.kids && openLamp && (
@@ -119,18 +126,20 @@ export default function Verbruik({ d }) {
             </div>
           ))}
         </div>
+        {auto && <div className="va-rij"><span><i style={{ background: "var(--car)" }} />Auto laadt<small>telt niet mee, wordt vergoed</small></span><b className="num">{nf(auto.w)} W</b><Q q={b.live ? auto.how : "demo"} /></div>}
         <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
-        <p className="note">
-          {b.live ? "" : "Voorbeeld tot Home Assistant meet. "}Je slimme meter ziet alleen het totaal. Lampen schat de app uit helderheid (tik voor per lamp). Elk apparaat in Home Assistant met een vermogensmeting verschijnt hier vanzelf; tv, Roomba, vaatwasser en kookplaat schat de app eerst uit hun stand; daarna leert de app per apparaat hoeveel je woningverbruik springt als het aan gaat ("afgeleid"). Dat werkt goed bij grote verbruikers, niet bij kleine of als er veel tegelijk aan gaat. De rest is "Overig". €/jr = als het een jaar zo bleef.
-        </p>
+        <details className="va-uitleg">
+          <summary>{b.live ? "" : "Voorbeeld. "}Hoe weet de app dit?</summary>
+          <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. De rest is Overig. "/jr" is wat het kost als het een jaar zo zou blijven.</p>
+        </details>
       </div>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span className="mute" style={{ fontSize: 12, marginBottom: 6 }}>Besparen met jouw tarieven</span>
+        <h2 className="h2b" style={{ marginBottom: 6 }}>Hier kun je op besparen</h2>
         {tips.map((x) => (
           <div key={x.t} style={{ display: "flex", flexDirection: "column", gap: 3, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
-            <b style={{ fontSize: 14, fontWeight: 600 }}>{x.t}</b>
-            <span className="mute" style={{ fontSize: 13, lineHeight: 1.45 }}>{x.s}</span>
+            <b style={{ fontSize: 16, fontWeight: 600 }}>{x.t}</b>
+            <span className="mute" style={{ fontSize: 15, lineHeight: 1.4 }}>{x.s}</span>
           </div>
         ))}
       </div>
