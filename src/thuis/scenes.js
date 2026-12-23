@@ -2,6 +2,7 @@
 // Lokaal bewaard en, als je ingelogd bent, ook op de server (zelfde scènes op iPhone en iPad).
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api.js";
+import { LAMPS } from "../../api/_lib/thuis-config.js";
 
 const KEY = "thuis:scenes";
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
@@ -23,6 +24,16 @@ export function useScenes() {
     saveScene: (scene) => persist([...list.filter((s) => s.id !== scene.id), scene]),
     deleteScene: (id) => persist(list.filter((s) => s.id !== id)),
   };
+}
+
+// Vaste scène -> stand per entity. Onbereikbare lampen (off) slaan we over.
+export function sceneTargets(scene, ent) {
+  const out = {};
+  for (const l of LAMPS) {
+    if (scene.blijf.includes(l.id)) continue;
+    for (const e of l.entities) if (!ent[e]?.off) out[e] = { ...(scene.lampen[l.id] || scene.rest) };
+  }
+  return out;
 }
 
 // Kleur van het bolletje: gemiddelde van de lampen die aan staan.
