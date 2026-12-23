@@ -127,7 +127,12 @@ export function buildDay(d, ctx, log, offset, now) {
   const prijzen = Array(24).fill(null);
   for (const h of priceHours(d)) if (h.date === date) prijzen[h.hour] = h.price;
 
-  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, isNu, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+  // Staat de Škoda thuis? Alleen 'home' van HA telt; onbekend (rijden, geen bereik) = weg,
+  // behalve als de kabel erin zit en HA niets weet.
+  const autoThuis = d.car?.home === true || (d.car?.home == null && d.car?.plugged === true);
+  // Aantal lampen dat nu brandt (echt of voorbeeld); voor de ramen van het huisje.
+  const lampenAan = Array.isArray(d.lamps) ? d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0) : null;
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, isNu, autoThuis, lampenAan, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
 }
 export { STAP, N };
 
