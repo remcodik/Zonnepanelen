@@ -184,19 +184,19 @@ export function Scenes({ d, scene, setScene, onBeheer }) {
   );
 }
 
-// Beheer: alle scènes (ook verborgen) met herkomst, favoriet, volgorde en wijzigen.
-export function SceneBeheer({ d }) {
+// Beheer: alle scènes (ook verborgen) met herkomst, volgorde en wijzigen. Welke als knop bovenaan staan
+// kies je, zoals alle knoppen, bij Knoppen indelen.
+export function SceneBeheer({ d, go }) {
   const [open, setOpen] = useState(null);
   const n = d.scenes.length;
   return (
     <div className="sc-lijst" role="list" aria-label="Scènes beheren">
-      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 0 4px" }}>★ = bovenaan Licht bij Favorieten. Met de pijlen zet je ze op volgorde. Vaste scènes komen uit de app; die kun je aanpassen of verbergen, en altijd terugzetten.</p>
+      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 0 4px" }}>Met de pijlen zet je de scènes op volgorde. Vaste scènes komen uit de app; die kun je aanpassen of verbergen, en altijd terugzetten. {go && <button className="act-link" style={{ fontSize: 13, color: "var(--grid)" }} onClick={() => go("acties", "indelen-licht")}>Welke bovenaan Licht staan: Knoppen indelen ›</button>}</p>
       {d.scenes.map((s, i) => (
         <div key={s.id} role="listitem" className={`sc-rij${s.verborgen ? " weg" : ""}`}>
           <div className="sc-kop">
             <span className="sc-dot" style={{ background: s.dot }} />
             <span className="sc-naam"><b>{s.label}</b><small>{s.verborgen ? "Verborgen" : herkomst(s)}</small></span>
-            {!s.verborgen && <button className={`sc-ster${s.fav ? " on" : ""}`} aria-pressed={!!s.fav} aria-label={`${s.label} favoriet`} onClick={() => d.patchScene(s.id, { fav: !s.fav })}>★</button>}
             <button className="sc-pijl" aria-label={`${s.label} omhoog`} disabled={i === 0} onClick={() => d.moveScene(s.id, -1)}>↑</button>
             <button className="sc-pijl" aria-label={`${s.label} omlaag`} disabled={i === n - 1} onClick={() => d.moveScene(s.id, 1)}>↓</button>
             {s.verborgen

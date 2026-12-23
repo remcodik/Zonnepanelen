@@ -213,3 +213,32 @@ button.nk-li{cursor:pointer}
 .hz-fav .hz-sh{margin-bottom:8px}
 .hz-main .kn-st.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .kn-naam::placeholder{color:var(--ink);opacity:1}
+/* Zelfde opbouw op elke tab: knoppenrij (kr), inhoud, ingeklapte details (uk). Beheer: Knoppen indelen (ind). */
+.kr{margin:2px 0 6px}
+.kr .hz-sh{margin-bottom:2px}
+.kr-noot{font-size:12px;line-height:1.4;margin:6px 0 0}
+.hz-main .act-tile{min-height:70px}
+.uk{border-top:1px solid var(--line)}
+.uk-kop{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.uk-kop span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.uk-kop b{font-size:18px;font-weight:650}
+.uk-kop small{font-size:13px;color:var(--mute)}
+.uk-kop i{font-style:normal;color:var(--grid);font-size:15px}
+.uk-in{padding:0 0 16px;display:flex;flex-direction:column;gap:12px}
+.uk-in>.card{border-top:0!important;padding-top:4px!important}
+.ind-seg{grid-template-columns:repeat(5,minmax(0,1fr));margin:10px 0 4px}
+.ind-seg button{display:flex;flex-direction:column;align-items:center;gap:1px;height:auto!important;padding:7px 0}
+.ind-seg small{font-size:11px;opacity:.7;font-weight:500}
+.ind-rij{display:flex;align-items:center;gap:10px;background:var(--chip);border-radius:14px;padding:8px 8px 8px 10px;margin:6px 0}
+.ind-rij.uit{background:none;border:1px solid var(--line)}
+.ind-naam{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0}
+.ind-naam:disabled{cursor:default}
+.ind-naam b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ind-naam small{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ind-knop{display:flex;gap:2px;flex:none}
+.ind-knop button{width:36px;height:36px;border-radius:18px;border:0;background:none;color:var(--ink);font:inherit;font-size:18px;cursor:pointer}
+.ind-knop button:disabled{opacity:.2;cursor:default}
+.ind-rij.uit .ind-knop button{background:var(--chip);font-size:20px}
+.ind-rij .kn-naam{flex:1}
+.hz-actieknop{width:auto!important;padding:0 12px!important;gap:5px;display:inline-flex!important;align-items:center;font:inherit;font-size:14px;font-weight:600;border-radius:20px!important}
+.act-ic .sc-dot.groot{width:16px;height:16px;border-radius:8px}

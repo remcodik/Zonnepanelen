@@ -185,3 +185,11 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 - Licht > Alle scènes > **Beheer**: per scène ★ (bovenaan Licht bij Favorieten), volgorde (↑↓), Wijzig (naam, kleur, "Leg huidige lampen vast", Probeer). Vaste scènes (thuis-config SCENES) kun je aanpassen, verbergen en terugzetten ("Standaard terug"); eigen scènes verwijderen met bevestiging. Herkomst staat erbij ("Vast", "Eigen, 19 dec"); dubbele namen krijgen een label.
 - Opslag: Redis `thuis:scenes`. Een regel met de id van een vaste scène is een aanpassing daarop (lights leeg = standaardstand); volgorde van de lijst = volgorde in de app.
 - Acties > Indeling: eigen naam voor vaste acties, en "Ook bovenaan op" Licht / Auto / Huis (max 8 per scherm). Opslag `thuis:knoppen` velden `tabs` en `namen`. Auto en Huis tonen die als "Snel", Licht samen met de ★-scènes als "Favorieten".
+
+## Knoppen opgeruimd (23 dec, PR na 44)
+- Elke tab dezelfde opbouw: **Knoppen** bovenaan met "Wijzig ›" rechts (KnopRij), dan de inhoud, onderaan ingeklapte blokken (Uitklap). Dag is de uitzondering: hij scrolt niet, de knoppen staan onderaan met "Wijzig" als vijfde tegel.
+- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max: Dag/Auto/Huis 4, Licht 8, Acties 12. Scènes zijn knoppen `scene:<id>`.
+- Opslag `thuis:knoppen` v 2: `{ v: 2, knoppen, namen, schermen: { dag, licht, auto, huis, acties } }`. Oude opslag (pins, tabs, meer, ★-scènes) wordt bij lezen omgezet, niets gaat verloren.
+- Op zon / Goedkoopst zijn knoppen die alleen het laadadvies wijzigen (met uitleg). Nu vol en Verwarm staan niet meer dubbel in het laadadvies.
+- "Kies" op Licht heet "Alleen kiezen" (handje): selecteert een lamp zonder te schakelen en klapt "Eén lamp precies instellen" open.
+- Terug gaat naar het vorige scherm in de app. Huis: Škoda → Auto, Roomba/Tv → Acties > Huis, Vaatwasser → Acties met Vaatwasser open. Instellingen kreeg "Knoppen".

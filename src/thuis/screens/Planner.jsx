@@ -341,19 +341,7 @@ export function PlanCard({ d, ctx, go }) {
         </div>
       )}
 
-      <div style={{ borderTop: "1px solid var(--line)", paddingTop: 2 }}>
-        <Row icon={IC.bolt} color="var(--car)" title="Nu vol laden" sub={ctx.nuVol.aan ? (car.charging ? "Laadt nu, tot de laadlimiet" : "Start doorgegeven, wacht op de auto") : "Start het laden meteen, tot de laadlimiet"}>
-          <Switch
-            label="Nu vol laden"
-            on={ctx.nuVol.aan}
-            onChange={() => ctx.nuVol.zet(!ctx.nuVol.aan)}
-          />
-        </Row>
-        <Row icon={IC.heat} color="#E5484D" title="Voorverwarmen" sub={car.climate ? "Auto warmt op" : "Cabine op temperatuur voor vertrek"}>
-          <Switch label="Voorverwarmen" on={car.climate} onChange={() => d.carAction("climate")} />
-        </Row>
-      </div>
-
+      {/* Nu vol en Voorverwarmen staan als knoppen bovenaan Auto (en in Acties), niet nog eens hier. */}
       {go && (
         <button className="set-link" onClick={() => go("instellingen", "laden")}>
           <span>Laadlimiet {car.target}% · zon voorrang {ctx.mode === "goedkoop" ? "uit" : "aan"}</span><span className="mute">Instellingen ›</span>

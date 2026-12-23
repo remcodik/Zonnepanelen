@@ -5,6 +5,8 @@ import Horizon from "./horizon/Horizon.jsx";
 
 const SCHERMEN = ["nu", "lampen", "inzicht", "laden", "huis", "acties", "instellingen", "wand"];
 
+sessionStorage.removeItem("thuis:intern"); // na openen of herladen: terug gaat naar Dag
+
 function parseHash() {
   const [screen, sub] = location.hash.replace("#", "").split("/");
   // oude adressen huis/instellingen en huis/koppelen wijzen naar het nieuwe Instellingen
@@ -52,6 +54,7 @@ export default function App({ auth }) {
   }, []);
 
   const go = (screen, sub) => {
+    sessionStorage.setItem("thuis:intern", "1"); // er is een vorig scherm in de app om naar terug te gaan
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
   const toggleTheme = () => {
