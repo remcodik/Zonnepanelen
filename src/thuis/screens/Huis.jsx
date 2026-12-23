@@ -63,25 +63,25 @@ export default function Huis({ d, auth, go }) {
       <Device
         name="Skoda" icon={P.laden} col="var(--car)"
         status={`${nf(car.soc)}% · ~${nf(car.range)} km${car.plugged ? " · aan de laadpaal" : ""}${car.unlocked ? " · niet op slot" : ""}`}
-        action={car.climate ? "Warmt op · Acties ›" : "Acties ›"} active={car.climate} onAct={() => go("acties")}
+        action={car.climate ? "Warmt op · Auto ›" : "Auto ›"} active={car.climate} onAct={() => go("laden")}
         tag="Cloud" tagColor="var(--grid)"
         note="Officiële Škoda-integratie: accu, bereik, slot/deuren/ramen, locatie; voorverwarmen, laden en laadlimiet. Op slot doen kan niet op afstand."
       />
       <Device
         name="Roomba" icon={P.roomba} col="var(--good)"
         status={live ? ROOMBA[dv.roomba] || dv.roomba : roombaBusy ? "Zuigt woonkamer" : "Gedockt · accu 100%"}
-        action="Acties ›" active={roombaBusy} onAct={() => go("acties")}
+        action="Bedienen ›" active={roombaBusy} onAct={() => go("acties", "huis")}
         tag="Lokaal" tagColor="var(--good)" note={`${rw.n} van ${rw.max} keer deze week${rw.today ? ", vandaag al geweest" : ""}. "Ik ga weg" slaat hem over zodra hij ${rw.max} keer is geweest. Zelf starten kan altijd.`}
       />
       <Device
         name="Samsung TV" icon={P.tv} col="var(--ink)"
-        status={tvOn ? "Aan" : "Uit"} action="Acties ›" active={tvOn} onAct={() => go("acties")}
+        status={tvOn ? "Aan" : "Uit"} action="Bedienen ›" active={tvOn} onAct={() => go("acties", "huis")}
         tag="Lokaal" tagColor="var(--good)" note="Aan/uit, volume en bron. Filmavond zet meteen de Hue-lampen op de scène Film."
       />
       <Device
         name="Vaatwasser" icon={P.vaat} col="var(--gas)" status={live ? vaatTxt(dv.vaat) : "Klaar voor gebruik · voorbeeld"}
-        action="Starten ›" onAct={() => go("acties")}
-        tag="Cloud" tagColor="var(--grid)" note="Siemens via Home Connect. Starten nu, op zon of in het goedkoopste uur staat bij Acties."
+        action="Starten ›" onAct={() => go("acties", "vaat")}
+        tag="Cloud" tagColor="var(--grid)" note="Siemens via Home Connect. Starten nu, op zon of in het goedkoopste uur: tik op Starten."
       />
       <Device
         name="Bold-slot" icon={P.weg} col="var(--mute)" status="Deur achter de garage · nog niet gekoppeld"
