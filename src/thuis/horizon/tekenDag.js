@@ -78,27 +78,38 @@ export function tekenDag(g, L, D, t, f, ts) {
   g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, hy - 0.75, W, 1.5);
   D.events.forEach((e) => { g.beginPath(); g.arc(clamp(X(e.t), 6, W - 6), hy, 4, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = rgb(g1); g.stroke(); });
 
-  // Het huis reist mee met de tijd. Ernaast het autootje als de Škoda vandaag thuis staat
-  // (of als er laden gepland is); het bliksempje erboven betekent dat hij laadt.
-  const b = L.huis, lit = alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
+  // Het huis reist mee met de tijd. Ramen: rond nu (±30 min) de echte lampen uit Home Assistant
+  // (brandt er één, dan geel); verder op de tijdlijn een gok op tijd van de dag.
+  // Ernaast de Škoda (groen, SUV-silhouet) als hij vandaag thuis staat of er laden gepland is;
+  // het roze bliksembolletje erboven betekent dat hij laadt.
+  const b = L.huis, rondNu = D.offset === 0 && D.nu != null && Math.abs(t - D.nu) < 0.5 && D.lampenAan != null;
+  const lit = rondNu ? D.lampenAan > 0 : alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
   const laadt = f.car > 0.05, auto = laadt || (D.offset === 0 && D.autoThuis);
+  const w = b * 2, h = b * 0.82; // auto
   g.save(); const links = auto && x > W / 2; // auto aan de kant waar ruimte is, weg van de nu-lijn
-  g.translate(clamp(x, b * (links ? 3.1 : 1.1), W - b * (auto && !links ? 3.1 : 2.2)), hy);
+  g.translate(clamp(x, b * (links ? 3.3 : 1.1), W - b * (auto && !links ? 3.3 : 2.2)), hy);
   g.fillStyle = "#0b1022"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath();
   [[-0.72, 0], [-0.72, -0.62], [-0.9, -0.62], [0, -1.25], [0.9, -0.62], [0.72, -0.62], [0.72, 0]].forEach(([p, q], i) => (i ? g.lineTo(b * p, b * q) : g.moveTo(b * p, b * q)));
   g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = lit ? "#ffc96b" : "#39446a"; g.fillRect(-b * 0.44, -b * 0.5, b * 0.32, b * 0.28); g.fillRect(b * 0.12, -b * 0.5, b * 0.32, b * 0.28);
+  if (lit) { g.shadowColor = "rgba(255,201,107,.8)"; g.shadowBlur = b * 0.5; }
+  g.fillStyle = lit ? "#ffc96b" : "#2a3352"; g.fillRect(-b * 0.44, -b * 0.5, b * 0.32, b * 0.28); g.fillRect(b * 0.12, -b * 0.5, b * 0.32, b * 0.28);
+  g.shadowBlur = 0;
   if (auto) {
-    // Zijaanzicht in dezelfde lijnstijl als het huis: carrosserie, ruit, twee wielen.
-    const w = b * 1.75, h = b * 0.6, ax = links ? -b * 1.05 - w : b * 1.05;
-    g.fillStyle = "#0b1022"; g.strokeStyle = laadt ? AUTO : "rgba(255,255,255,.55)"; g.beginPath();
-    [[0, -0.12], [0, -0.5], [0.08, -0.55], [0.26, -0.58], [0.42, -0.95], [0.78, -0.95], [0.94, -0.6], [1, -0.5], [1, -0.12]].forEach(([p, q], i) => (i ? g.lineTo(ax + w * p, h * q) : g.moveTo(ax + w * p, h * q)));
-    g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = "#39446a"; g.beginPath(); [[0.45, -0.88], [0.75, -0.88], [0.86, -0.6], [0.36, -0.6]].forEach(([p, q], i) => (i ? g.lineTo(ax + w * p, h * q) : g.moveTo(ax + w * p, h * q))); g.closePath(); g.fill();
-    [0.24, 0.78].forEach((p) => { g.beginPath(); g.arc(ax + w * p, -h * 0.12, h * 0.2, 0, 7); g.fillStyle = "#0b1022"; g.fill(); g.stroke(); });
+    // Zijaanzicht SUV (Enyaq): lange motorkap, hoog dak, schuine achterklep. Neus wijst naar het huis.
+    const ax = links ? -b * 1.0 - w : b * 1.0, neus = links ? 1 : -1, mx = links ? 0 : w;
+    const P = (pts) => { g.beginPath(); pts.forEach(([p, q], i) => { const X = ax + mx + neus * w * p - (links ? 0 : 0); return i ? g.lineTo(X, h * q) : g.moveTo(X, h * q); }); g.closePath(); };
+    // p = 0 achterkant, 1 neus (in de rijrichting)
+    P([[0, -0.2], [0, -0.66], [0.05, -0.86], [0.16, -1], [0.56, -1], [0.74, -0.68], [0.96, -0.6], [1, -0.46], [1, -0.2]]);
+    g.fillStyle = "#3ccf7e"; g.fill(); g.strokeStyle = laadt ? AUTO : "#1e7a4a"; g.lineWidth = laadt ? 1.6 : 1; g.stroke();
+    g.fillStyle = "#0b1022"; P([[0.17, -0.93], [0.35, -0.93], [0.35, -0.68], [0.1, -0.68], [0.08, -0.78]]); g.fill();
+    P([[0.39, -0.93], [0.54, -0.93], [0.68, -0.68], [0.39, -0.68]]); g.fill();
+    g.fillStyle = "#fff6c8"; P([[0.95, -0.58], [1, -0.5], [0.93, -0.5]]); g.fill();
+    g.lineWidth = 1; g.strokeStyle = "rgba(255,255,255,.55)";
+    [0.2, 0.8].forEach((p) => { g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.22, 0, 7); g.fillStyle = "#0b1022"; g.fill(); g.stroke();
+      g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.09, 0, 7); g.fillStyle = "#8f9bcb"; g.fill(); });
   }
   if (laadt) {
-    const cx = auto ? (links ? -b * 1.05 - b * 0.9 : b * 1.95) : b * 1.5, cy = auto ? -b * 1.2 : -b * 0.62, q = b * 0.4;
+    const cx = auto ? (links ? -b * 1.0 - w / 2 : b * 1.0 + w / 2) : b * 1.5, cy = auto ? -h - b * 0.55 : -b * 0.62, q = b * 0.42;
     g.fillStyle = AUTO; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.fill(); g.fillStyle = "#0b1022"; g.beginPath();
     [[0.15, -0.7], [-0.45, 0.12], [-0.02, 0.12], [-0.15, 0.7], [0.45, -0.12], [0.02, -0.12]].forEach(([p, r]) => g.lineTo(cx + p * q, cy + r * q));
     g.closePath(); g.fill();
