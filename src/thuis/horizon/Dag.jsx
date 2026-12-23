@@ -8,6 +8,7 @@ import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
 import Herinneringen from "./Herinneringen.jsx";
+import { useKlok, WekkerStand } from "../klok.jsx";
 import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
@@ -39,13 +40,15 @@ function Punt({ naam, w, extra, uit, onClick, rechts }) {
   );
 }
 
-export default function Dag({ d, ctx, now, go, knoppen, melding }) {
+export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
+  const klok = useKlok();
+  const ctx = useMemo(() => ({ ...plan, klok }), [plan, klok]);
   const log = useLog(d.live);
   const [dag, setDag] = useState(0);
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
   const [intro, setIntro] = useState(null);
   const minuut = Math.floor(now / 30000);
-  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, ctx.plan, ctx.wk, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, ctx.plan, ctx.wk, klok, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = kies ?? intro ?? D.nu ?? 12;
   const f = D.at(t), v = verdeling(f);
   const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
@@ -149,7 +152,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
   const uitX = (e) => { const r = root.current.getBoundingClientRect(); zet(((e.clientX - r.left) / r.width) * 24); };
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
 
-  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const straks = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events : [])].slice(0, 4);
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
@@ -176,6 +179,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
           {p != null && <button onClick={() => go("inzicht", "prijzen")}>Beursprijs {Math.round(p * 100)} cent</button>}
         </div>
         <p>{zin(D, t, f)}</p>
+        <WekkerStand k={klok} go={go} className="hz-klok" />
       </div>
       <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
         onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onContextMenu={(e) => e.preventDefault()}
