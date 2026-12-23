@@ -8,6 +8,9 @@ import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } 
 import { DEMO_LAMPS, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
 import { useScenes, sceneTargets } from "./scenes.js";
+
+// Laadschakelaar aan, of laadstatus "charging" (ook in het Nederlands: "laden", "aan het laden").
+const laadtVolgensAuto = (states, k) => states[k.charging]?.state === "on" || /^(charging|laden|aan het laden|opladen)$/i.test(states[k.chargeState]?.state || "");
 import { lampCaps } from "./caps.js";
 
 // Per entity: wat de lamp kan (live modes, anders type van de lamp).
@@ -187,13 +190,17 @@ export function useThuis() {
       q.net = net != null ? { q: "gemeten", src: "HomeWizard P1", at: at(POWER.net) } : { q: "ontbreekt", src: "HomeWizard P1 geeft niets" };
       const k = DEVICES.skoda;
       const carLive = num(states, k.soc) != null;
-      const carCharging = carLive && states[k.charging]?.state === "on";
+      // Laadt de auto? De Škoda meldt het op twee plekken (laadschakelaar en laadstatus); de schakelaar
+      // blijft soms uit als de auto zelf start (planning, kabel erin). Laatste vangnet: kabel zit erin en
+      // het net levert meer dan 5 kW (meer dan het huis normaal vraagt): dan laadt hij vrijwel zeker.
+      const plugged = states[k.plug]?.state === "on";
+      const carCharging = carLive && (laadtVolgensAuto(states, k) || (plugged && (num(states, POWER.net) ?? 0) > 5000));
       let auto = num(states, POWER.auto);
       if (auto != null) q.auto = { q: "gemeten", src: "Alfen laadpaal", at: at(POWER.auto) };
       else if (carCharging) {
         // Geen paalmeting: aannemen dat de auto 11 kW trekt, maar nooit meer dan zon + net − 200 W basis.
         auto = Math.max(0, Math.min(11000, (zon ?? 0) + (net ?? 0) - 200));
-        q.auto = { q: "geschat", src: "Škoda meldt laden; paal nog niet gemeten, 11 kW aangenomen", at: at(k.charging) };
+        q.auto = { q: "geschat", src: laadtVolgensAuto(states, k) ? "Škoda meldt laden; paal nog niet gemeten, 11 kW aangenomen" : "kabel zit erin en net > 5 kW: laden aangenomen", at: at(k.charging) };
       } else {
         auto = 0;
         q.auto = carLive ? { q: "berekend", src: "Škoda meldt: laadt niet", at: at(k.charging) } : { q: "geschat", src: "paal en auto nog niet gekoppeld, 0 aangenomen" };
@@ -375,7 +382,7 @@ export function useThuis() {
       climate: states[k.climate] ? !["off", "unavailable"].includes(states[k.climate].state) : false,
       target: num(states, k.limit) ?? 80,
       temp: Number(states[k.climate]?.attributes?.temperature) || 20,
-      charging: states[k.charging]?.state === "on",
+      charging: laadtVolgensAuto(states, k) || (states[k.plug]?.state === "on" && (num(states, POWER.net) ?? 0) > 5000),
       chargeState: states[k.chargeState]?.state,
       unlocked: states[k.lock]?.state === "on",
       doorsOpen: states[k.doors]?.state === "on",
