@@ -94,6 +94,29 @@ export const DEVICES = {
   deurbel: { ding: 'event.voordeur_ding', camera: 'camera.voordeur_live_view', fotos: 'sensor.deurbel' },
 };
 
+// De Škoda-integratie noemt entities naar de naam van de auto en in de taal van HA. Daarom
+// herkennen op soort (device_class en mogelijke standen), met de naam alleen waar het moet.
+const dc = (s) => s.attributes?.device_class;
+const nm = (s) => `${s.entity_id} ${s.attributes?.friendly_name || ''}`;
+const K = DEVICES.skoda;
+export const isCarState = (s) => s.entity_id.startsWith('sensor.') && ['ready_for_charging', 'connect_cable'].every((o) => s.attributes?.options?.includes(o));
+export const MATCH = {
+  [K.soc]: (s) => dc(s) === 'battery' && s.attributes?.unit_of_measurement === '%',
+  [K.range]: (s) => dc(s) === 'distance' && /electric|elektri/i.test(nm(s)),
+  [K.plug]: (s) => dc(s) === 'plug',
+  [K.chargeState]: isCarState,
+  [K.climate]: () => true,
+  [K.limit]: (s) => dc(s) === 'battery',
+  [K.charging]: (s) => /charging|laden/i.test(nm(s)) && !/reduced|verminder|beperk|verlaag|gereduceer/i.test(nm(s)),
+  [K.lock]: (s) => dc(s) === 'lock' && !/cable|kabel/i.test(nm(s)),
+  [K.doors]: (s) => dc(s) === 'door',
+  [K.windows]: (s) => dc(s) === 'window' && !/sunroof|dak/i.test(nm(s)),
+  [K.mileage]: (s) => dc(s) === 'distance' && /mileage|kilometer|odometer/i.test(nm(s)),
+  [K.position]: () => true,
+};
+// Rekent de app zelf uit als HA hem niet heeft.
+export const COMPUTED = { [POWER.huis]: 'rekent de app zelf uit' };
+
 // Verbruik per (soort) apparaat. Een slimme meter meet alleen het hele huis, dus:
 // - meter: eigen meting (meetstekker, bv. HomeWizard Energy Socket) [Gok-namen]
 // - est:   schatting in de app als er geen meter is (gemiddeld vermogen in W)
@@ -161,7 +184,7 @@ export function allEntities() {
 const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeState: 'Laadstatus', climate: 'Airco/voorverwarmen', limit: 'Laadlimiet', charging: 'Laden aan/uit', lock: 'Slot', doors: 'Deuren', windows: 'Ramen', mileage: 'Kilometerstand', position: 'Locatie' };
 export function sourceGroups() {
   return [
-    { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie, plus packages/bronnen.yaml uit het HA-pakket.', items: [
+    { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie.', items: [
       { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' },
       { e: METER.import, t: 'Teller afname (kWh)' }, { e: METER.export, t: 'Teller teruglevering (kWh)' }] },
     { key: 'lampen', label: 'Lampen (Hue)', how: 'In HA: Philips Hue-integratie, knop op de Bridge indrukken.', items: [
