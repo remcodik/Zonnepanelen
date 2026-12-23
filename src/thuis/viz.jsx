@@ -100,7 +100,7 @@ export function PriceRange({ pr }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="mute" style={{ fontSize: 12 }}>Wachten tot {hh(pr.min.hour)}:00{pr.min.tomorrow ? " morgen" : ""}</span>
+          <span className="mute" style={{ fontSize: 12 }}>Laagste beursprijs om {hh(pr.min.hour)}:00{pr.min.tomorrow ? " morgen" : ""}, tegen nu</span>
           <span className="num" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, letterSpacing: "-.04em", color: save > 0.005 ? "var(--good)" : "var(--mute)" }}>
             {save == null ? "–" : save > 0.005 ? `−${euro(save)}` : "nu al goedkoop"}
           </span>

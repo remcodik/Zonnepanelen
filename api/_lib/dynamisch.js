@@ -105,7 +105,7 @@ export function demoHours(start, end, solarWhByDate, ev) {
     const house = (HOUSE_W[hour] * season) / 1000;
     const load = house + (ev.get(t) || 0);
     const self = Math.min(load, solar);
-    out.push({ t, imp: load - self, exp: solar - self });
+    out.push({ t, imp: load - self, exp: solar - self, zon: solar, huis: house });
   }
   return out;
 }

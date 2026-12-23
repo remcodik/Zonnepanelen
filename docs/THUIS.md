@@ -40,7 +40,8 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
 | Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, agenda, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
-| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik) | HA-historie | voorbeeld |
+| Verbruik van het huis en de auto apart (Inzicht > Verbruik) | HA-uurstatistieken (`/api/thuis/verbruik`) | echt met HA; auto geschat uit het vermogen tot de paal of laadsessies gemeten zijn |
+| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
 
 ## Home Assistant koppelen
@@ -196,3 +197,12 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 
 ### Laadlimiet en temperatuur als knop (23 dec, PR 46)
 Knoppen "Limiet 80%", "Limiet 100%" (number.set_value op de Škoda-laadlimiet) en "Auto 20°" (tik = 18 → 20 → 22 → 24°, climate.set_temperature, server staat 16–28° toe). Ook als stap in een eigen knop: `limiet-80|100`, `temp-18|20|22|24`. Roomba/andere apparaten volgen als ze in HA gekoppeld zijn: nieuwe knop = item in basisActies + stap in stepList/runSteps + STEP_RE.
+
+## Verbruik: huis en auto apart
+
+De meter ziet huis en laadpaal samen. `api/_lib/verbruik.js` rekent per uur `huis = zon + afname - teruglevering - auto`.
+De auto komt uit, in deze volgorde: ingelezen laadsessies, het vermogen van de laadpaal, of herkenning:
+zon + net piekt boven 9,5 kW, het uur ligt minstens 2 kWh boven normaal en de accu van de auto liep niet
+aantoonbaar gelijk. Dan is de auto het verschil met het normale huisverbruik van dat klokuur ("geschat").
+Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
+en blijven bewaard als Home Assistant opnieuw begint.
