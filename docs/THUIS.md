@@ -54,6 +54,10 @@ Zon en net mogen rechtstreeks aan de Envoy- en HomeWizard-sensor gekoppeld worde
 is daarvoor niet nodig. kW wordt omgerekend naar W, en de app rekent het huisverbruik zelf uit (zon + net - auto).
 Gebruik voor `HA_TOKEN` een aparte HA-gebruiker zonder beheerdersrechten.
 
+Verbinden loopt via `api/_lib/ha-net.js`: maximaal 25 s, bij lezen na 5 s een tweede poging ernaast, schakelen altijd precies
+één keer. De melding in de app noemt de oorzaak (te traag, adres niet gevonden, geweigerd, certificaat, token).
+Hapert het even, dan blijven de laatste echte cijfers 5 minuten staan.
+
 `GET /api/thuis/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
 `POST /api/thuis/service` schakelt alleen ingelogd, en alleen toegestane acties op
 entiteiten uit de config. Alle Thuis-endpoints zitten in één functie
