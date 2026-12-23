@@ -1,145 +1,170 @@
-import { BeforeAfter } from "../viz.jsx";
-// Verbanden — nu nog voorbeelddata (zelfde als het ontwerp). Later uit de
-// HA-historie: zon/verbruik per uur, gas per dag, nachtminimum, laadsessies.
-const X = (h) => ((h / 24) * 318).toFixed(1), Y = (kw) => (130 - (kw / 5) * 128).toFixed(1);
-const BASE = [0.18, 0.15, 0.15, 0.14, 0.15, 0.2, 0.35, 0.6, 0.5, 0.4, 0.35, 0.5, 0.7, 0.45, 0.4, 0.4, 0.5, 0.9, 1.4, 1.1, 0.8, 0.6, 0.4, 0.25, 0.18];
+// Inzicht > Verbanden: zon tegen verbruik, gas tegen buitentemperatuur, sluipverbruik, laden op zon en
+// kosten per maand. Elke kaart rekent met eigen metingen zodra er genoeg zijn; tot dan een voorbeeld,
+// en dat staat erbij.
+import { useMemo } from "react";
+import { BeforeAfter, Q } from "../viz.jsx";
+import { nf, euro, nlDate } from "../format.js";
+import { tariffFor, zonWaarde } from "../../calc.js";
+import { profiel } from "../../../api/_lib/verbruik.js";
+import { som, sluipNu, voorbeeld, huisKosten } from "../verbruik.js";
 
-function dayProfile() {
-  const zonP = [], useP = [];
-  let sz = 0, su = 0, sm = 0, sm0 = 0;
-  for (let h = 0; h <= 24; h++) {
-    const z = h > 5 && h < 21 ? 4.9 * Math.pow(Math.sin((Math.PI * (h - 5)) / 16), 1.6) : 0;
-    const u = BASE[h] + (h >= 11 && h <= 14 ? 3.9 : 0);
-    zonP.push(`${X(h)} ${Y(z)}`);
-    useP.push(`${X(h)} ${Y(u)}`);
-    if (h < 24) {
-      sz += z; su += u; sm += Math.min(z, u); sm0 += Math.min(z, BASE[h]);
-    }
-  }
-  const zonLine = "M" + zonP.join(" L");
-  return {
-    self: Math.round((sm / sz) * 100), autarky: Math.round((sm / su) * 100), self0: Math.round((sm0 / sz) * 100),
-    zonLine, zonArea: zonLine + " L318 130 L0 130 Z", useLine: "M" + useP.join(" L"),
-    autoBand: `M${X(11)} 4 H${X(14)} V130 H${X(11)} Z`,
-  };
+const MND = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+const maandNaam = (ym) => `${MND[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
+
+function Kop({ sub, echt, nodig, children }) {
+  return (
+    <div className="vb-kop">
+      <span className="mute">{sub} {!echt && <Q q="demo" />}</span>
+      <h2 className="h2b">{children}</h2>
+      {!echt && <span className="note">{nodig}</span>}
+    </div>
+  );
 }
 
-const GT = [-3, -2, -1, 0, 0, 1, 2, 2, 3, 4, 4, 5, 5, 6, 7, 7, 8, 9, 10, 10, 11, 12, 13, 13, 14, 15, 16, 17, 18, 19];
-const GN = [0.3, -0.4, 0.2, 0.5, -0.2, 0.1, -0.3, 0.4, 0, 0.2, -0.5, 0.3, -0.1, 0.4, -0.2, 0.1, 0.3, -0.3, 0.2, -0.1, 0, 0.2, -0.2, 0.1, 0.15, -0.1, 0.1, 0, 0.05, -0.05];
-const gx = (t) => (30 + ((t + 5) / 25) * 286).toFixed(1), gy = (m) => (150 - (m / 8) * 144).toFixed(1);
-const ML = "JFMAMJJASOND".split("");
-const KG = [118, 104, 82, 48, 26, 15, 12, 12, 20, 46, 84, 38], KS = [64, 52, 30, 8, -6, -12, -14, -8, 6, 28, 52, 24];
+// Kiest de eigen metingen als `genoeg` waar is, anders het voorbeeld.
+const kies = (v, vb, genoeg) => (v && genoeg(v) ? [v, true] : [vb(), false]);
+const vol = (v) => v.dagen.filter((d) => d.vol);
 
-export default function Verbanden() {
-  const dp = dayProfile();
-  const pts = GT.map((t, i) => ({ x: gx(t), y: gy(Math.max(0.4, Math.max(0.55, 0.42 * (16 - t)) + GN[i] * 0.6)) }));
-  const fit = `M${gx(-3)} ${gy(7.98)} L${gx(14.7)} ${gy(0.55)} L${gx(20)} ${gy(0.55)}`;
-  const ks = 0.55;
+function ZonVerbruik({ v, vb }) {
+  const [x, echt] = kies(v, vb, (y) => vol(y).length >= 3 && y.profiel);
+  const dagen = vol(x).slice(-28), zon = som(dagen, (d) => d.zon), huis = som(dagen, (d) => d.huis), auto = som(dagen, (d) => d.auto);
+  const eigen = som(dagen, (d) => d.huisZon + d.autoZon), huisZon = som(dagen, (d) => d.huisZon);
+  const pct = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
+  const p = x.profiel || profiel([]);
+  const top = Math.max(0.5, ...p.map((h) => Math.max(h.zon, h.huis + h.auto))) * 1.05;
+  const X = (h) => ((h / 23) * 318).toFixed(1), Y = (k) => (130 - (k / top) * 122).toFixed(1);
+  const lijn = (f) => "M" + p.map((h) => `${X(h.hour)} ${Y(f(h))}`).join(" L");
+  const vlak = (f) => `${lijn(f)} L318 130 L0 130 Z`;
+  return (
+    <div className="card va">
+      <Kop sub={`Gemiddelde dag, laatste ${dagen.length} dagen`} echt={echt} nodig="Eigen cijfers na 3 hele gemeten dagen.">Je gebruikt {pct(eigen, zon)}% van je zon zelf</Kop>
+      <svg width="100%" viewBox="0 0 318 134" role="img" aria-label="Gemiddelde dag: zon, huis en auto per uur">
+        <path d="M0 130 H318" style={{ stroke: "var(--line)" }} />
+        <path d={vlak((h) => h.huis + h.auto)} style={{ fill: "var(--car)" }} opacity=".45" />
+        <path d={vlak((h) => h.huis)} style={{ fill: "var(--grid)" }} />
+        <path d={lijn((h) => h.zon)} fill="none" style={{ stroke: "var(--sunf)" }} strokeWidth="2.5" strokeLinejoin="round" />
+        {p.map((h) => <rect key={h.hour} x={X(h.hour) - 6} y="0" width="13" height="130" fill="transparent"><title>{`${h.hour} uur: zon ${nf(h.zon, 2)}, huis ${nf(h.huis, 2)}, auto ${nf(h.auto, 2)} kWh`}</title></rect>)}
+      </svg>
+      <div className="mute vb-as"><span>0 uur</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
+      <div className="legend"><span><i style={{ background: "var(--sunf)" }} />zon</span><span><i style={{ background: "var(--grid)" }} />huis</span><span><i style={{ background: "var(--car)", opacity: 0.6 }} />auto</span><span>hoogste punt {nf(top / 1.05, 1)} kW</span></div>
+      <BeforeAfter a={pct(huisZon, zon)} b={pct(eigen, zon)} la="alleen huis" lb="met auto" />
+      <p className="note">{pct(huisZon, huis)}% van je huisverbruik komt van je eigen dak{auto > 0 ? `, bij de auto is dat ${pct(eigen - huisZon, auto)}%` : ""}.</p>
+    </div>
+  );
+}
+
+// Rechte lijn door de stookdagen (onder 15 °C): m³ per graad.
+export function stooklijn(pts) {
+  const k = pts.filter((p) => p.t < 15), n = k.length;
+  if (n < 8) return null;
+  const mt = som(k, (p) => p.t) / n, mg = som(k, (p) => p.g) / n, noem = som(k, (p) => (p.t - mt) ** 2);
+  if (noem < 10) return null; // te weinig verschil in temperatuur
+  const a = som(k, (p) => (p.t - mt) * (p.g - mg)) / noem;
+  return a < 0 ? { a, b: mg - a * mt } : null;
+}
+
+function Gas({ v, vb }) {
+  const punten = (y) => vol(y).filter((d) => d.gas != null && d.temp != null).slice(-180).map((d) => ({ t: d.temp, g: d.gas, date: d.date }));
+  const [x, echt] = kies(v, vb, (y) => stooklijn(punten(y)));
+  const pts = punten(x), l = stooklijn(pts);
+  const t0 = Math.min(0, ...pts.map((p) => p.t)) - 1, t1 = Math.max(15, ...pts.map((p) => p.t)) + 1, gm = Math.max(1, ...pts.map((p) => p.g)) * 1.08;
+  const X = (t) => (28 + ((t - t0) / (t1 - t0)) * 286).toFixed(1), Y = (g) => (150 - (Math.max(0, g) / gm) * 140).toFixed(1);
+  const tNul = l ? Math.min(t1, -l.b / l.a) : t1;
+  return (
+    <div className="card va">
+      <Kop sub="Gas in m³ per dag, tegen buitentemperatuur" echt={echt} nodig="Eigen cijfers na ongeveer 8 stookdagen met verschil in temperatuur.">{l ? `Elke graad kouder kost ${nf(-l.a, 2)} m³ gas per dag` : "Gas tegen buitentemperatuur"}</Kop>
+      <svg width="100%" viewBox="0 0 318 172" role="img" aria-label="Gas per dag tegen buitentemperatuur">
+        <path d="M28 150 H316 M28 8 V150" fill="none" style={{ stroke: "var(--line)" }} />
+        {pts.map((p) => <circle key={p.date} cx={X(p.t)} cy={Y(p.g)} r="4" style={{ fill: "var(--gas)" }} opacity=".7"><title>{`${p.date}: ${nf(p.t, 1)} °C, ${nf(p.g, 1)} m³`}</title></circle>)}
+        {l && <path d={`M${X(t0)} ${Y(l.a * t0 + l.b)} L${X(tNul)} ${Y(l.a * tNul + l.b)}`} fill="none" style={{ stroke: "var(--ink)" }} strokeWidth="2" strokeDasharray="5 4" />}
+        <g fontSize="11" style={{ fill: "var(--mute)" }}>
+          <text x="24" y="16" textAnchor="end">{nf(gm)}</text><text x="24" y="153" textAnchor="end">0</text>
+          <text x="28" y="167">{nf(t0)} °C</text><text x="316" y="167" textAnchor="end">{nf(t1)} °C</text>
+        </g>
+      </svg>
+      <p className="note">Gas komt uit je slimme meter, de temperatuur van Open-Meteo. Daalt de lijn over de maanden, dan stook je zuiniger, los van het weer.</p>
+    </div>
+  );
+}
+
+function Tegels({ v, vb, tariffs }) {
+  const nachten = (y) => y.dagen.filter((d) => d.sluip != null).slice(-14);
+  const [a, aEcht] = kies(v, vb, (y) => nachten(y).length >= 3);
+  const laad = (y) => { const m = {}; for (const d of y.dagen) if (d.auto > 0) { const r = (m[d.date.slice(0, 7)] ||= { ym: d.date.slice(0, 7), auto: 0, zon: 0 }); r.auto += d.auto; r.zon += d.autoZon; } return Object.values(m).slice(-12); };
+  const [b, bEcht] = kies(v, vb, (y) => laad(y).length > 0);
+  const nl = nachten(a), w = sluipNu(a.dagen), wm = Math.max(1, ...nl.map((d) => d.sluip)), st = tariffFor(tariffs, nlDate())?.stroom;
+  const lm = laad(b), tot = som(lm, (m) => m.auto), pz = Math.round((som(lm, (m) => m.zon) / Math.max(0.01, tot)) * 100), nu = lm.at(-1);
+  return (
+    <div className="grid2">
+      <div className="tile vb-tegel">
+        <span className="k">Sluipverbruik {!aEcht && <Q q="demo" />}</span>
+        <b className="num">{nf(w)} W</b>
+        <div className="vb-mini" role="img" aria-label="Laagste nachtuur per nacht">{nl.map((d) => <i key={d.date} title={`${d.date}: ${d.sluip} W`} style={{ height: `${(d.sluip / wm) * 100}%`, background: "var(--grid)" }} />)}</div>
+        <span className="s">{nf((w * 8760) / 1000)} kWh{st != null ? `, ${euro((w * 8.76) * st, 0)}` : ""} per jaar</span>
+      </div>
+      <div className="tile vb-tegel">
+        <span className="k">Laden op zon {!bEcht && <Q q="demo" />}</span>
+        <b className="num">{pz}%</b>
+        <div className="vb-mini" role="img" aria-label="Deel zon in de auto per maand">{lm.map((m) => <i key={m.ym} title={`${maandNaam(m.ym)}: ${Math.round((m.zon / m.auto) * 100)}%`} style={{ height: `${Math.max(3, (m.zon / m.auto) * 100)}%`, background: "var(--sunf)" }} />)}</div>
+        <span className="s">{nu ? `${maandNaam(nu.ym)}: ${Math.round((nu.zon / nu.auto) * 100)}%` : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+// Per maand: gas + netstroom van het huis − teruglevering. De auto telt niet mee (vergoed).
+export function maandKosten(dagen, tariffs) {
+  const m = {};
+  for (const d of dagen) {
+    const t = tariffFor(tariffs, d.date), zw = zonWaarde(t, d.date);
+    const r = (m[d.date.slice(0, 7)] ||= { ym: d.date.slice(0, 7), n: 0, gas: 0, stroom: 0, huis: 0, ok: true, gasOk: true });
+    r.n += 1;
+    if (t?.stroom == null || zw == null) r.ok = false;
+    else { r.stroom += (d.huis - d.huisZon) * t.stroom - d.exp * zw; r.huis += huisKosten(d, tariffs); }
+    if (t?.gas == null || d.gas == null) r.gasOk = false; else r.gas += d.gas * t.gas;
+  }
+  return Object.values(m).filter((r) => r.ok).slice(-12);
+}
+
+function Kosten({ v, vb, tariffs }) {
+  const [x, echt] = kies(v, vb, (y) => vol(y).length >= 7 && maandKosten(vol(y), tariffs).length > 0);
+  const m = maandKosten(vol(x), tariffs);
+  if (!m.length) return null;
+  const som1 = (r) => r.gas + r.stroom, totaal = som(m, som1), last = m.at(-1);
+  const hoog = Math.max(1, ...m.map((r) => r.gas + Math.max(0, r.stroom))), laag = Math.max(0, ...m.map((r) => -r.stroom));
+  const geenGas = m.some((r) => !r.gasOk);
+  return (
+    <div className="card va">
+      <Kop sub="Energiekosten van het huis per maand" echt={echt} nodig="Eigen cijfers na 7 hele gemeten dagen.">{m.length > 1 ? `${m.length} maanden samen ${euro(totaal, 0)}, zonder de auto` : `${maandNaam(last.ym)}: ${euro(totaal, 0)}, zonder de auto`}</Kop>
+      <div className="vb-kost" style={{ gridTemplateColumns: `repeat(${m.length},minmax(0,1fr))` }}>
+        {m.map((r) => (
+          <div key={r.ym} title={`${maandNaam(r.ym)}: gas ${euro(r.gas, 0)}, stroom ${euro(r.stroom, 0)} (${r.n} dagen)`}>
+            <span style={{ flexGrow: hoog }}>
+              <i style={{ height: `${(r.gas / hoog) * 100}%`, background: "var(--gas)" }} />
+              <i style={{ height: `${(Math.max(0, r.stroom) / hoog) * 100}%`, background: "var(--grid)" }} />
+            </span>
+            {laag > 0 && <span className="onder" style={{ flexGrow: laag }}><i style={{ height: `${(Math.max(0, -r.stroom) / laag) * 100}%`, background: "var(--good)" }} /></span>}
+          </div>
+        ))}
+      </div>
+      <div className="vb-kost-as" style={{ gridTemplateColumns: `repeat(${m.length},minmax(0,1fr))` }}>{m.map((r) => <span key={r.ym} className="mute">{MND[+r.ym.slice(5) - 1][0]}<b className="num">{nf(som1(r))}</b></span>)}</div>
+      <div className="legend"><span><i style={{ background: "var(--gas)" }} />gas</span><span><i style={{ background: "var(--grid)" }} />stroom</span>{laag > 0 && <span><i style={{ background: "var(--good)" }} />stroom levert geld op</span>}</div>
+      <p className="note">Alleen de kosten per kWh en m³, dus zonder vaste kosten. Laden wordt vergoed en telt niet mee.{geenGas ? " Gas ontbreekt in een deel van de maanden (geen meting of geen gastarief)." : ""}</p>
+    </div>
+  );
+}
+
+export default function Verbanden({ d, vb }) {
+  const maak = useMemo(() => () => voorbeeld(d.history?.days), [d.history]);
+  const v = vb.demo ? null : vb.v, tariffs = d.settings?.tariffs;
+  if (vb.laden) return <div className="banner">Verbruik laden…</div>;
   return (
     <>
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="mute" style={{ fontSize: 12 }}>Zon tegen verbruik · zonnige junidag</span>
-          <h2 className="h2b">Hoeveel zon gebruik je zelf?</h2>
-        </div>
-        <div className="grid2">
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="num" style={{ fontSize: 34, fontWeight: 500, color: "var(--sun)", lineHeight: 1 }}>{dp.self}%</span>
-            <span className="mute" style={{ fontSize: 12 }}>eigen verbruik van je zon</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="num" style={{ fontSize: 34, fontWeight: 500, lineHeight: 1 }}>{dp.autarky}%</span>
-            <span className="mute" style={{ fontSize: 12 }}>van je verbruik uit eigen zon</span>
-          </div>
-        </div>
-        <svg width="100%" viewBox="0 0 318 150" role="img" aria-label="Dagcurve zonnestroom en verbruik">
-          <path d="M0 130 H318" style={{ stroke: "var(--line)" }} strokeWidth="1" />
-          <path d="M0 66 H318" style={{ stroke: "var(--line)" }} strokeWidth="1" strokeDasharray="2 4" />
-          <path d={dp.zonArea} style={{ fill: "var(--sunf)" }} opacity=".22" />
-          <path d={dp.zonLine} fill="none" style={{ stroke: "var(--sunf)" }} strokeWidth="2" />
-          <path d={dp.useLine} fill="none" style={{ stroke: "var(--ink)" }} strokeWidth="2" strokeLinejoin="round" />
-          <path d={dp.autoBand} style={{ fill: "var(--car)" }} opacity=".28" />
-          <text x="2" y="62" fontSize="10" style={{ fill: "var(--mute)" }}>2,5 kW</text>
-        </svg>
-        <div className="mute" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginTop: -8 }}>
-          {["00", "06", "12", "18", "24"].map((t) => <span key={t} className="num">{t}</span>)}
-        </div>
-        <div className="legend">
-          <span><i style={{ width: 10, height: 3, background: "var(--sunf)" }} />zon</span>
-          <span><i style={{ width: 10, height: 3, background: "var(--ink)" }} />verbruik</span>
-          <span><i style={{ width: 10, background: "var(--car)", opacity: 0.5 }} />auto laadt</span>
-        </div>
-        <BeforeAfter a={dp.self0} b={dp.self} la="zonder auto" lb="auto op zon" />
-      </div>
-
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="mute" style={{ fontSize: 12 }}>Gas per dag tegen buitentemperatuur</span>
-          <h2 className="h2b">Elke graad kouder: +0,4 m³</h2>
-        </div>
-        <svg width="100%" viewBox="0 0 318 170" role="img" aria-label="Spreidingsdiagram gas tegen temperatuur">
-          <path d="M30 150 H316 M30 6 V150" style={{ stroke: "var(--line)" }} strokeWidth="1" />
-          <path d={fit} fill="none" style={{ stroke: "var(--gas)" }} strokeWidth="2" strokeDasharray="5 4" />
-          {pts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="4" style={{ fill: "var(--gas)" }} opacity=".75" />)}
-          <text x="26" y="12" fontSize="10" textAnchor="end" style={{ fill: "var(--mute)" }}>8</text>
-          <text x="36" y="14" fontSize="10" style={{ fill: "var(--mute)" }}>m³ gas per dag</text>
-          <text x="26" y="153" fontSize="10" textAnchor="end" style={{ fill: "var(--mute)" }}>0</text>
-          <text x="30" y="166" fontSize="10" style={{ fill: "var(--mute)" }}>−5 °C</text>
-          <text x="173" y="166" fontSize="10" textAnchor="middle" style={{ fill: "var(--mute)" }}>7,5 °C</text>
-          <text x="316" y="166" fontSize="10" textAnchor="end" style={{ fill: "var(--mute)" }}>20 °C</text>
-        </svg>
-        <p className="note">Boven ~16 °C stopt de vloerverwarming en blijft alleen warm water over. Het gas komt uit je slimme meter (via HomeWizard), de temperatuur van Open-Meteo.</p>
-      </div>
-
-      <div className="grid2">
-        <div className="tile" style={{ gap: 8 }}>
-          <span className="k">Sluipverbruik</span>
-          <span className="num" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1 }}>142<span className="mute" style={{ fontSize: 14 }}> W</span></span>
-          <div style={{ display: "flex", gap: 3, alignItems: "flex-end", height: 30 }}>
-            {[148, 142, 139, 151, 144, 140, 142].map((v, i) => <span key={i} style={{ flex: 1, borderRadius: 2, background: "var(--grid)", opacity: 0.75, height: Math.round(((v - 110) / 41) * 30) }} />)}
-          </div>
-          <span className="s">≈ 1.240 kWh per jaar, laagste nachtwaarde</span>
-        </div>
-        <div className="tile" style={{ gap: 8 }}>
-          <span className="k">Laden op zon</span>
-          <span className="num" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1 }}>61<span className="mute" style={{ fontSize: 14 }}>%</span></span>
-          <div style={{ display: "flex", gap: 3, alignItems: "flex-end", height: 30 }}>
-            {[2, 4, 18, 35, 52, 61, 58, 49, 30, 12, 3, 1].map((v, i) => <span key={i} style={{ flex: 1, borderRadius: 2, background: "var(--sunf)", height: Math.max(2, Math.round((v / 61) * 30)), opacity: i === 5 ? 1 : 0.55 }} />)}
-          </div>
-          <span className="s">in juni, in december bijna 0%</span>
-        </div>
-      </div>
-
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="mute" style={{ fontSize: 12 }}>Energiekosten per maand</span>
-          <h2 className="h2b">2026 t/m november: €767</h2>
-        </div>
-        <div style={{ position: "relative", height: 150 }}>
-          <div style={{ position: "absolute", left: 0, right: 0, top: 118, borderTop: "1px solid var(--line)" }} />
-          <div style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(12,minmax(0,1fr))", gap: 5 }}>
-            {ML.map((l, i) => {
-              const sp = Math.max(0, KS[i]) * ks, sn = Math.max(0, -KS[i]) * ks, g = KG[i] * ks, op = i === 11 ? 0.4 : 1;
-              return (
-                <div key={i} style={{ position: "relative", height: "100%" }}>
-                  <span style={{ position: "absolute", left: 0, right: 0, borderRadius: "3px 3px 0 0", background: "var(--gas)", opacity: op, bottom: 32 + sp, height: g }} />
-                  <span style={{ position: "absolute", left: 0, right: 0, background: "var(--grid)", opacity: op, ...(KS[i] >= 0 ? { bottom: 32, height: sp } : { bottom: 32 - sn, height: sn, borderRadius: "0 0 3px 3px" }) }} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(12,minmax(0,1fr))", gap: 5, marginTop: -6 }}>
-          {ML.map((l, i) => <span key={i} className="mute" style={{ fontSize: 11, textAlign: "center" }}>{l}</span>)}
-        </div>
-        <div className="legend">
-          <span><i style={{ background: "var(--gas)" }} />gas</span>
-          <span><i style={{ background: "var(--grid)" }} />stroom</span>
-          <span>laden: vergoed, niet meegeteld</span>
-          <span>stroom onder de lijn = je kreeg geld terug</span>
-        </div>
-        <p className="note">In de zomer zakt stroom onder nul: je levert meer terug dan je gebruikt. Vanaf 2027 verdwijnt dat voordeel grotendeels.</p>
-      </div>
+      {vb.fout && <div className="banner err">Je metingen komen nu niet binnen: {vb.fout}. Je ziet een voorbeeld.</div>}
+      <ZonVerbruik v={v} vb={maak} />
+      <Tegels v={v} vb={maak} tariffs={tariffs} />
+      <Gas v={v} vb={maak} />
+      <Kosten v={v} vb={maak} tariffs={tariffs} />
     </>
   );
 }

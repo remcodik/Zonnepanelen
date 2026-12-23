@@ -143,7 +143,7 @@ export async function callService(domain, service, entityIds, data = {}) {
 // Uurstatistieken (long-term statistics) via de HA-websocket: één aanroep geeft
 // per uur de toename van een kWh-teller, ook maanden terug. Werkt ook via
 // Nabu Casa en Tailscale Funnel. Geeft { [entity]: [{ start, change }] }.
-// opts: { period: '5minute' | 'hour', type: 'change' | 'mean', units } voor vermogen per 5 minuten.
+// opts: { period: '5minute' | 'hour', type: 'change' | 'mean' | [meerdere], units } voor vermogen per 5 minuten.
 // Verbinden via Funnel kan traag zijn: lukt het niet, dan nog één keer.
 export async function haStatistics(...args) {
   try {
@@ -155,6 +155,7 @@ export async function haStatistics(...args) {
 }
 
 async function statisticsOnce(entityIds, startMs, endMs, { period = 'hour', type = 'change', units = { energy: 'kWh' } } = {}) {
+  const types = [].concat(type);
   const map = await getMap();
   const actual = entityIds.map((e) => toActual(map, e));
   const url = `${haBase().replace(/^http/, 'ws')}/api/websocket`;
@@ -180,7 +181,7 @@ async function statisticsOnce(entityIds, startMs, endMs, { period = 'hour', type
           end_time: new Date(endMs).toISOString(),
           statistic_ids: actual,
           period,
-          types: [type],
+          types,
           units,
         }));
       } else if (msg.type === 'result' && msg.id === 1) {
@@ -191,7 +192,7 @@ async function statisticsOnce(entityIds, startMs, endMs, { period = 'hour', type
   });
   const out = {};
   entityIds.forEach((e, i) => {
-    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), [type]: r[type] }));
+    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), ...Object.fromEntries(types.map((k) => [k, r[k]])) }));
   });
   return out;
 }
