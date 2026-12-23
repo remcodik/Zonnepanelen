@@ -41,7 +41,14 @@ export default function Huis({ d, auth, go }) {
   const car = d.car;
   const live = d.live;
   const rw = useRoomba(live);
-  const home = dv.presence === "home";
+  // person.* in HA: "home", "not_home", een zone-naam, of unknown/unavailable als de HA-app niets doorgeeft.
+  const pr = dv.presence;
+  const home = pr === "home";
+  const onbekend = !pr || ["unknown", "unavailable"].includes(pr);
+  const waar = home ? "Remco is thuis" : onbekend ? "Onbekend of je thuis bent" : pr === "not_home" ? "Remco is weg" : `Remco is bij ${pr}`;
+  const uitleg = !live ? "Voorbeeld · via de HA-app op je iPhone"
+    : onbekend ? "De HA-app op je iPhone geeft geen locatie door. Log in de HA-app in op de Pi en zet Locatie op Altijd; koppel je persoon in Huis > Aansluiten."
+    : "Via de HA-app op je iPhone";
 
   const roombaBusy = live && dv.roomba === "cleaning";
   const tvOn = live && dv.tv === "on";
@@ -49,10 +56,11 @@ export default function Huis({ d, auth, go }) {
   return (
     <>
       <div className="card" style={{ padding: "18px 20px", display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 48, height: 48, borderRadius: 24, background: home ? "var(--good)" : "var(--bar)", display: "grid", placeItems: "center", color: "#fff", fontWeight: 600, fontSize: 18, flex: "none" }}>R</div>
+        <div style={{ width: 48, height: 48, borderRadius: 24, background: home ? "var(--good)" : onbekend ? "transparent" : "var(--bar)", border: onbekend ? "1.5px dashed var(--mute)" : "none", display: "grid", placeItems: "center", color: "#fff", fontWeight: 600, fontSize: 18, flex: "none" }}>R</div>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-          <span style={{ fontSize: 17, fontWeight: 600 }}>{home ? "Remco is thuis" : "Niemand thuis"}</span>
-          <span className="mute" style={{ fontSize: 13 }}>{live ? "Via de HA-app op je iPhone" : "Voorbeeld · via de HA-app op je iPhone"}</span>
+          <span style={{ fontSize: 17, fontWeight: 600 }}>{waar}</span>
+          <span className="mute" style={{ fontSize: 13 }}>{uitleg}</span>
+          {live && onbekend && <button className="act-link" style={{ alignSelf: "flex-start", marginTop: 4 }} onClick={() => go("instellingen", "koppelen")}>Aansluiten ›</button>}
         </div>
       </div>
 

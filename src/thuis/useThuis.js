@@ -455,7 +455,7 @@ export function useThuis() {
       tv: st(DEVICES.tv.player) ?? DEMO_DEVICES.tv,
       vaat: st(DEVICES.vaat.state) ?? DEMO_DEVICES.vaat,
       ipad: num(states, DEVICES.ipad.battery) ?? DEMO_DEVICES.ipad,
-      presence: st(DEVICES.presence) ?? DEMO_DEVICES.presence,
+      presence: st(DEVICES.presence) ?? null, // geen persoon in HA = onbekend, niet "thuis" uit het voorbeeld
     };
   }, [live, states]);
 
