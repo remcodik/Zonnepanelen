@@ -2,7 +2,7 @@
 // POST /api/thuis/check { canon, actual } of { maps: [{ canon, actual }] } — koppel app-namen aan echte HA-entities.
 import { sendError, HttpError } from '../enphase.js';
 import { requireRead, requireControl, loginRequired } from '../auth.js';
-import { haConfigured, haFetch } from '../ha.js';
+import { haConfigured, haFetch, HA_MIN, haLeegTekst } from '../ha.js';
 import { sourceGroups, allEntities, HINTS, MATCH, COMPUTED, isCarState } from '../thuis-config.js';
 import { getMap, setMappings, toActual } from '../entitymap.js';
 import { getRoute } from '../route.js';
@@ -73,7 +73,8 @@ export default async function check(req, res) {
       else {
         try {
           all = await haFetch('/api/states');
-          steps[1].ok = true;
+          if (all.length < HA_MIN) haError = haLeegTekst(all.length);
+          else steps[1].ok = true;
         } catch (e) {
           haError = e.message;
         }

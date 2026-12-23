@@ -59,8 +59,13 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return { states, devices: discoverDevices(list, wanted) };
+  return { states, devices: discoverDevices(list, wanted), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
 }
+
+// HA antwoordt wel, maar bijna leeg: net opgestart of koppelingen uitgevallen. Dan geen cijfers tonen
+// alsof ze gemeten zijn. Normaal heeft dit huis ~300 entiteiten.
+export const HA_MIN = 30;
+export const haLeegTekst = (n) => `Home Assistant start nog op of de koppelingen zijn uitgevallen: maar ${n} entiteiten. Even wachten, of in HA kijken bij Instellingen > Apparaten`;
 
 // Verbruik per apparaat, automatisch: alles in HA met een vermogenssensor (W/kW),
 // plus apparaten zonder meter waarvan de stand een redelijke schatting geeft
