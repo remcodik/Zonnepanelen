@@ -16,7 +16,7 @@ export function stepList(d) {
   return [
     ["Lampen", [...sc.map((x) => [`scene:${x.id}`, `Scène ${x.label}`]), ["lampen-uit", "Alle lampen uit"]]],
     ["Auto", [["laden-direct", "Laden: Nu vol"], ["laden-zon", "Laden: Zon"], ["laden-goedkoop", "Laden: Goedkoopst"], ["verwarm-aan", "Voorverwarmen aan"], ["verwarm-uit", "Voorverwarmen uit"], ...TEMPS.map((t) => [`temp-${t}`, `Auto op ${t}°`]), ["limiet-80", "Laadlimiet 80%"], ["limiet-100", "Laadlimiet 100%"]]],
-    ["Apparaten", [["tv-aan", "Tv aan"], ["tv-uit", "Tv uit"], ["roomba-start", "Roomba start"], ["roomba-dock", "Roomba naar dock"]]],
+    ["Apparaten", [["tv-aan", "Tv aan"], ["tv-uit", "Tv uit"], ["roomba-start", "Roomba start"], ["roomba-dock", "Roomba naar dock"], ["roomba-pauze", "Roomba pauze"], ["tv-stil", "Tv geluid uit"]]],
   ];
 }
 const TEMPS = [18, 20, 22, 24];
@@ -39,6 +39,8 @@ async function runSteps(d, ctx, steps, label) {
       else if (st === "tv-aan") await ha("media_player", "turn_on", DEVICES.tv.player);
       else if (st === "tv-uit") await ha("media_player", "turn_off", DEVICES.tv.player);
       else if (st === "roomba-start") { if (roombaWeek().mag) { await ha("vacuum", "start", DEVICES.roomba.vacuum); roombaGestart(); } }
+      else if (st === "roomba-pauze") await ha("vacuum", "pause", DEVICES.roomba.vacuum);
+      else if (st === "tv-stil") { if (live) await haService("media_player", "volume_mute", DEVICES.tv.player, { is_volume_muted: true }); }
       else if (st === "roomba-dock") await ha("vacuum", "return_to_base", DEVICES.roomba.vacuum);
     }
     if (!gemist) d.say(live ? `${label}: klaar` : `Voorbeeld: ${label}`);
@@ -91,6 +93,12 @@ function basisActies(d, ctx, knoppen) {
     { id: "alles-uit", k: "Lampen uit", group: "huis", icon: P.lampen, c: "var(--sunf)", t: "Alle lampen uit", s: "Binnen en buiten", run: () => d.allOff() },
     { id: "roomba", k: "Roomba", group: "huis", icon: P.roomba, c: "var(--good)", t: d.devices.roomba === "cleaning" ? "Roomba naar dock" : "Roomba hele huis", s: "Zuigen of terug naar dock", run: () => ha(() => haService("vacuum", d.devices.roomba === "cleaning" ? "return_to_base" : "start", DEVICES.roomba.vacuum).then(() => d.devices.roomba !== "cleaning" && roombaGestart()), d.devices.roomba === "cleaning" ? "Roomba gaat naar dock" : "Roomba gestart") },
     ...knoppen.map((k) => ({ id: k.id, k: k.label, group: "eigen", icon: P.star, c: k.color, t: k.label, s: k.steps.map((x) => stepLabel(d, x)).join(" · ") || "Nog geen stappen", run: () => runSteps(d, ctx, k.steps, k.label), knop: k })),
+    { id: "tv", k: d.devices.tv === "on" ? "Tv uit" : "Tv aan", group: "huis", icon: P.tv, c: "#9B7BFF", t: d.devices.tv === "on" ? "Tv uitzetten" : "Tv aanzetten", s: d.devices.tv === "on" ? "Samsung-tv staat aan" : "Samsung-tv staat uit", on: d.devices.tv === "on", run: () => ha(() => haService("media_player", d.devices.tv === "on" ? "turn_off" : "turn_on", DEVICES.tv.player), d.devices.tv === "on" ? "Tv gaat uit" : "Tv gaat aan") },
+    { id: "tv-zachter", k: "Tv zachter", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Tv zachter", s: "Volume een stap omlaag", run: () => ha(() => haService("media_player", "volume_down", DEVICES.tv.player), "Tv zachter") },
+    { id: "tv-harder", k: "Tv harder", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Tv harder", s: "Volume een stap omhoog", run: () => ha(() => haService("media_player", "volume_up", DEVICES.tv.player), "Tv harder") },
+    { id: "tv-stil", k: "Tv stil", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Tv geluid uit", s: "Geluid uit (tik op Tv harder of zachter om terug te gaan)", run: () => ha(() => haService("media_player", "volume_mute", DEVICES.tv.player, { is_volume_muted: true }), "Tv stil") },
+    { id: "roomba-dock", k: "Roomba dock", group: "huis", icon: P.roomba, c: "var(--good)", t: "Roomba naar dock", s: d.devices.roomba === "docked" ? "Staat al in het dock" : "Stopt en rijdt terug", run: () => ha(() => haService("vacuum", "return_to_base", DEVICES.roomba.vacuum), "Roomba gaat naar dock") },
+    { id: "roomba-pauze", k: "Roomba pauze", group: "huis", icon: P.roomba, c: "var(--good)", t: "Roomba pauze", s: "Even stil, bijvoorbeeld bij bellen", run: () => ha(() => haService("vacuum", "pause", DEVICES.roomba.vacuum), "Roomba staat stil") },
     { id: "film", k: "Film", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Filmavond", s: "Tv aan · lampen op Film", run: () => ha(async () => { await haService("media_player", "turn_on", DEVICES.tv.player); await d.runScene("film"); }, "Filmavond") },
   ];
 }

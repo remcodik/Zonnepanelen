@@ -165,8 +165,8 @@ export const RULES = [
 export const ALLOWED_SERVICES = {
   light: ['turn_on', 'turn_off', 'toggle'],
   automation: ['turn_on', 'turn_off'],
-  vacuum: ['start', 'return_to_base', 'stop'],
-  media_player: ['turn_on', 'turn_off'],
+  vacuum: ['start', 'return_to_base', 'stop', 'pause'],
+  media_player: ['turn_on', 'turn_off', 'volume_up', 'volume_down', 'volume_mute'],
   climate: ['turn_on', 'turn_off', 'set_temperature'],
   number: ['set_value'],
   switch: ['turn_on', 'turn_off'],

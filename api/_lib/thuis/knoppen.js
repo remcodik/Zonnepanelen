@@ -6,7 +6,7 @@ import { requireRead, loginRequired, isAuthed } from '../auth.js';
 
 const KEY = 'thuis:knoppen';
 const HEX = /^#[0-9a-fA-F]{6}$/;
-export const STEP_RE = /^(scene:[\w-]{1,40}|lampen-uit|tv-aan|tv-uit|roomba-start|roomba-dock|verwarm-aan|verwarm-uit|limiet-(80|100)|temp-(18|20|22|24)|laden-(direct|zon|goedkoop))$/;
+export const STEP_RE = /^(scene:[\w-]{1,40}|lampen-uit|tv-aan|tv-uit|roomba-start|roomba-dock|roomba-pauze|tv-stil|verwarm-aan|verwarm-uit|limiet-(80|100)|temp-(18|20|22|24)|laden-(direct|zon|goedkoop))$/;
 const ID = (s, f) => String(s || '').replace(/[^\w-]/g, '').slice(0, 40) || f;
 // Plek op een scherm: actie-id of scene:<id>.
 const PLEK = (s) => String(s || '').replace(/[^\w:-]/g, '').slice(0, 48);
