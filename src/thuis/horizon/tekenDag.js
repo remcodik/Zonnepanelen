@@ -41,10 +41,15 @@ export function tekenDag(g, L, D, t, f, ts) {
   G = g.createLinearGradient(0, hy, 0, H); G.addColorStop(0, rgb(g1)); G.addColorStop(1, rgb(g2));
   g.fillStyle = G; g.fillRect(0, hy, W, H - hy);
 
-  // Heuvels: links van nu vol (gemeten), rechts lichter (verwacht)
-  const split = D.nu ?? 0;
-  const vlak = (top, bot, c, o) => [[0, split, 1], [split, 24, 0.45]].forEach(([q0, q1, m]) => {
-    if (q1 - q0 < 0.05) return;
+  // Heuvels: gemeten is vol, geschat iets lichter, na nu het lichtst (verwacht)
+  const split = D.nu ?? 0, delen = [];
+  for (let i = 0; i * STAP < split; i++) {
+    const m = D.echt[i] ? 1 : 0.7, van = i * STAP, tot = Math.min(split, van + STAP), v = delen.at(-1);
+    if (v?.[2] === m) v[1] = tot; else delen.push([van, tot, m]);
+  }
+  delen.push([split, 24, 0.45]);
+  const vlak = (top, bot, c, o) => delen.forEach(([q0, q1, m]) => {
+    if (q1 - q0 < 0.01) return;
     const i0 = Math.floor(q0 / STAP), i1 = Math.min(N, Math.ceil(q1 / STAP));
     g.save(); g.beginPath(); g.rect(X(q0), 0, X(q1) - X(q0), H); g.clip();
     g.beginPath();

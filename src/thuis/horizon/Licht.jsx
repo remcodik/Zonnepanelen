@@ -1,7 +1,7 @@
 // Licht: kies onderaan een kleur en veeg over de lampen op de plattegrond. Het licht valt
 // zoals in huis: het stopt bij de muren. De laatst aangeraakte lamp kun je eronder precies instellen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Scenes, LampPanel, countOn, countAll } from "../screens/Lampen.jsx";
+import { Scenes, LampPanel, countOn, countAll, useLive } from "../screens/Lampen.jsx";
 import { lampCaps } from "../caps.js";
 import { hx, rgb, scherp } from "./kleur.js";
 
@@ -95,7 +95,7 @@ export default function Licht({ d, dark, ipad }) {
     setSel(hit.lamp.id);
     if (hit.off) return setTip(`${hit.lamp.name} is niet bereikbaar. Staat de wandschakelaar uit?`);
     const [naam, c, kelvin] = KWASTEN[kwast], caps = lampCaps(hit.lamp);
-    if (naam === KIES) return setTip(`${hit.lamp.name} gekozen. Je stelt hem hieronder precies in.`);
+    if (naam === KIES) return setTip(`${hit.lamp.name} gekozen. Regel hem met de schuif, of hieronder precies.`);
     const patch = !c ? { on: false } : { on: true, ...(caps.dim ? { bri } : {}), ...(kelvin && caps.ct ? { kelvin } : caps.color ? { c } : {}) };
     // Nog een keer tikken met dezelfde kleur doet de lamp uit.
     const zelfde = eerste && hit.on && c && (!caps.dim || Math.abs(hit.bri - bri) < 3) && (!caps.color || (kelvin ? hit.kelvin === kelvin : hit.c.toUpperCase() === c));
@@ -106,6 +106,12 @@ export default function Licht({ d, dark, ipad }) {
 
   const lamp = d.lamps.find((l) => l.id === sel);
   const aan = countOn(d.lamps);
+  // Bij Kies regelt de schuif meteen de gekozen lamp, anders geldt hij voor de volgende lamp die je aantikt.
+  const kies = KWASTEN[kwast][0] === KIES;
+  const [lampBri, setLampBri] = useLive(lamp?.on ? lamp.bri : 0, (v) => { setScene(null); d.setLamp(lamp.id, { on: true, bri: v }); });
+  const vast = kies && (!lamp || lamp.off || !lampCaps(lamp).dim);
+  const stand = kies ? lampBri : bri;
+  const briLabel = !kies ? "Helderheid voor de volgende lamp" : !lamp ? "Kies een lamp" : lamp.off ? `${lamp.name} is niet bereikbaar` : vast ? `${lamp.name} kan niet dimmen` : `Helderheid ${lamp.name}`;
   const plan = (
     <div className="hz-plan">
       <div ref={vak} className="hz-planvak">
@@ -122,7 +128,7 @@ export default function Licht({ d, dark, ipad }) {
   );
   const rest = (
     <>
-      <label className="hz-bri"><span>Helderheid</span><input className="rng" type="range" min="1" max="100" value={bri} onChange={(e) => setBri(+e.target.value)} style={{ "--p": `${bri}%`, "--fill": "var(--sunf)" }} /><b>{bri}%</b></label>
+      <label className="hz-bri"><span>{briLabel}</span><input className="rng" type="range" min="1" max="100" disabled={vast} value={Math.max(1, stand)} onChange={(e) => (kies ? setLampBri : setBri)(+e.target.value)} style={{ "--p": `${stand}%`, "--fill": "var(--sunf)", opacity: vast ? 0.4 : 1 }} /><b>{vast ? "" : kies && !lamp.on && !lampBri ? "uit" : `${stand}%`}</b></label>
       {!d.live && <p className="note">Voorbeeld: de lampen reageren hier, maar thuis gebeurt nog niets tot de Pi draait.</p>}
       <section className="hz-sec">
         <div className="hz-sh"><h2>Scènes</h2><button className="act-link" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button></div>

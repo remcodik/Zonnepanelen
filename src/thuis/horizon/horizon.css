@@ -112,8 +112,8 @@
 .hz-kwasten i.uit{background:linear-gradient(135deg,transparent 47%,var(--mute) 47% 53%,transparent 53%)}
 .hz-kwasten button[aria-pressed=true]{font-weight:700}
 .hz-kwasten button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
-.hz-bri{display:flex;align-items:center;gap:12px;margin:14px 0 6px;font-size:15px}
-.hz-bri input{flex:1;min-width:0}.hz-bri b{width:42px;text-align:right}
+.hz-bri{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:14px 0 6px;font-size:15px}
+.hz-bri span{flex-basis:100%}.hz-bri input{flex:1;min-width:0}.hz-bri b{width:42px;text-align:right}
 .hz-sec{border-top:1px solid var(--line);padding:16px 0;margin-top:12px}
 .hz-sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .hz-sh h2{font-size:21px;line-height:27px;font-weight:600;letter-spacing:-.015em}

@@ -368,6 +368,7 @@ export function useThuis() {
       soc,
       range: num(states, k.range),
       plugged: states[k.plug]?.state === "on",
+      cableOut: states[k.plug]?.state === "off",
       climate: states[k.climate] ? !["off", "unavailable"].includes(states[k.climate].state) : false,
       target: num(states, k.limit) ?? 80,
       charging: states[k.charging]?.state === "on",
@@ -385,13 +386,12 @@ export function useThuis() {
     async (what, value) => {
       const k = DEVICES.skoda;
       if (!car.live) {
-        setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : what === "limit" ? { ...c, target: value } : { ...c, charging: !c.charging }));
+        setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : { ...c, target: value }));
         return;
       }
       try {
         if (what === "climate") await haService("climate", car.climate ? "turn_off" : "turn_on", k.climate);
         if (what === "limit") await haService("number", "set_value", k.limit, { value });
-        if (what === "charging") await haService("switch", car.charging ? "turn_off" : "turn_on", k.charging);
         say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : "Doorgegeven aan de Skoda");
         setTimeout(loadHa, 1500);
       } catch (e) {
@@ -399,6 +399,25 @@ export function useThuis() {
       }
     },
     [car, say, loadHa],
+  );
+
+  // Laden starten of stoppen. Geeft null als het gelukt is, anders de reden.
+  const setCharging = useCallback(
+    async (on) => {
+      if (!car.live) {
+        if (live) return "de Škoda geeft nu geen gegevens";
+        setDemoCar((c) => ({ ...c, charging: on }));
+        return null;
+      }
+      try {
+        await haService("switch", on ? "turn_on" : "turn_off", DEVICES.skoda.charging);
+        setTimeout(loadHa, 1500);
+        return null;
+      } catch (e) {
+        return e.message;
+      }
+    },
+    [car.live, live, loadHa],
   );
 
   // ---- Dag: agenda, reistijd, afval (HA) ----
@@ -453,6 +472,7 @@ export function useThuis() {
     sources,
     car,
     carAction,
+    setCharging,
     daily,
     devices,
     loading,

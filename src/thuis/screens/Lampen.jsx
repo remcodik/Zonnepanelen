@@ -29,7 +29,7 @@ function hexHue(hex) {
 }
 
 // Schuif die pas na loslaten (of na 250 ms stilstand) naar de lamp stuurt.
-function useLive(value, send) {
+export function useLive(value, send) {
   const [v, setV] = useState(value);
   const t = useRef();
   useEffect(() => setV(value), [value]);
