@@ -58,16 +58,3 @@ export async function geocode(name) {
   if (!r) throw new HttpError(400, `Plaats "${name}" niet gevonden`);
   return { name: r.name, admin: r.admin1 || null, lat: r.latitude, lon: r.longitude };
 }
-
-// Pincode-check met max 10 foute pogingen per uur.
-export async function checkPin(pin) {
-  const required = process.env.SETTINGS_PIN;
-  if (!required) throw new HttpError(503, 'SETTINGS_PIN is nog niet ingesteld in Vercel');
-  const fails = Number(await redis(['GET', 'settings:pinfails'])) || 0;
-  if (fails >= 10) throw new HttpError(429, 'Te veel foute pogingen, probeer het over een uur opnieuw');
-  if (String(pin || '') !== required) {
-    await redis(['INCR', 'settings:pinfails']);
-    await redis(['EXPIRE', 'settings:pinfails', '3600']);
-    throw new HttpError(401, 'Pincode klopt niet');
-  }
-}
