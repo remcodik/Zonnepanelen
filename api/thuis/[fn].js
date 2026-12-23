@@ -59,6 +59,9 @@ async function auth(req, res) {
 
 const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, roomba, zon: zonPublic };
 
+// Home Assistant via Funnel kan 25 s nodig hebben om te verbinden.
+export const config = { maxDuration: 60 };
+
 export default async function handler(req, res) {
   const fn = ROUTES[String(req.query?.fn || '')];
   if (!fn) return res.status(404).json({ error: 'Onbekend' });

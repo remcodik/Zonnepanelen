@@ -123,13 +123,19 @@ export function useThuis() {
     return () => clearTimeout(t);
   }, [errMap, loadCore]);
 
+  // Eén verzoek tegelijk. Een hapering laat de laatste echte cijfers nog 5 minuten staan.
+  const haBusy = useRef(false);
   const loadHa = useCallback(async () => {
+    if (haBusy.current) return;
+    haBusy.current = true;
     try {
       const r = await getJson("/api/thuis/state");
       setHa(r);
       setOverride({});
     } catch (e) {
-      setHa({ mode: "fout", error: e.message });
+      setHa((h) => (h.mode === "live" && Date.now() - h.fetched_at < 5 * 60000 ? h : { mode: "fout", error: e.message }));
+    } finally {
+      haBusy.current = false;
     }
   }, []);
 
@@ -153,8 +159,8 @@ export function useThuis() {
   }, [loadCore]);
 
   useEffect(() => {
-    if (ha.mode !== "live") return;
-    const t = setInterval(() => document.visibilityState === "visible" && loadHa(), HA_POLL_MS);
+    if (ha.mode !== "live" && ha.mode !== "fout") return;
+    const t = setInterval(() => document.visibilityState === "visible" && loadHa(), ha.mode === "live" ? HA_POLL_MS : 30000);
     return () => clearInterval(t);
   }, [ha.mode, loadHa]);
 
