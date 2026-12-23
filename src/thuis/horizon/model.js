@@ -98,7 +98,7 @@ export function buildDay(d, ctx, log, offset, now) {
   const plan = (t) => laad.find((s) => t >= s.van && t < s.tot)?.p ?? 0;
 
   const pv = new Float32Array(N + 1), hu = new Float32Array(N + 1), car = new Float32Array(N + 1);
-  let meet = false;
+  const echt = new Uint8Array(N + 1); // 1 = zon en net zijn op dat moment gemeten
   for (let i = 0; i <= N; i++) {
     const t = i * STAP, past = nu != null && t < nu;
     pv[i] = verwacht(t) * (past ? schaal : 1);
@@ -106,9 +106,9 @@ export function buildDay(d, ctx, log, offset, now) {
     car[i] = past ? 0 : plan(t);
     if (past && lg) {
       const z = mZon(i), n = mNet(i), c = mAuto(i);
-      if (z != null) { pv[i] = z; meet = true; }
+      if (z != null) pv[i] = z;
       if (c != null) car[i] = c;
-      if (z != null && n != null) hu[i] = Math.max(0, z + n - (c ?? 0));
+      if (z != null && n != null) { hu[i] = Math.max(0, z + n - (c ?? 0)); echt[i] = 1; }
     }
   }
   const lees = (a, t) => { const x = clamp(t / STAP, 0, N), i = Math.floor(x); return a[i] + ((a[i + 1] ?? a[i]) - a[i]) * (x - i); };
@@ -116,7 +116,7 @@ export function buildDay(d, ctx, log, offset, now) {
   const isNu = (t) => nu != null && Math.abs(t - nu) < 0.02;
   const at = (t) => {
     if (isNu(t)) return { pv: Math.max(0, e.zon ?? 0) / 1000, hu: Math.max(0, e.huis ?? 0) / 1000, car: Math.max(0, e.auto ?? 0) / 1000, kind: live ? "live" : "voorbeeld" };
-    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (meet ? "gemeten" : "geschat") : "verwacht" };
+    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (echt[clamp(Math.floor(t / STAP), 0, N)] ? "gemeten" : "geschat") : "verwacht" };
   };
 
   // Bewolking voor de luchtkleur: verwachte instraling tegenover een heldere dag.
@@ -127,7 +127,7 @@ export function buildDay(d, ctx, log, offset, now) {
   const prijzen = Array(24).fill(null);
   for (const h of priceHours(d)) if (h.date === date) prijzen[h.hour] = h.price;
 
-  return { offset, date, nu, alt, sun, pv, hu, car, at, isNu, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, isNu, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
 }
 export { STAP, N };
 
@@ -142,8 +142,8 @@ function events(d, ctx, { date, offset, sun, laad }) {
   }
   const plan = ctx?.plan;
   if (laad.length && plan?.charged > 0.5) {
-    if (nlDate(plan.first) === date) add(laad[0].van, "Auto laadt", plan.sunShare > 50 ? "De auto begint te laden, vooral op je eigen zon." : "De auto begint te laden, het net is dan goedkoop en rustig.", ["laden"]);
-    if (nlDate(plan.readyAt) === date) add(laad.at(-1).tot, `Auto op ${Math.round(plan.finalSoc)}%`, `Auto op ${Math.round(plan.finalSoc)}%, klaar voor vertrek.`, ["laden"]);
+    if (nlDate(plan.first) === date) add(laad[0].van, "Laden (advies)", `Advies: laat de auto dan laden, ${plan.sunShare > 50 ? "vooral op je eigen zon" : "van het net"}. De app start dit niet zelf.`, ["laden"]);
+    if (nlDate(plan.readyAt) === date) add(laad.at(-1).tot, `Op ${Math.round(plan.finalSoc)}% (advies)`, `Volg je het laadadvies, dan zit de auto nu op ${Math.round(plan.finalSoc)}%.`, ["laden"]);
   }
   const w = ctx?.wk;
   if (w && w.date === date) {
@@ -175,8 +175,8 @@ export function zin(D, t, f) {
   const straks = f.kind === "verwacht";
   if (v.zn > 0.05) return `Je dak ${straks ? "levert dan" : "levert"} meer dan je vraagt. ${kw(v.zn)} gaat terug naar het net.`;
   if (f.car > 0.05) {
-    if (v.za > 0.05) return `${straks ? "Volgens het plan laadt de auto dan" : "De auto laadt nu"} op zon: ${kw(v.za)} komt van je eigen dak.`;
-    return straks ? "Volgens het plan laadt de auto dan van het net." : "De auto laadt van het net.";
+    if (v.za > 0.05) return `${straks ? "Advies: laad de auto dan" : "De auto laadt"} op zon: ${kw(v.za)} komt van je eigen dak.`;
+    return straks ? "Advies: laad de auto dan van het net." : "De auto laadt van het net.";
   }
   if (f.pv > 0.05) return `Je dak dekt ${Math.round((v.zh / Math.max(f.hu, 0.001)) * 100)}% van wat je huis ${straks ? "dan" : "nu"} vraagt.`;
   if (D.alt(t) > 0) return "De zon is op, maar te zwak om iets te leveren.";

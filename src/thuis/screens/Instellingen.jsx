@@ -15,7 +15,7 @@ import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
 import { useWerkweek } from "../werkweek.js";
-import { usePlanCtx, LaadSetup } from "./Planner.jsx";
+import { LaadSetup } from "./Planner.jsx";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -217,8 +217,7 @@ function Adres({ d, go }) {
   );
 }
 
-function Laad({ d, go }) {
-  const ctx = usePlanCtx(d);
+function Laad({ d, go, ctx }) {
   return (<><Back go={go} /><LaadSetup d={d} ctx={ctx} /></>);
 }
 
@@ -303,11 +302,11 @@ function Menu({ d, go, auth, theme }) {
   );
 }
 
-export default function Instellingen({ d, go, sub, auth, theme }) {
+export default function Instellingen({ d, go, ctx, sub, auth, theme }) {
   if (sub === "tarieven") return <Tarieven d={d} go={go} />;
   if (sub === "adres") return <Adres d={d} go={go} />;
   if (sub === "werk") return <Werk d={d} go={go} />;
-  if (sub === "laden") return <Laad d={d} go={go} />;
+  if (sub === "laden") return <Laad d={d} go={go} ctx={ctx} />;
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
   if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;
   return <Menu d={d} go={go} auth={auth} theme={theme} />;

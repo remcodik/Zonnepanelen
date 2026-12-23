@@ -21,11 +21,60 @@ function agendaDeparture(daily) {
   return { hhmm: hhmmAdd(`${m[1]}:${m[2]}`, -daily.reistijd.min - 5), date, title: a.title, live: a.live };
 }
 
+// "Nu vol" start het laden echt. De Škoda meldt pas na een paar minuten dat hij laadt;
+// zo lang geldt de knop als aan. Daarna telt alleen wat de auto zelf meldt.
+const NUVOL_KEY = "thuis:nuvol";
+const NUVOL_MS = 10 * 60000;
+function useNuVol(d, mode, setMode) {
+  const { car, say, setCharging } = d;
+  const [rec, setRec] = useState(() => { try { return JSON.parse(localStorage.getItem(NUVOL_KEY)) || {}; } catch { return {}; } });
+  const busy = useRef(false);
+  const bewaar = (r) => { setRec(r); localStorage.setItem(NUVOL_KEY, JSON.stringify(r)); };
+  const uit = () => setMode(rec.vorig || "zon");
+  const aan = mode === "direct" && (!car.live || car.charging || d.ha.fetched_at - (rec.t || 0) < NUVOL_MS);
+
+  // Laadt de auto niet (meer), dan gaat Nu vol vanzelf uit; alleen melden als dat onverwacht is.
+  useEffect(() => {
+    if (mode !== "direct" || aan || !car.live) return;
+    uit();
+    if (car.plugged && car.soc < car.target) say("De auto laadt niet. Nu vol staat weer uit.");
+  }); // elke verversing; telt vanaf de laatste meting, niet de klok (telefoon kan geslapen hebben)
+
+  const zet = async (on) => {
+    if (busy.current) return false;
+    busy.current = true;
+    try {
+      if (!on) {
+        const fout = await setCharging(false);
+        if (fout) { say(`Laden stoppen mislukt: ${fout}`); return false; }
+        uit();
+        say("Laden gestopt. De app start het niet vanzelf weer.");
+        return true;
+      }
+      if (car.live && car.cableOut) { say("De kabel is los. Net ingestoken? Wacht 5 minuten en tik opnieuw."); return false; }
+      if (car.live && car.soc >= car.target) { say(`De auto zit al op de laadlimiet van ${car.target}%.`); return false; }
+      if (!car.charging) {
+        say("Laden starten…");
+        const fout = await setCharging(true);
+        if (fout) { say(`Laden starten mislukt: ${fout}`); return false; }
+      }
+      bewaar({ t: Date.now(), vorig: mode === "direct" ? rec.vorig : mode });
+      setMode("direct");
+      say(car.charging ? "De auto laadt al." : "Start doorgegeven. Na een paar minuten zie je of de auto laadt.");
+      return true;
+    } finally {
+      busy.current = false;
+    }
+  };
+  return { aan, zet };
+}
+
 export function usePlanCtx(d) {
   const saved = JSON.parse(localStorage.getItem("thuis:vertrek") || "null");
   const [hhmm, setHhmm] = useState(saved?.hhmm || "07:30");
   const [dayOffset, setDay] = useState(saved?.dayOffset ?? 1);
   const [mode, setMode] = useState(localStorage.getItem("thuis:laadmodus") || "zon");
+  const nuVol = useNuVol(d, mode, setMode);
   // Bron van het vertrek: vaste werkweek, agenda of handmatig.
   const [src, setSrc] = useState(saved?.src || (saved && !saved.fromAgenda ? "hand" : "week"));
   const week = useWerkweek();
@@ -74,7 +123,7 @@ export function usePlanCtx(d) {
     setSource: (v) => { if (v === "hand") manual(depHhmm, depDay); else setSrc(v); },
     fromAgenda: source === "agenda",
     setFromAgenda: (on) => (on ? setSrc("agenda") : manual(depHhmm, depDay)),
-    plan, alt, mode, setMode, departure, depLabel: `${dayName} ${time(departure)}`,
+    plan, alt, mode, setMode, nuVol, departure, depLabel: `${dayName} ${time(departure)}`,
     hhmm: depHhmm, ag,
     setHhmm: (v) => manual(v, depDay),
     sunProfile: sunProfile(d, nlDate(departure)),
@@ -235,7 +284,7 @@ export function PlanCard({ d, ctx, go }) {
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-        <span className="mute" style={{ fontSize: 12 }}>Slim laden · vertrek {ctx.depLabel}{ctx.source === "week" && ctx.readyBy < ctx.departure ? ` · klaar vóór ${time(ctx.readyBy)}` : ""}</span>
+        <span className="mute" style={{ fontSize: 12 }}>Laadadvies · vertrek {ctx.depLabel}{ctx.source === "week" && ctx.readyBy < ctx.departure ? ` · klaar vóór ${time(ctx.readyBy)}` : ""}</span>
         {!d.live && <span className="mute" style={{ fontSize: 11 }}>accu voorbeeld</span>}
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
@@ -243,6 +292,7 @@ export function PlanCard({ d, ctx, go }) {
         {h.sub && <span className="num" style={{ fontSize: 15, color: plan.sunShare > 0 ? "var(--sun)" : "var(--mute)" }}>{h.sub}</span>}
       </div>
       <p className="note" style={{ fontSize: 14 }}>{h.small}</p>
+      {plan.need >= 0.5 && !ctx.nuVol.aan && <p className="note" style={{ fontSize: 14 }}><b>Dit is een advies.</b> De app start en stopt het laden niet zelf.</p>}
 
       {slots.length > 0 && (
         <div>
@@ -292,16 +342,11 @@ export function PlanCard({ d, ctx, go }) {
       )}
 
       <div style={{ borderTop: "1px solid var(--line)", paddingTop: 2 }}>
-        <Row icon={IC.bolt} color="var(--car)" title="Nu vol laden" sub={ctx.mode === "direct" ? "Laadt meteen op 11 kW, negeert het plan" : "Overrulet het plan als je snel weg moet"}>
+        <Row icon={IC.bolt} color="var(--car)" title="Nu vol laden" sub={ctx.nuVol.aan ? (car.charging ? "Laadt nu, tot de laadlimiet" : "Start doorgegeven, wacht op de auto") : "Start het laden meteen, tot de laadlimiet"}>
           <Switch
             label="Nu vol laden"
-            on={ctx.mode === "direct"}
-            onChange={() => {
-              const on = ctx.mode !== "direct";
-              ctx.setMode(on ? "direct" : "zon");
-              if (on && car.plugged && !car.charging) d.carAction("charging");
-              if (!on && car.charging) d.carAction("charging");
-            }}
+            on={ctx.nuVol.aan}
+            onChange={() => ctx.nuVol.zet(!ctx.nuVol.aan)}
           />
         </Row>
         <Row icon={IC.heat} color="#E5484D" title="Voorverwarmen" sub={car.climate ? "Auto warmt op" : "Cabine op temperatuur voor vertrek"}>
@@ -316,7 +361,7 @@ export function PlanCard({ d, ctx, go }) {
       )}
 
       <p className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>
-        De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven. De paal volgt het plan pas als Home Assistant de Alfen via Modbus aanstuurt.
+        De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven.
       </p>
     </div>
   );

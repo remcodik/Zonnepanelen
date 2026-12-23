@@ -75,7 +75,9 @@ Vol (tot laadlimiet) vóór vertrek, zoveel mogelijk zon:
 1. Per uur tot vertrek: zonverwachting (uur-instraling × eigen ijkfactor) min huisverbruik.
 2. "Zon eerst": laden in uren met ≥ 2,5 kW overschot. De Alfen laadt 3-fase,
    minimaal 4,1 kW; het net vult aan.
-3. Rest in de goedkoopste EPEX-uren vóór vertrek. "Nu vol" laadt direct.
+3. Rest in de goedkoopste EPEX-uren vóór vertrek.
+Het plan is een advies: niets start of stopt het laden vanzelf. Alleen "Nu vol" stuurt de auto echt (switch van de
+Škoda-integratie), met een melding als de kabel los is of het starten mislukt.
 Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 min) of handmatig.
 
 ## Werkweek en rijtijd

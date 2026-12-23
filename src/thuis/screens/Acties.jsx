@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES, SCENES } from "../../../api/_lib/thuis-config.js";
-import { usePlanCtx } from "./Planner.jsx";
 import Vaatwasser from "./Vaatwasser.jsx";
 import { useKnoppen, MAX_PIN } from "../knoppen.js";
 import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
@@ -24,10 +23,12 @@ const stepLabel = (d, st) => stepList(d).flatMap(([, l]) => l).find(([k]) => k =
 async function runSteps(d, ctx, steps, label) {
   const live = d.live;
   const ha = (domain, svc, ent) => (live ? haService(domain, svc, ent) : null);
+  let gemist = false; // Nu vol heeft dan zelf al gemeld waarom
   try {
     for (const st of steps) {
       if (st.startsWith("scene:")) await d.runScene(st.slice(6));
       else if (st === "lampen-uit") await d.allOff();
+      else if (st === "laden-direct") { if (!(await ctx.nuVol.zet(true))) gemist = true; }
       else if (st.startsWith("laden-")) ctx.setMode(st.slice(6));
       else if (st === "verwarm-aan" && !d.car.climate) await d.carAction("climate");
       else if (st === "verwarm-uit" && d.car.climate) await d.carAction("climate");
@@ -36,7 +37,7 @@ async function runSteps(d, ctx, steps, label) {
       else if (st === "roomba-start") { if (roombaWeek().mag) { await ha("vacuum", "start", DEVICES.roomba.vacuum); roombaGestart(); } }
       else if (st === "roomba-dock") await ha("vacuum", "return_to_base", DEVICES.roomba.vacuum);
     }
-    d.say(live ? `${label}: klaar` : `Voorbeeld: ${label}`);
+    if (!gemist) d.say(live ? `${label}: klaar` : `Voorbeeld: ${label}`);
     if (live) setTimeout(d.reload, 1500);
   } catch (e) {
     d.say(e.message);
@@ -54,7 +55,7 @@ export function actions(d, ctx, knoppen = []) {
     try { await fn(); d.say(ok); setTimeout(d.reload, 1500); } catch (e) { d.say(e.message); }
   };
   return [
-    { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.mode === "direct" ? "Laadt meteen op 11 kW" : "Negeert het plan", on: ctx.mode === "direct", run: () => ctx.setMode(ctx.mode === "direct" ? "zon" : "direct") },
+    { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.nuVol.aan ? (d.car.charging ? "Laadt nu, tik om te stoppen" : "Start doorgegeven") : "Start het laden meteen", on: ctx.nuVol.aan, run: () => ctx.nuVol.zet(!ctx.nuVol.aan) },
     { id: "voorverwarmen", k: "Verwarm auto", group: "auto", icon: P.heat, c: "#E5484D", t: d.car.climate ? "Stop verwarmen" : "Voorverwarmen", s: d.car.climate ? "Auto warmt op" : "Škoda op temperatuur", on: d.car.climate, run: () => d.carAction("climate") },
     {
       id: "weg", k: "Ik ga weg", group: "huis", icon: P.weg, c: "var(--grid)", t: "Ik ga weg", s: `Lampen + tv uit · Roomba start (max. ${ROOMBA_MAX}× per week) · laden op zon`,
@@ -176,9 +177,8 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
   );
 }
 
-export default function Acties({ d, go }) {
+export default function Acties({ d, go, ctx }) {
   useRoomba(d.live);
-  const ctx = usePlanCtx(d);
   const kn = useKnoppen();
   const { pins, placeOf, setPlace } = kn;
   const [edit, setEdit] = useState(null);
@@ -193,10 +193,10 @@ export default function Acties({ d, go }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "8px 0 6px" }}>
         <div className="seg" role="radiogroup" aria-label="Laadmodus" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
           {[["direct", "Nu vol"], ["zon", "Zon"], ["goedkoop", "Goedkoopst"]].map(([k, l]) => (
-            <button key={k} aria-pressed={ctx.mode === k} onClick={() => ctx.setMode(k)}>{l}</button>
+            <button key={k} aria-pressed={ctx.mode === k} onClick={() => (k === "direct" ? ctx.nuVol.zet(true) : ctx.setMode(k))}>{l}</button>
           ))}
         </div>
-        <span className="mute" style={{ fontSize: 12 }}>{ctx.mode === "direct" ? "Laadt meteen vol, negeert het plan." : ctx.mode === "zon" ? "Eerst eigen zon, rest in goedkope uren. Vol vóór vertrek." : "Alleen de goedkoopste uren. Vol vóór vertrek."}</span>
+        <span className="mute" style={{ fontSize: 12 }}>{ctx.mode === "direct" ? "Start het laden meteen, tot de laadlimiet." : ctx.mode === "zon" ? "Advies: eerst eigen zon, rest in goedkope uren." : "Advies: alleen de goedkoopste uren."}</span>
       </div>
     ) },
     "g-scenes": { t: "Lampscènes", link: { t: "Per lamp", go: () => go("lampen") }, body: (

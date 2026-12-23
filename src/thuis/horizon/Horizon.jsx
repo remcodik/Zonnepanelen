@@ -111,12 +111,12 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
           {scherm === "nu" && <AllesVanNu d={d} ctx={ctx} go={go} />}
-          {scherm === "acties" && <Acties d={d} go={go} />}
+          {scherm === "acties" && <Acties d={d} go={go} ctx={ctx} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} />}
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} />}
           {scherm === "huis" && <Huis d={d} auth={auth} go={go} />}
-          {scherm === "instellingen" && <Instellingen d={d} go={go} sub={route.sub} auth={auth} theme={theme} />}
+          {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>
       </main>
       {tabs}
