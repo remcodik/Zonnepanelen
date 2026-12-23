@@ -6,7 +6,7 @@ import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import Vaatwasser from "./Vaatwasser.jsx";
-import { useKnoppen, SCHERMEN, MAX } from "../knoppen.js";
+import { useKnoppen, SCHERMEN, MAX, ZICHTBAAR } from "../knoppen.js";
 import Uitklap from "./Uitklap.jsx";
 import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
 
@@ -15,10 +15,11 @@ export function stepList(d) {
   const sc = (d.scenes || []).filter((x) => !x.verborgen);
   return [
     ["Lampen", [...sc.map((x) => [`scene:${x.id}`, `Scène ${x.label}`]), ["lampen-uit", "Alle lampen uit"]]],
-    ["Auto", [["laden-direct", "Laden: Nu vol"], ["laden-zon", "Laden: Zon"], ["laden-goedkoop", "Laden: Goedkoopst"], ["verwarm-aan", "Voorverwarmen aan"], ["verwarm-uit", "Voorverwarmen uit"]]],
+    ["Auto", [["laden-direct", "Laden: Nu vol"], ["laden-zon", "Laden: Zon"], ["laden-goedkoop", "Laden: Goedkoopst"], ["verwarm-aan", "Voorverwarmen aan"], ["verwarm-uit", "Voorverwarmen uit"], ...TEMPS.map((t) => [`temp-${t}`, `Auto op ${t}°`]), ["limiet-80", "Laadlimiet 80%"], ["limiet-100", "Laadlimiet 100%"]]],
     ["Apparaten", [["tv-aan", "Tv aan"], ["tv-uit", "Tv uit"], ["roomba-start", "Roomba start"], ["roomba-dock", "Roomba naar dock"]]],
   ];
 }
+const TEMPS = [18, 20, 22, 24];
 const stepLabel = (d, st) => stepList(d).flatMap(([, l]) => l).find(([k]) => k === st)?.[1] || st;
 
 async function runSteps(d, ctx, steps, label) {
@@ -33,6 +34,8 @@ async function runSteps(d, ctx, steps, label) {
       else if (st.startsWith("laden-")) ctx.setMode(st.slice(6));
       else if (st === "verwarm-aan" && !d.car.climate) await d.carAction("climate");
       else if (st === "verwarm-uit" && d.car.climate) await d.carAction("climate");
+      else if (st.startsWith("limiet-")) await d.carAction("limit", Number(st.slice(7)));
+      else if (st.startsWith("temp-")) await d.carAction("temp", Number(st.slice(5)));
       else if (st === "tv-aan") await ha("media_player", "turn_on", DEVICES.tv.player);
       else if (st === "tv-uit") await ha("media_player", "turn_off", DEVICES.tv.player);
       else if (st === "roomba-start") { if (roombaWeek().mag) { await ha("vacuum", "start", DEVICES.roomba.vacuum); roombaGestart(); } }
@@ -66,6 +69,9 @@ function basisActies(d, ctx, knoppen) {
   return [
     { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.nuVol.aan ? (d.car.charging ? "Laadt nu, tik om te stoppen" : "Start doorgegeven") : "Start het laden meteen", on: ctx.nuVol.aan, run: () => ctx.nuVol.zet(!ctx.nuVol.aan) },
     { id: "voorverwarmen", k: "Verwarm auto", group: "auto", icon: P.heat, c: "#E5484D", t: d.car.climate ? "Stop verwarmen" : "Voorverwarmen", s: d.car.climate ? "Auto warmt op" : "Škoda op temperatuur", on: d.car.climate, run: () => d.carAction("climate") },
+    { id: "limiet-80", k: "Limiet 80%", group: "auto", icon: P.laden, c: "var(--car)", t: "Laadlimiet 80%", s: d.car.target === 80 ? "Staat op 80%" : `Nu ${d.car.target ?? "?"}%, zet op 80%`, on: d.car.target === 80, run: () => d.carAction("limit", 80) },
+    { id: "limiet-100", k: "Limiet 100%", group: "auto", icon: P.laden, c: "var(--car)", t: "Laadlimiet 100%", s: d.car.target === 100 ? "Staat op 100%" : "Voor een lange rit", on: d.car.target === 100, run: () => d.carAction("limit", 100) },
+    { id: "temperatuur", k: `Auto ${d.car.temp ?? 20}°`, group: "auto", icon: P.heat, c: "#E5484D", t: `Temperatuur ${d.car.temp ?? 20}°`, s: "Tik voor 18, 20, 22 of 24 graden", run: () => { const i = TEMPS.indexOf(d.car.temp); return d.carAction("temp", TEMPS[(i + 1) % TEMPS.length]); } },
     { id: "laden-zon", k: "Op zon", group: "auto", icon: P.zon, c: "var(--sunf)", t: "Laadadvies: op zon", s: "Alleen het advies: eerst eigen zon, rest in goedkope uren", on: ctx.mode === "zon", run: () => { ctx.setMode("zon"); d.say("Laadadvies: op zon. De auto laadt niet anders."); } },
     { id: "laden-goedkoop", k: "Goedkoopst", group: "auto", icon: P.euro, c: "#A98CFF", t: "Laadadvies: goedkoopst", s: "Alleen het advies: de goedkoopste uren", on: ctx.mode === "goedkoop", run: () => { ctx.setMode("goedkoop"); d.say("Laadadvies: goedkoopste uren. De auto laadt niet anders."); } },
     {
@@ -108,34 +114,58 @@ const useAlles = (d, ctx) => {
 };
 const opScherm = (kn, all, t) => kn.schermen[t].map((id) => all.find((a) => a.id === id)).filter(Boolean);
 
-// Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig ›", daaronder tegels (4 per rij).
+// Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig ›", daaronder 4 tegels.
+// Heeft het scherm meer knoppen, dan klapt "Meer knoppen" de rest uit (zelfde tegels).
 export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen" }) {
   useRoomba(d.live);
   const { kn, all } = useAlles(d, ctx);
+  const [open, setOpen] = useState(false);
   const list = opScherm(kn, all, scherm);
+  const extra = list.slice(ZICHTBAAR);
+  const zicht = open ? list : list.slice(0, ZICHTBAAR);
   return (
     <section className="kr" aria-label={`${titel} op ${NAAM[scherm]}`}>
       <div className="hz-sh"><h2>{titel}</h2><button className="act-link" onClick={() => go("acties", `indelen-${scherm}`)}>Wijzig ›</button></div>
       <div className="act-grid">
-        {list.map((a) => <Tegel key={a.id} a={a} />)}
+        {zicht.map((a) => <Tegel key={a.id} a={a} />)}
         {!list.length && <button className="act-tile more" onClick={() => go("acties", `indelen-${scherm}`)}><span className="act-ic">+</span><span>Knop kiezen</span></button>}
       </div>
-      {list.some((a) => ADVIES.includes(a.id)) && <p className="mute kr-noot">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>}
+      {extra.length > 0 && <button className="kr-meer" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Minder knoppen ▴" : `Meer knoppen (${extra.length}) ▾`}</button>}
+      {zicht.some((a) => ADVIES.includes(a.id)) && <p className="mute kr-noot">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>}
     </section>
   );
 }
 
-// Strook op Dag: zelfde knoppen en vorm, met "Wijzig" als vijfde tegel (Dag scrolt niet, dus geen kop).
+// Strook op Dag: zelfde knoppen en vorm. Dag scrolt niet, dus de vijfde tegel is "Meer" (klapt de rest
+// over het scherm uit) of, zonder extra knoppen, "Wijzig".
 export function VasteActies({ d, go, ctx }) {
   useRoomba(d.live);
   const { kn, all } = useAlles(d, ctx);
+  const [open, setOpen] = useState(false);
+  const list = opScherm(kn, all, "dag");
+  const extra = list.slice(ZICHTBAAR);
   return (
-    <div className="act-strip" role="group" aria-label="Knoppen op Dag">
-      {opScherm(kn, all, "dag").map((a) => <Tegel key={a.id} a={a} />)}
-      <button className="act-tile more" onClick={() => go("acties", "indelen-dag")}>
-        <span className="act-ic"><Icon d={P.acties} size={18} /></span>
-        <span>Wijzig</span>
-      </button>
+    <div className="dag-knoppen">
+      {open && (
+        <div className="dag-meer" role="dialog" aria-label="Meer knoppen">
+          <div className="hz-sh"><h2>Meer knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-dag")}>Wijzig ›</button></div>
+          <div className="act-grid">{extra.map((a) => <Tegel key={a.id} a={{ ...a, run: () => { setOpen(false); a.run(); } }} />)}</div>
+        </div>
+      )}
+      <div className="act-strip" role="group" aria-label="Knoppen op Dag">
+        {list.slice(0, ZICHTBAAR).map((a) => <Tegel key={a.id} a={a} />)}
+        {extra.length ? (
+          <button className="act-tile more" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span className="act-ic">{open ? "✕" : `+${extra.length}`}</span>
+            <span>{open ? "Sluit" : "Meer"}</span>
+          </button>
+        ) : (
+          <button className="act-tile more" onClick={() => go("acties", "indelen-dag")}>
+            <span className="act-ic"><Icon d={P.acties} size={18} /></span>
+            <span>Wijzig</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -200,7 +230,10 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
     return <Editor d={d} k={edit} onCancel={() => setEdit(null)} onSave={(k) => { kn.saveKnop(k, scherm); setEdit(null); }} onDelete={edit.nieuw ? null : () => { kn.deleteKnop(edit.id); setEdit(null); }} />;
 
   const regel = (a, i) => (
-    <div key={a.id} className="ind-rij">
+    <div key={a.id}>
+    {i === 0 && <div className="ind-deel"><b>Altijd in beeld</b><span>eerste {ZICHTBAAR}</span></div>}
+    {i === ZICHTBAAR && <div className="ind-deel"><b>Achter "Meer knoppen"</b><span>klapt uit</span></div>}
+    <div className={`ind-rij${i >= ZICHTBAAR ? " in" : ""}`}>
       <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}>{a.dot ? <i className="sc-dot groot" style={{ background: a.dot }} /> : <Icon d={a.icon} size={18} />}</span>
       {naam === a.id ? (
         <input className="kn-in kn-naam" autoFocus defaultValue={kn.namen[a.id] || ""} placeholder={a.standaard || a.t} maxLength={24} aria-label={`Naam van ${a.standaard || a.t}`}
@@ -216,10 +249,12 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
         <button aria-label={`Haal ${a.k || a.t} weg van ${NAAM[scherm]}`} onClick={() => kn.haalWeg(scherm, a.id)}>✕</button>
       </span>
     </div>
+    {op.length > ZICHTBAAR && <button className="ind-wissel" onClick={() => kn.zichtbaar(scherm, a.id, i >= ZICHTBAAR)}>{i >= ZICHTBAAR ? "▲ Altijd in beeld" : "▼ Naar Meer"}</button>}
+    </div>
   );
   return (
     <>
-      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 4px" }}>Hier beheer je alle knoppen. Kies een scherm: bovenaan staat wat erop staat, daaronder wat je kunt toevoegen.</p>
+      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 4px" }}>Hier beheer je alle knoppen. Kies een scherm: bovenaan staat wat erop staat, daaronder wat je kunt toevoegen. De eerste {ZICHTBAAR} staan altijd in beeld, de rest klapt uit met "Meer knoppen".</p>
       <div className="seg hz-seg ind-seg" role="radiogroup" aria-label="Scherm">
         {SCHERMEN.map(([t, l]) => <button key={t} aria-pressed={t === scherm} onClick={() => kies(t)}>{l}<small>{kn.schermen[t].length}/{MAX[t]}</small></button>)}
       </div>

@@ -188,8 +188,11 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 
 ## Knoppen opgeruimd (23 dec, PR na 44)
 - Elke tab dezelfde opbouw: **Knoppen** bovenaan met "Wijzig ›" rechts (KnopRij), dan de inhoud, onderaan ingeklapte blokken (Uitklap). Dag is de uitzondering: hij scrolt niet, de knoppen staan onderaan met "Wijzig" als vijfde tegel.
-- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max: Dag/Auto/Huis 4, Licht 8, Acties 12. Scènes zijn knoppen `scene:<id>`.
+- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max 12 per scherm: de eerste 4 altijd in beeld, de rest achter "Meer knoppen" (op Dag een paneel boven de strook). In Knoppen indelen: "▼ Naar Meer" / "▲ Altijd in beeld". Scènes zijn knoppen `scene:<id>`.
 - Opslag `thuis:knoppen` v 2: `{ v: 2, knoppen, namen, schermen: { dag, licht, auto, huis, acties } }`. Oude opslag (pins, tabs, meer, ★-scènes) wordt bij lezen omgezet, niets gaat verloren.
 - Op zon / Goedkoopst zijn knoppen die alleen het laadadvies wijzigen (met uitleg). Nu vol en Verwarm staan niet meer dubbel in het laadadvies.
 - "Kies" op Licht heet "Alleen kiezen" (handje): selecteert een lamp zonder te schakelen en klapt "Eén lamp precies instellen" open.
 - Terug gaat naar het vorige scherm in de app. Huis: Škoda → Auto, Roomba/Tv → Acties > Huis, Vaatwasser → Acties met Vaatwasser open. Instellingen kreeg "Knoppen".
+
+### Laadlimiet en temperatuur als knop (23 dec, PR 46)
+Knoppen "Limiet 80%", "Limiet 100%" (number.set_value op de Škoda-laadlimiet) en "Auto 20°" (tik = 18 → 20 → 22 → 24°, climate.set_temperature, server staat 16–28° toe). Ook als stap in een eigen knop: `limiet-80|100`, `temp-18|20|22|24`. Roomba/andere apparaten volgen als ze in HA gekoppeld zijn: nieuwe knop = item in basisActies + stap in stepList/runSteps + STEP_RE.

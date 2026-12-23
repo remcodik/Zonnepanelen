@@ -115,6 +115,11 @@ export async function callService(domain, service, entityIds, data = {}) {
     if (Array.isArray(data.rgb_color) && data.rgb_color.length === 3) clean.rgb_color = data.rgb_color.map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))));
     if (data.color_temp_kelvin != null) clean.color_temp_kelvin = Math.max(2000, Math.min(6500, Math.round(Number(data.color_temp_kelvin))));
   }
+  if (domain === 'climate' && service === 'set_temperature') {
+    const t = Math.round(Number(data.temperature) * 2) / 2;
+    if (!(t >= 16 && t <= 28)) throw new HttpError(400, 'Temperatuur 16 tot 28 graden');
+    clean.temperature = t;
+  }
   if (domain === 'number' && service === 'set_value') {
     const v = Math.round(Number(data.value));
     if (!Number.isFinite(v) || v < 50 || v > 100) throw new HttpError(400, 'Laadlimiet moet tussen 50 en 100% liggen');

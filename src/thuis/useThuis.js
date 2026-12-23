@@ -374,6 +374,7 @@ export function useThuis() {
       cableOut: states[k.plug]?.state === "off",
       climate: states[k.climate] ? !["off", "unavailable"].includes(states[k.climate].state) : false,
       target: num(states, k.limit) ?? 80,
+      temp: Number(states[k.climate]?.attributes?.temperature) || 20,
       charging: states[k.charging]?.state === "on",
       chargeState: states[k.chargeState]?.state,
       unlocked: states[k.lock]?.state === "on",
@@ -389,13 +390,14 @@ export function useThuis() {
     async (what, value) => {
       const k = DEVICES.skoda;
       if (!car.live) {
-        setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : { ...c, target: value }));
+        setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : what === "temp" ? { ...c, temp: value } : { ...c, target: value }));
         return;
       }
       try {
         if (what === "climate") await haService("climate", car.climate ? "turn_off" : "turn_on", k.climate);
         if (what === "limit") await haService("number", "set_value", k.limit, { value });
-        say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : "Doorgegeven aan de Skoda");
+        if (what === "temp") await haService("climate", "set_temperature", k.climate, { temperature: value });
+        say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : what === "temp" ? `Škoda verwarmt naar ${value}°` : what === "limit" ? `Laadlimiet ${value}%` : "Doorgegeven aan de Skoda");
         setTimeout(loadHa, 1500);
       } catch (e) {
         say(`Skoda: ${e.message}`);

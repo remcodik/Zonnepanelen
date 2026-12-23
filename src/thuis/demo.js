@@ -22,7 +22,7 @@ export const DEMO_LAMPS = {
   staand: { on: true, bri: 45, c: "#FF9A3D" },
 };
 
-export const DEMO_CAR = { soc: 38, target: 80, range: 150, plugged: true, climate: false, charging: false, chargeState: "ready_for_charging", unlocked: false, doorsOpen: false, windowsOpen: false, mileage: 18420, home: true, kwhNeeded: 32 };
+export const DEMO_CAR = { soc: 38, target: 80, range: 150, plugged: true, climate: false, temp: 20, charging: false, chargeState: "ready_for_charging", unlocked: false, doorsOpen: false, windowsOpen: false, mileage: 18420, home: true, kwhNeeded: 32 };
 
 export const DEMO_DAILY = {
   agenda: { title: "Overleg op kantoor", start: "08:30", live: false },
