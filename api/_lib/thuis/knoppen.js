@@ -1,4 +1,5 @@
-// GET/POST /api/thuis/knoppen — eigen knoppen (max 12, elk max 8 stappen) + welke acties op Nu staan en welke achter 'Meer' zitten.
+// GET/POST /api/thuis/knoppen — eigen knoppen (max 12, elk max 8 stappen) + welke acties op Dag staan (pins),
+// welke ingeklapt zitten (meer), welke bovenaan Licht/Auto/Huis staan (tabs) en eigen namen voor vaste acties.
 // Alleen ingelogd op te slaan; stappen komen uit een vaste lijst (geen vrije HA-aanroepen).
 import { getJson, setJson, sendError, HttpError } from '../enphase.js';
 import { requireRead, loginRequired, isAuthed } from '../auth.js';
@@ -18,7 +19,15 @@ export function cleanKnoppen(body) {
   }));
   const pins = [...new Set((Array.isArray(body?.pins) ? body.pins : []).map((p) => ID(p, '')).filter(Boolean))].slice(0, 4);
   const meer = [...new Set((Array.isArray(body?.meer) ? body.meer : []).map((p) => ID(p, '')).filter(Boolean))].slice(0, 40);
-  return { knoppen, pins, meer };
+  const ids = (l, n) => [...new Set((Array.isArray(l) ? l : []).map((p) => ID(p, '')).filter(Boolean))].slice(0, n);
+  const t = body?.tabs || {};
+  const tabs = { licht: ids(t.licht, 8), auto: ids(t.auto, 8), huis: ids(t.huis, 8) };
+  const namen = {};
+  for (const [k, v] of Object.entries(body?.namen || {}).slice(0, 40)) {
+    const id = ID(k, ''), label = String(v || '').trim().slice(0, 24);
+    if (id && label) namen[id] = label;
+  }
+  return { knoppen, pins, meer, tabs, namen };
 }
 
 export default async function knoppen(req, res) {

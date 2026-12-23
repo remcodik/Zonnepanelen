@@ -187,3 +187,29 @@ button.nk-li{cursor:pointer}
 .act-nu{margin-left:8px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;color:var(--sunf);background:color-mix(in srgb,var(--sunf) 15%,transparent);vertical-align:2px}
 .act-meer{display:flex;align-items:center;gap:12px;padding:16px 20px;cursor:pointer;font:inherit;color:inherit;text-align:left}
 .act-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 0 4px}
+/* Scènes beheren + favorieten bovenaan Licht/Auto/Huis */
+.sc-tag{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-left:2px}
+.sc-lijst{display:flex;flex-direction:column;gap:8px}
+.sc-rij{background:var(--chip);border-radius:16px;padding:10px 12px}
+.sc-rij.weg{opacity:.6}
+.sc-kop{display:flex;align-items:center;gap:8px}
+.sc-dot{width:12px;height:12px;border-radius:6px;flex:none;display:inline-block}
+.sc-dot.groot{width:16px;height:16px;border-radius:8px}
+.sc-naam{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sc-naam b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-naam small{font-size:12px;color:var(--mute)}
+.sc-ster,.sc-pijl{width:34px;height:34px;border-radius:17px;border:0;background:none;color:var(--mute);font:inherit;font-size:18px;cursor:pointer;flex:none;display:grid;place-items:center}
+.sc-ster.on{color:#FFB23F}
+.sc-pijl:disabled{opacity:.25;cursor:default}
+.kn-row .kn-naam{flex:1;min-width:120px;font-size:15px;font-weight:600;padding:9px 12px}
+.kn-row .act-place{flex:none}
+.kn-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;padding-left:44px}
+.kn-tabs .mute{font-size:12px;margin-right:2px}
+.kn-tabs .kn-st{height:30px;font-size:12px}
+.hz-fav{margin:4px 0 8px}
+.hz-favrij{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 2px}
+.hz-favrij::-webkit-scrollbar{display:none}
+.hz-favrij .scene-chip{flex:none}
+.hz-fav .hz-sh{margin-bottom:8px}
+.hz-main .kn-st.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.kn-naam::placeholder{color:var(--ink);opacity:1}

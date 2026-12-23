@@ -180,3 +180,8 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 - Afval: `/api/thuis/afval` leest de open afvalwijzer van Lingewaard (postcode + huisnummer uit het thuisadres in Instellingen, 12 u cache in Redis `afval:v1`). Kaart bovenaan Huis, regel op Nu, widget `w.html#afval`, Scriptable-parameter `afval`.
 - Herinnering: Vercel Cron `/api/avond` om 18:00 UTC (19:00–20:00 NL) stuurt via ntfy "Morgen GFT" als er morgen iets wordt opgehaald.
 - Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Dag staan max. 4 vastgezette acties. Andere schermen houden alleen hun eigen knoppen (laadmodus bij Auto, scènes bij Licht); Huis verwijst met "Acties ›".
+
+## Scènes en favorieten beheren (23 dec)
+- Licht > Alle scènes > **Beheer**: per scène ★ (bovenaan Licht bij Favorieten), volgorde (↑↓), Wijzig (naam, kleur, "Leg huidige lampen vast", Probeer). Vaste scènes (thuis-config SCENES) kun je aanpassen, verbergen en terugzetten ("Standaard terug"); eigen scènes verwijderen met bevestiging. Herkomst staat erbij ("Vast", "Eigen, 19 dec"); dubbele namen krijgen een label.
+- Opslag: Redis `thuis:scenes`. Een regel met de id van een vaste scène is een aanpassing daarop (lights leeg = standaardstand); volgorde van de lijst = volgorde in de app.
+- Acties > Indeling: eigen naam voor vaste acties, en "Ook bovenaan op" Licht / Auto / Huis (max 8 per scherm). Opslag `thuis:knoppen` velden `tabs` en `namen`. Auto en Huis tonen die als "Snel", Licht samen met de ★-scènes als "Favorieten".

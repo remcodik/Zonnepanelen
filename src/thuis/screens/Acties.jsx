@@ -4,14 +4,14 @@
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
-import { DEVICES, SCENES } from "../../../api/_lib/thuis-config.js";
+import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import Vaatwasser from "./Vaatwasser.jsx";
-import { useKnoppen, MAX_PIN } from "../knoppen.js";
+import { useKnoppen, MAX_PIN, TABS, MAX_TAB } from "../knoppen.js";
 import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
 
 // Stappen die je in een eigen knop kunt zetten. Zelfde lijst als de server toestaat (STEP_RE).
 export function stepList(d) {
-  const sc = [...SCENES, ...(d.customScenes || []).map((x) => ({ id: x.id, label: x.label }))];
+  const sc = (d.scenes || []).filter((x) => !x.verborgen);
   return [
     ["Lampen", [...sc.map((x) => [`scene:${x.id}`, `Scène ${x.label}`]), ["lampen-uit", "Alle lampen uit"]]],
     ["Auto", [["laden-direct", "Laden: Nu vol"], ["laden-zon", "Laden: Zon"], ["laden-goedkoop", "Laden: Goedkoopst"], ["verwarm-aan", "Voorverwarmen aan"], ["verwarm-uit", "Voorverwarmen uit"]]],
@@ -48,7 +48,10 @@ async function runSteps(d, ctx, steps, label) {
 const KAMERS = ["Woonkamer", "Keuken", "Eethoek", "Hal en gang"];
 
 // Alle eenknops-acties. on(d, ctx) = staat aan; run(d, ctx) = uitvoeren.
-export function actions(d, ctx, knoppen = []) {
+export function actions(d, ctx, knoppen = [], namen = {}) {
+  return basisActies(d, ctx, knoppen).map((a) => (namen[a.id] && !a.knop ? { ...a, k: namen[a.id], t: namen[a.id], standaard: a.t } : a));
+}
+function basisActies(d, ctx, knoppen) {
   const live = d.live;
   const ha = async (fn, ok) => {
     if (!live) return d.say(`Voorbeeld: ${ok}`);
@@ -87,16 +90,42 @@ function PlaceSeg({ value, onChange, nu = true }) {
   );
 }
 
-function Row({ a, edit, place, onPlace, onEdit }) {
+// Waar staat een actie nog meer bovenaan: Licht, Auto, Huis (aan/uit per scherm).
+function TabKeuze({ id, kn }) {
+  return (
+    <div className="kn-tabs" role="group" aria-label="Ook bovenaan op">
+      <span className="mute">Ook bovenaan op</span>
+      {TABS.map(([t, l]) => {
+        const on = kn.tabs[t].includes(id);
+        return <button key={t} className={`kn-st${on ? " on" : ""}`} aria-pressed={on} onClick={() => kn.setTab(t, id, !on)}>{l}</button>;
+      })}
+    </div>
+  );
+}
+
+function Row({ a, edit, place, onPlace, onEdit, kn }) {
+  if (edit)
+    return (
+      <div className="row kn-row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}><Icon d={a.icon} size={19} /></span>
+        {a.knop ? (
+          <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600 }}>{a.t}<button className="act-link" style={{ display: "block", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig knop</button></span>
+        ) : (
+          <input className="kn-in kn-naam" defaultValue={kn.namen[a.id] || ""} placeholder={a.standaard || a.t} maxLength={24} aria-label={`Naam van ${a.standaard || a.t}`} onBlur={(e) => kn.setNaam(a.id, e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+        )}
+        <PlaceSeg value={place} onChange={onPlace} />
+        <TabKeuze id={a.id} kn={kn} />
+      </div>
+    );
   return (
     <div className="row" style={{ gap: 12 }}>
       <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}><Icon d={a.icon} size={19} /></span>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{!edit && place === "nu" && <span className="act-nu">op Dag</span>}</span>
-        {!edit && <span className="mute" style={{ fontSize: 12 }}>{a.s}</span>}
-        {!edit && onEdit && <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig</button>}
+        <span style={{ fontSize: 15, fontWeight: 600 }}>{a.t}{place === "nu" && <span className="act-nu">op Dag</span>}</span>
+        <span className="mute" style={{ fontSize: 12 }}>{a.s}</span>
+        {onEdit && <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 12, marginTop: 2 }} onClick={onEdit}>Wijzig</button>}
       </div>
-      {edit ? <PlaceSeg value={place} onChange={onPlace} /> : <button className={`pill${a.on ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, padding: "0 14px", minWidth: 64 }} onClick={a.run}>{a.on ? "Aan" : "Start"}</button>}
+      <button className={`pill${a.on ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, padding: "0 14px", minWidth: 64 }} onClick={a.run}>{a.on ? "Aan" : "Start"}</button>
     </div>
   );
 }
@@ -119,8 +148,8 @@ function Groep({ title, link, right, children, more, open, onToggle }) {
 // Strook op Nu: de vastgezette acties + "Alle".
 export function VasteActies({ d, go, ctx }) {
   useRoomba(d.live);
-  const { pins, knoppen } = useKnoppen();
-  const all = actions(d, ctx, knoppen);
+  const { pins, knoppen, namen } = useKnoppen();
+  const all = actions(d, ctx, knoppen, namen);
   const list = pins.map((id) => all.find((a) => a.id === id)).filter(Boolean);
   return (
     <div className="act-strip" role="group" aria-label="Snelle acties">
@@ -138,13 +167,47 @@ export function VasteActies({ d, go, ctx }) {
   );
 }
 
+// Favoriete acties bovenaan Licht, Auto of Huis. Kiezen gaat via Acties > Indeling.
+export function TabActies({ d, go, ctx, tab, voor = null, titel = "Snel", kies = null, compact = false }) {
+  useRoomba(d.live);
+  const { tabs, knoppen, namen } = useKnoppen();
+  const all = actions(d, ctx, knoppen, namen);
+  const list = (tabs[tab] || []).map((id) => all.find((a) => a.id === id)).filter(Boolean);
+  if (!list.length && !voor) return null;
+  return (
+    <section className="hz-fav" aria-label={`${titel}: favorieten`}>
+      <div className="hz-sh"><h2>{titel}</h2><button className="act-link" onClick={kies ? kies.go : () => go("acties", "indeling")}>{kies ? kies.t : "Kies"} ›</button></div>
+      {compact ? (
+        <div className="hz-favrij">
+          {voor}
+          {list.map((a) => (
+            <button key={a.id} className="scene-chip" aria-pressed={!!a.on} onClick={a.run}>
+              <Icon d={a.icon} size={16} style={{ color: a.c }} />{a.k || a.t}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="act-grid">
+          {voor}
+          {list.map((a) => (
+            <button key={a.id} className={`act-tile${a.on ? " on" : ""}`} onClick={a.run} style={{ "--ac": a.c }}>
+              <span className="act-ic"><Icon d={a.icon} size={18} /></span>
+              <span>{a.k || a.t}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 const KLEUREN = ["#5E9BFF", "#FFB23F", "#3DD68C", "#A98CFF", "#E5484D", "#FF8A5C"];
 
-function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
+function Editor({ d, k, plek0, onCancel, onSave, onDelete }) {
   const [label, setLabel] = useState(k.label);
   const [color, setColor] = useState(k.color);
   const [steps, setSteps] = useState(k.steps);
-  const [nu, setNu] = useState(onNu);
+  const [plek, setPlek] = useState(plek0);
   const flip = (st) => setSteps(steps.includes(st) ? steps.filter((x) => x !== st) : [...steps, st].slice(0, 8));
   const ok = label.trim() && steps.length;
   return (
@@ -164,12 +227,15 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
           </div>
         </div>
       ))}
-      <div className="row" style={{ gap: 12, padding: "4px 0" }}>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>Op het Dag-scherm<br /><span className="mute" style={{ fontSize: 12, fontWeight: 400 }}>Max. {MAX_PIN}; de oudste gaat eraf</span></span>
-        <button className="switch sm" aria-label="Op het Dag-scherm" aria-pressed={nu} onClick={() => setNu(!nu)}><span /></button>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <span className="mute" style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".04em" }}>Bovenaan op</span>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {[["dag", "Dag"], ...TABS].map(([t, l]) => <button key={t} className={`kn-st${plek[t] ? " on" : ""}`} aria-pressed={!!plek[t]} onClick={() => setPlek({ ...plek, [t]: !plek[t] })}>{l}</button>)}
+        </div>
+        <span className="mute" style={{ fontSize: 12 }}>Dag max. {MAX_PIN}, andere schermen max. {MAX_TAB}; de oudste gaat eraf.</span>
       </div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button className="pill on" style={{ flex: 1, height: 42, opacity: ok ? 1 : 0.5 }} disabled={!ok} onClick={() => onSave({ id: k.id, label: label.trim(), color, steps }, nu)}>Bewaar</button>
+        <button className="pill on" style={{ flex: 1, height: 42, opacity: ok ? 1 : 0.5 }} disabled={!ok} onClick={() => onSave({ id: k.id, label: label.trim(), color, steps }, plek)}>Bewaar</button>
         <button className="pill" style={{ height: 42 }} onClick={onCancel}>Annuleer</button>
         {onDelete && <button className="pill" style={{ height: 42, color: "var(--bad)" }} onClick={onDelete}>Verwijder</button>}
       </div>
@@ -177,16 +243,16 @@ function Editor({ d, k, onNu, onCancel, onSave, onDelete }) {
   );
 }
 
-export default function Acties({ d, go, ctx }) {
+export default function Acties({ d, go, ctx, sub }) {
   useRoomba(d.live);
   const kn = useKnoppen();
   const { pins, placeOf, setPlace } = kn;
   const [edit, setEdit] = useState(null);
-  const [indeling, setIndeling] = useState(false);
-  const all = actions(d, ctx, kn.knoppen);
-  const scenes = [...SCENES, ...(d.customScenes || []).map((s) => ({ id: s.id, label: s.label, dot: "var(--sunf)" }))];
+  const [indeling, setIndeling] = useState(sub === "indeling");
+  const all = actions(d, ctx, kn.knoppen, kn.namen);
+  const scenes = (d.scenes || []).filter((s) => !s.verborgen);
 
-  const row = (a) => <Row key={a.id} a={a} edit={indeling} place={placeOf(a.id)} onPlace={(p) => setPlace(a.id, p)} onEdit={a.knop ? () => setEdit(a.knop) : null} />;
+  const row = (a) => <Row key={a.id} a={a} kn={kn} edit={indeling} place={placeOf(a.id)} onPlace={(p) => setPlace(a.id, p)} onEdit={a.knop ? () => { setIndeling(false); setEdit(a.knop); } : null} />;
   // Blokken die als geheel naar "Meer" kunnen.
   const BLOK = {
     "g-laadmodus": { t: "Laadmodus", link: { t: "Planning", go: () => go("laden") }, body: (
@@ -199,7 +265,7 @@ export default function Acties({ d, go, ctx }) {
         <span className="mute" style={{ fontSize: 12 }}>{ctx.mode === "direct" ? "Start het laden meteen, tot de laadlimiet." : ctx.mode === "zon" ? "Advies: eerst eigen zon, rest in goedkope uren." : "Advies: alleen de goedkoopste uren."}</span>
       </div>
     ) },
-    "g-scenes": { t: "Lampscènes", link: { t: "Per lamp", go: () => go("lampen") }, body: (
+    "g-scenes": { t: "Lampscènes", link: { t: "Beheer", go: () => go("lampen", "scenes") }, body: (
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 0 6px" }}>
         {scenes.map((s) => (
           <button key={s.id} className="pill" onClick={() => d.runScene(s.id)} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -273,14 +339,14 @@ export default function Acties({ d, go, ctx }) {
     <>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "0 4px" }}>
         <span className="mute" style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>
-          {indeling ? `Dag = ook op het Dag-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen van de sectie.` : "Tik op een tegel om hem te starten. Met Indeling kies je wat zichtbaar is en wat ingeklapt."}
+          {indeling ? `Dag = ook op het Dag-scherm (max. ${MAX_PIN}). Toon = als tegel zichtbaar. Klap in = pas na uitklappen. Met "Ook bovenaan op" zet je een knop bovenaan Licht, Auto of Huis. Tik op een naam om hem te wijzigen.` : "Tik op een tegel om hem te starten. Met Indeling kies je namen, wat zichtbaar is en op welk scherm een knop bovenaan staat."}
         </span>
         <button className={`pill${indeling ? " on" : ""}`} style={{ fontSize: 13, fontWeight: 600, flex: "none" }} onClick={() => { setIndeling(!indeling); setEdit(null); }}>{indeling ? "Klaar" : "Indeling"}</button>
       </div>
 
       {edit ? (
         <Groep title="Eigen knoppen">
-          <Editor d={d} k={edit} onNu={pins.includes(edit.id) || (edit.nieuw && pins.length < MAX_PIN)} onCancel={() => setEdit(null)} onSave={(k, nu) => { kn.saveKnop(k, nu); setEdit(null); }} onDelete={edit.nieuw ? null : () => { kn.deleteKnop(edit.id); setEdit(null); }} />
+          <Editor d={d} k={edit} plek0={{ dag: pins.includes(edit.id) || (edit.nieuw && pins.length < MAX_PIN), ...Object.fromEntries(TABS.map(([t]) => [t, kn.tabs[t].includes(edit.id)])) }} onCancel={() => setEdit(null)} onSave={(k, plek) => { kn.saveKnop(k, plek); setEdit(null); }} onDelete={edit.nieuw ? null : () => { kn.deleteKnop(edit.id); setEdit(null); }} />
         </Groep>
       ) : sectie("eigen", "Eigen knoppen", { always: true, link: indeling ? null : { t: "+ Nieuwe knop", go: nieuw }, bottom: !kn.knoppen.length && <span className="mute" style={{ display: "block", fontSize: 12, lineHeight: 1.45, padding: "6px 0 8px" }}>Maak je eigen knop, bijv. "Bedtijd": scène Nacht + tv uit + laden goedkoopst.</span> })}
       {sectie("auto", "Auto")}

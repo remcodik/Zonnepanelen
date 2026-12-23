@@ -132,16 +132,22 @@ export function LampPanel({ d, lamp }) {
   );
 }
 
-export function Scenes({ d, scene, setScene }) {
+const SC_KLEUREN = ["#FFB866", "#FF8A5C", "#9B7BFF", "#5AA9FF", "#5FE0A0", "#EAF2FF"];
+const kort = (t) => t.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
+// Herkomst van een scène, zodat twee scènes met dezelfde naam uit elkaar te houden zijn.
+export const herkomst = (s) => (s.vast ? (s.aangepast ? "Vast, aangepast" : "Vast") : s.gemaakt ? `Eigen, ${kort(s.gemaakt)}` : "Eigen");
+
+// Scènes als knoppen; met "+ Eigen scène" leg je de huidige lampen vast. Beheren gaat via SceneBeheer.
+export function Scenes({ d, scene, setScene, onBeheer }) {
   const [making, setMaking] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
-  const all = [...SCENES.map((s) => ({ ...s, fixed: true })), ...d.customScenes];
+  const zichtbaar = d.scenes.filter((s) => !s.verborgen);
+  const dubbel = new Set(zichtbaar.map((s) => s.label.toLowerCase()).filter((l, i, a) => a.indexOf(l) !== i));
   const save = () => {
     const lights = d.snapshot();
-    const label = name.trim() || `Scène ${d.customScenes.length + 1}`;
+    const label = name.trim() || `Scène ${d.scenes.filter((s) => s.eigen).length + 1}`;
     const id = `eigen-${Date.now().toString(36)}`;
-    d.saveScene({ id, label, dot: sceneDot(lights), lights });
+    d.saveScene({ id, label, dot: sceneDot(lights), lights, fav: false });
     setScene(id);
     setName("");
     setMaking(false);
@@ -149,42 +155,90 @@ export function Scenes({ d, scene, setScene }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div role="group" aria-label="Scènes" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {all.map((s) => (
-          <button
-            key={s.id}
-            aria-pressed={s.id === scene}
-            onClick={() => {
-              if (editing && !s.fixed) return d.deleteScene(s.id);
-              setScene(s.id);
-              d.runScene(s.id);
-            }}
-            className="scene-chip"
-            data-editing={editing && !s.fixed}
-          >
+        {zichtbaar.map((s) => (
+          <button key={s.id} aria-pressed={s.id === scene} onClick={() => { setScene(s.id); d.runScene(s.id); }} className="scene-chip">
             <span style={{ width: 9, height: 9, borderRadius: 5, background: s.dot, boxShadow: `0 0 8px ${s.dot}` }} />
             {s.label}
-            {editing && !s.fixed && <span aria-hidden="true" style={{ marginLeft: 2, color: "var(--bad)", fontWeight: 700 }}>×</span>}
+            {dubbel.has(s.label.toLowerCase()) && <small className="sc-tag">{s.vast ? "vast" : "eigen"}</small>}
           </button>
         ))}
-        {!making && (
-          <button className="scene-chip add" onClick={() => { setMaking(true); setEditing(false); }}>+ Eigen scène</button>
-        )}
-        {d.customScenes.length > 0 && !making && (
-          <button className="scene-chip add" onClick={() => setEditing(!editing)}>{editing ? "Klaar" : "Wijzig"}</button>
-        )}
+        {!making && <button className="scene-chip add" onClick={() => setMaking(true)}>+ Eigen scène</button>}
       </div>
+      {dubbel.size > 0 && !making && (
+        <button className="act-link" style={{ alignSelf: "flex-start", fontSize: 13, textAlign: "left" }} onClick={onBeheer}>
+          Je hebt scènes met dezelfde naam. Tik hier om er één te hernoemen of te verwijderen ›
+        </button>
+      )}
       {making && (
         <div className="card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, borderRadius: 18 }}>
           <span style={{ fontSize: 14, fontWeight: 600 }}>Nieuwe scène</span>
           <span className="mute" style={{ fontSize: 13, lineHeight: 1.45 }}>Zet de lampen zoals je ze wilt hebben: aan of uit, helderheid, kleur of wittint, ook per spot. Leg het daarna vast.</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Naam, bijv. Etentje" maxLength={24}
-            style={{ font: "inherit", fontSize: 16, color: "var(--ink)", background: "var(--chip)", border: 0, borderRadius: 12, padding: "11px 14px", outline: "none" }} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Naam, bijv. Etentje" maxLength={24} className="kn-in" />
           <div style={{ display: "flex", gap: 8 }}>
             <button className="pill" style={{ flex: 1 }} onClick={() => setMaking(false)}>Annuleer</button>
             <button className="pill" style={{ flex: 2, background: "var(--ink)", color: "var(--bg)", border: 0 }} onClick={save}>Leg huidige lampen vast</button>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Beheer: alle scènes (ook verborgen) met herkomst, favoriet, volgorde en wijzigen.
+export function SceneBeheer({ d }) {
+  const [open, setOpen] = useState(null);
+  const n = d.scenes.length;
+  return (
+    <div className="sc-lijst" role="list" aria-label="Scènes beheren">
+      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 0 4px" }}>★ = bovenaan Licht bij Favorieten. Met de pijlen zet je ze op volgorde. Vaste scènes komen uit de app; die kun je aanpassen of verbergen, en altijd terugzetten.</p>
+      {d.scenes.map((s, i) => (
+        <div key={s.id} role="listitem" className={`sc-rij${s.verborgen ? " weg" : ""}`}>
+          <div className="sc-kop">
+            <span className="sc-dot" style={{ background: s.dot }} />
+            <span className="sc-naam"><b>{s.label}</b><small>{s.verborgen ? "Verborgen" : herkomst(s)}</small></span>
+            {!s.verborgen && <button className={`sc-ster${s.fav ? " on" : ""}`} aria-pressed={!!s.fav} aria-label={`${s.label} favoriet`} onClick={() => d.patchScene(s.id, { fav: !s.fav })}>★</button>}
+            <button className="sc-pijl" aria-label={`${s.label} omhoog`} disabled={i === 0} onClick={() => d.moveScene(s.id, -1)}>↑</button>
+            <button className="sc-pijl" aria-label={`${s.label} omlaag`} disabled={i === n - 1} onClick={() => d.moveScene(s.id, 1)}>↓</button>
+            {s.verborgen
+              ? <button className="pill" style={{ fontSize: 13 }} onClick={() => d.patchScene(s.id, { verborgen: false })}>Terugzetten</button>
+              : <button className="pill" style={{ fontSize: 13 }} aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? "Klaar" : "Wijzig"}</button>}
+          </div>
+          {open === s.id && <SceneEdit d={d} s={s} sluit={() => setOpen(null)} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SceneEdit({ d, s, sluit }) {
+  const [naam, setNaam] = useState(s.label);
+  const [zeker, setZeker] = useState(false);
+  const kleuren = SC_KLEUREN.includes(s.dot) ? SC_KLEUREN : [s.dot, ...SC_KLEUREN.slice(0, 5)];
+  const bewaarNaam = () => naam.trim() && naam.trim() !== s.label && d.patchScene(s.id, { label: naam.trim() });
+  const vastleggen = () => { const lights = d.snapshot(); d.patchScene(s.id, { lights, dot: sceneDot(lights) }); d.say(`${s.label}: huidige lampen vastgelegd`); };
+  return (
+    <div className="kn-ed">
+      <input className="kn-in" value={naam} maxLength={24} aria-label="Naam van de scène" onChange={(e) => setNaam(e.target.value)} onBlur={bewaarNaam} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      <div style={{ display: "flex", gap: 8 }} role="radiogroup" aria-label="Kleur van het bolletje">
+        {kleuren.map((c) => <button key={c} className={`kn-kl${c === s.dot ? " on" : ""}`} style={{ background: c }} aria-pressed={c === s.dot} aria-label={`Kleur ${c}`} onClick={() => d.patchScene(s.id, { dot: c })} />)}
+      </div>
+      <span className="mute" style={{ fontSize: 13, lineHeight: 1.45 }}>Lampen wijzigen: zet ze eerst zoals je wilt (plattegrond of per lamp), tik dan op de knop. {s.vast && !Object.keys(s.lights).length ? "Nu gebruikt deze scène de standaardstand." : ""}</span>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button className="pill" onClick={() => d.runScene(s.id)}>Probeer</button>
+        <button className="pill on" onClick={vastleggen}>Leg huidige lampen vast</button>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {s.vast && s.aangepast && <button className="pill" onClick={() => { d.resetScene(s.id); setNaam(SCENES.find((x) => x.id === s.id).label); }}>Standaard terug</button>}
+        {s.vast && <button className="pill" onClick={() => { d.deleteScene(s.id); sluit(); }}>Verberg</button>}
+        {s.eigen && !zeker && <button className="pill" style={{ color: "var(--bad)" }} onClick={() => setZeker(true)}>Verwijder</button>}
+        {s.eigen && zeker && (
+          <>
+            <span style={{ alignSelf: "center", fontSize: 13 }}>{s.label} echt weg?</span>
+            <button className="pill" style={{ color: "var(--bad)" }} onClick={() => { d.deleteScene(s.id); sluit(); }}>Ja, verwijder</button>
+            <button className="pill" onClick={() => setZeker(false)}>Nee</button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
