@@ -15,10 +15,11 @@ export function stepList(d) {
   const sc = (d.scenes || []).filter((x) => !x.verborgen);
   return [
     ["Lampen", [...sc.map((x) => [`scene:${x.id}`, `Scène ${x.label}`]), ["lampen-uit", "Alle lampen uit"]]],
-    ["Auto", [["laden-direct", "Laden: Nu vol"], ["laden-zon", "Laden: Zon"], ["laden-goedkoop", "Laden: Goedkoopst"], ["verwarm-aan", "Voorverwarmen aan"], ["verwarm-uit", "Voorverwarmen uit"]]],
+    ["Auto", [["laden-direct", "Laden: Nu vol"], ["laden-zon", "Laden: Zon"], ["laden-goedkoop", "Laden: Goedkoopst"], ["verwarm-aan", "Voorverwarmen aan"], ["verwarm-uit", "Voorverwarmen uit"], ...TEMPS.map((t) => [`temp-${t}`, `Auto op ${t}°`]), ["limiet-80", "Laadlimiet 80%"], ["limiet-100", "Laadlimiet 100%"]]],
     ["Apparaten", [["tv-aan", "Tv aan"], ["tv-uit", "Tv uit"], ["roomba-start", "Roomba start"], ["roomba-dock", "Roomba naar dock"]]],
   ];
 }
+const TEMPS = [18, 20, 22, 24];
 const stepLabel = (d, st) => stepList(d).flatMap(([, l]) => l).find(([k]) => k === st)?.[1] || st;
 
 async function runSteps(d, ctx, steps, label) {
@@ -33,6 +34,8 @@ async function runSteps(d, ctx, steps, label) {
       else if (st.startsWith("laden-")) ctx.setMode(st.slice(6));
       else if (st === "verwarm-aan" && !d.car.climate) await d.carAction("climate");
       else if (st === "verwarm-uit" && d.car.climate) await d.carAction("climate");
+      else if (st.startsWith("limiet-")) await d.carAction("limit", Number(st.slice(7)));
+      else if (st.startsWith("temp-")) await d.carAction("temp", Number(st.slice(5)));
       else if (st === "tv-aan") await ha("media_player", "turn_on", DEVICES.tv.player);
       else if (st === "tv-uit") await ha("media_player", "turn_off", DEVICES.tv.player);
       else if (st === "roomba-start") { if (roombaWeek().mag) { await ha("vacuum", "start", DEVICES.roomba.vacuum); roombaGestart(); } }
@@ -66,6 +69,9 @@ function basisActies(d, ctx, knoppen) {
   return [
     { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.nuVol.aan ? (d.car.charging ? "Laadt nu, tik om te stoppen" : "Start doorgegeven") : "Start het laden meteen", on: ctx.nuVol.aan, run: () => ctx.nuVol.zet(!ctx.nuVol.aan) },
     { id: "voorverwarmen", k: "Verwarm auto", group: "auto", icon: P.heat, c: "#E5484D", t: d.car.climate ? "Stop verwarmen" : "Voorverwarmen", s: d.car.climate ? "Auto warmt op" : "Škoda op temperatuur", on: d.car.climate, run: () => d.carAction("climate") },
+    { id: "limiet-80", k: "Limiet 80%", group: "auto", icon: P.laden, c: "var(--car)", t: "Laadlimiet 80%", s: d.car.target === 80 ? "Staat op 80%" : `Nu ${d.car.target ?? "?"}%, zet op 80%`, on: d.car.target === 80, run: () => d.carAction("limit", 80) },
+    { id: "limiet-100", k: "Limiet 100%", group: "auto", icon: P.laden, c: "var(--car)", t: "Laadlimiet 100%", s: d.car.target === 100 ? "Staat op 100%" : "Voor een lange rit", on: d.car.target === 100, run: () => d.carAction("limit", 100) },
+    { id: "temperatuur", k: `Auto ${d.car.temp ?? 20}°`, group: "auto", icon: P.heat, c: "#E5484D", t: `Temperatuur ${d.car.temp ?? 20}°`, s: "Tik voor 18, 20, 22 of 24 graden", run: () => { const i = TEMPS.indexOf(d.car.temp); return d.carAction("temp", TEMPS[(i + 1) % TEMPS.length]); } },
     { id: "laden-zon", k: "Op zon", group: "auto", icon: P.zon, c: "var(--sunf)", t: "Laadadvies: op zon", s: "Alleen het advies: eerst eigen zon, rest in goedkope uren", on: ctx.mode === "zon", run: () => { ctx.setMode("zon"); d.say("Laadadvies: op zon. De auto laadt niet anders."); } },
     { id: "laden-goedkoop", k: "Goedkoopst", group: "auto", icon: P.euro, c: "#A98CFF", t: "Laadadvies: goedkoopst", s: "Alleen het advies: de goedkoopste uren", on: ctx.mode === "goedkoop", run: () => { ctx.setMode("goedkoop"); d.say("Laadadvies: goedkoopste uren. De auto laadt niet anders."); } },
     {

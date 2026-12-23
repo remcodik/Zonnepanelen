@@ -193,3 +193,6 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 - Op zon / Goedkoopst zijn knoppen die alleen het laadadvies wijzigen (met uitleg). Nu vol en Verwarm staan niet meer dubbel in het laadadvies.
 - "Kies" op Licht heet "Alleen kiezen" (handje): selecteert een lamp zonder te schakelen en klapt "Eén lamp precies instellen" open.
 - Terug gaat naar het vorige scherm in de app. Huis: Škoda → Auto, Roomba/Tv → Acties > Huis, Vaatwasser → Acties met Vaatwasser open. Instellingen kreeg "Knoppen".
+
+### Laadlimiet en temperatuur als knop (23 dec, PR 46)
+Knoppen "Limiet 80%", "Limiet 100%" (number.set_value op de Škoda-laadlimiet) en "Auto 20°" (tik = 18 → 20 → 22 → 24°, climate.set_temperature, server staat 16–28° toe). Ook als stap in een eigen knop: `limiet-80|100`, `temp-18|20|22|24`. Roomba/andere apparaten volgen als ze in HA gekoppeld zijn: nieuwe knop = item in basisActies + stap in stepList/runSteps + STEP_RE.

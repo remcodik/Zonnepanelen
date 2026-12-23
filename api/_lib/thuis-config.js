@@ -167,7 +167,7 @@ export const ALLOWED_SERVICES = {
   automation: ['turn_on', 'turn_off'],
   vacuum: ['start', 'return_to_base', 'stop'],
   media_player: ['turn_on', 'turn_off'],
-  climate: ['turn_on', 'turn_off'],
+  climate: ['turn_on', 'turn_off', 'set_temperature'],
   number: ['set_value'],
   switch: ['turn_on', 'turn_off'],
   script: ['turn_on'],
