@@ -26,7 +26,7 @@ import Vergelijk from "./Vergelijk.jsx";
 
 const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht", "Inzicht"], ["huis", "Huis"]];
 const INZICHT = [["zon", "Zon"], ["zuinig", "Verbruik"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
-const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status" };
+const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status", herinneringen: "iPhone-lijst" };
 const RUST_MS = 90000; // wandstand: na 90 s zonder tik terug naar Dag
 
 const Tandwiel = () => <Icon size={21} d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5" />;

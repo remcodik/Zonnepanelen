@@ -296,3 +296,30 @@
 .vb-kost-as{display:grid;gap:5px;font-size:13px;text-align:center}
 .vb-kost-as b{display:block;color:var(--ink);font-weight:600;font-size:12px}
 .va-uitleg summary{min-height:32px;font-size:15px;font-weight:600;color:var(--grid);cursor:pointer}
+
+/* Herinneringen op Dag: één regel, uitgeklapt een paneel erboven */
+.hz-her{position:relative;grid-column:1/-1}
+.her-regel{width:100%;height:44px;border:0;background:none;color:#fff;padding:0;display:flex;align-items:center;gap:10px;font-size:14px;text-align:left;cursor:pointer}
+.her-regel span{flex:none;color:#B4BDDC;font-size:13px}
+.her-regel sup{font-size:11px;font-weight:600;margin-left:3px;line-height:0;color:#fff}
+.her-regel b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.her-regel i{flex:none;font-style:normal;color:#B4BDDC}
+.hz-her em{flex:none;font-style:normal;font-size:13px;font-weight:500;color:#D5DBF0;white-space:nowrap}
+.hz-her em.laat{color:#FFC75A}
+.her-paneel{bottom:100%;padding:6px 14px}
+.her-paneel ul{list-style:none;margin:0;padding:0;max-height:min(46dvh,420px);overflow-y:auto;overscroll-behavior:contain}
+.her-paneel li+li{border-top:1px solid #28315C}
+.her-paneel li button{width:100%;min-height:48px;padding:8px 0;border:0;background:none;color:#fff;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer}
+.her-paneel li i{flex:none;width:24px;height:24px;border-radius:12px;border:2px solid #5C6BB0;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700}
+.her-paneel li [aria-checked=true] i{background:#5FE0A0;border-color:#5FE0A0;color:#0B1224}
+.her-paneel li [aria-checked=true] b{text-decoration:line-through;color:#B4BDDC}
+.her-paneel li span{flex:1;min-width:0}
+.her-paneel li b{display:block;font-size:16px;line-height:21px;font-weight:500;overflow-wrap:anywhere}
+.her-paneel li small{display:block;font-size:13px;line-height:18px;color:#B4BDDC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.her-paneel p{margin:8px 0;font-size:14px;color:#B4BDDC}
+.ipad-hz .her-regel{font-size:17px}.ipad-hz .her-regel span{font-size:15px}.ipad-hz .hz-her em{font-size:15px}
+.ipad-hz .hz-her,.dwars .hz-her{grid-column:2}
+.ipad-hz .hz-onder:has(.hz-her) .hz-flow,.dwars .hz-onder:has(.hz-her) .hz-flow{grid-row:1/4}
+.ipad-hz .hz-onder:has(.hz-her){row-gap:6px;grid-template-rows:auto auto auto}
+.dwars .her-regel{height:32px}
+.dwars .her-paneel ul{max-height:52dvh}

@@ -7,6 +7,7 @@ import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
+import Herinneringen from "./Herinneringen.jsx";
 import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
@@ -183,6 +184,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
       </div>
 
       <div className="hz-onder">
+        <Herinneringen d={d} now={now} />
         <div className="hz-kort">
           <button onClick={() => go("nu", "alles")}>
             <span>Dak vandaag</span>
