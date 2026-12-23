@@ -59,8 +59,13 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return { states, devices: discoverDevices(list, wanted) };
+  return { states, devices: discoverDevices(list, wanted), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
 }
+
+// HA antwoordt wel, maar bijna leeg: net opgestart of koppelingen uitgevallen. Dan geen cijfers tonen
+// alsof ze gemeten zijn. Normaal heeft dit huis ~300 entiteiten.
+export const HA_MIN = 30;
+export const haLeegTekst = (n) => `Home Assistant start nog op of de koppelingen zijn uitgevallen: maar ${n} entiteiten. Even wachten, of in HA kijken bij Instellingen > Apparaten`;
 
 // Verbruik per apparaat, automatisch: alles in HA met een vermogenssensor (W/kW),
 // plus apparaten zonder meter waarvan de stand een redelijke schatting geeft
@@ -115,6 +120,7 @@ export async function callService(domain, service, entityIds, data = {}) {
     if (Array.isArray(data.rgb_color) && data.rgb_color.length === 3) clean.rgb_color = data.rgb_color.map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))));
     if (data.color_temp_kelvin != null) clean.color_temp_kelvin = Math.max(2000, Math.min(6500, Math.round(Number(data.color_temp_kelvin))));
   }
+  if (domain === 'media_player' && service === 'volume_mute') clean.is_volume_muted = Boolean(data.is_volume_muted);
   if (domain === 'climate' && service === 'set_temperature') {
     const t = Math.round(Number(data.temperature) * 2) / 2;
     if (!(t >= 16 && t <= 28)) throw new HttpError(400, 'Temperatuur 16 tot 28 graden');
