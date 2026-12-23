@@ -188,7 +188,7 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 
 ## Knoppen opgeruimd (23 dec, PR na 44)
 - Elke tab dezelfde opbouw: **Knoppen** bovenaan met "Wijzig ›" rechts (KnopRij), dan de inhoud, onderaan ingeklapte blokken (Uitklap). Dag is de uitzondering: hij scrolt niet, de knoppen staan onderaan met "Wijzig" als vijfde tegel.
-- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max: Dag/Auto/Huis 4, Licht 8, Acties 12. Scènes zijn knoppen `scene:<id>`.
+- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max 12 per scherm: de eerste 4 altijd in beeld, de rest achter "Meer knoppen" (op Dag een paneel boven de strook). In Knoppen indelen: "▼ Naar Meer" / "▲ Altijd in beeld". Scènes zijn knoppen `scene:<id>`.
 - Opslag `thuis:knoppen` v 2: `{ v: 2, knoppen, namen, schermen: { dag, licht, auto, huis, acties } }`. Oude opslag (pins, tabs, meer, ★-scènes) wordt bij lezen omgezet, niets gaat verloren.
 - Op zon / Goedkoopst zijn knoppen die alleen het laadadvies wijzigen (met uitleg). Nu vol en Verwarm staan niet meer dubbel in het laadadvies.
 - "Kies" op Licht heet "Alleen kiezen" (handje): selecteert een lamp zonder te schakelen en klapt "Eén lamp precies instellen" open.

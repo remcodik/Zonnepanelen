@@ -6,7 +6,7 @@ import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import Vaatwasser from "./Vaatwasser.jsx";
-import { useKnoppen, SCHERMEN, MAX } from "../knoppen.js";
+import { useKnoppen, SCHERMEN, MAX, ZICHTBAAR } from "../knoppen.js";
 import Uitklap from "./Uitklap.jsx";
 import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
 
@@ -108,34 +108,58 @@ const useAlles = (d, ctx) => {
 };
 const opScherm = (kn, all, t) => kn.schermen[t].map((id) => all.find((a) => a.id === id)).filter(Boolean);
 
-// Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig ›", daaronder tegels (4 per rij).
+// Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig ›", daaronder 4 tegels.
+// Heeft het scherm meer knoppen, dan klapt "Meer knoppen" de rest uit (zelfde tegels).
 export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen" }) {
   useRoomba(d.live);
   const { kn, all } = useAlles(d, ctx);
+  const [open, setOpen] = useState(false);
   const list = opScherm(kn, all, scherm);
+  const extra = list.slice(ZICHTBAAR);
+  const zicht = open ? list : list.slice(0, ZICHTBAAR);
   return (
     <section className="kr" aria-label={`${titel} op ${NAAM[scherm]}`}>
       <div className="hz-sh"><h2>{titel}</h2><button className="act-link" onClick={() => go("acties", `indelen-${scherm}`)}>Wijzig ›</button></div>
       <div className="act-grid">
-        {list.map((a) => <Tegel key={a.id} a={a} />)}
+        {zicht.map((a) => <Tegel key={a.id} a={a} />)}
         {!list.length && <button className="act-tile more" onClick={() => go("acties", `indelen-${scherm}`)}><span className="act-ic">+</span><span>Knop kiezen</span></button>}
       </div>
-      {list.some((a) => ADVIES.includes(a.id)) && <p className="mute kr-noot">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>}
+      {extra.length > 0 && <button className="kr-meer" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Minder knoppen ▴" : `Meer knoppen (${extra.length}) ▾`}</button>}
+      {zicht.some((a) => ADVIES.includes(a.id)) && <p className="mute kr-noot">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>}
     </section>
   );
 }
 
-// Strook op Dag: zelfde knoppen en vorm, met "Wijzig" als vijfde tegel (Dag scrolt niet, dus geen kop).
+// Strook op Dag: zelfde knoppen en vorm. Dag scrolt niet, dus de vijfde tegel is "Meer" (klapt de rest
+// over het scherm uit) of, zonder extra knoppen, "Wijzig".
 export function VasteActies({ d, go, ctx }) {
   useRoomba(d.live);
   const { kn, all } = useAlles(d, ctx);
+  const [open, setOpen] = useState(false);
+  const list = opScherm(kn, all, "dag");
+  const extra = list.slice(ZICHTBAAR);
   return (
-    <div className="act-strip" role="group" aria-label="Knoppen op Dag">
-      {opScherm(kn, all, "dag").map((a) => <Tegel key={a.id} a={a} />)}
-      <button className="act-tile more" onClick={() => go("acties", "indelen-dag")}>
-        <span className="act-ic"><Icon d={P.acties} size={18} /></span>
-        <span>Wijzig</span>
-      </button>
+    <div className="dag-knoppen">
+      {open && (
+        <div className="dag-meer" role="dialog" aria-label="Meer knoppen">
+          <div className="hz-sh"><h2>Meer knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-dag")}>Wijzig ›</button></div>
+          <div className="act-grid">{extra.map((a) => <Tegel key={a.id} a={{ ...a, run: () => { setOpen(false); a.run(); } }} />)}</div>
+        </div>
+      )}
+      <div className="act-strip" role="group" aria-label="Knoppen op Dag">
+        {list.slice(0, ZICHTBAAR).map((a) => <Tegel key={a.id} a={a} />)}
+        {extra.length ? (
+          <button className="act-tile more" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span className="act-ic">{open ? "✕" : `+${extra.length}`}</span>
+            <span>{open ? "Sluit" : "Meer"}</span>
+          </button>
+        ) : (
+          <button className="act-tile more" onClick={() => go("acties", "indelen-dag")}>
+            <span className="act-ic"><Icon d={P.acties} size={18} /></span>
+            <span>Wijzig</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -200,7 +224,10 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
     return <Editor d={d} k={edit} onCancel={() => setEdit(null)} onSave={(k) => { kn.saveKnop(k, scherm); setEdit(null); }} onDelete={edit.nieuw ? null : () => { kn.deleteKnop(edit.id); setEdit(null); }} />;
 
   const regel = (a, i) => (
-    <div key={a.id} className="ind-rij">
+    <div key={a.id}>
+    {i === 0 && <div className="ind-deel"><b>Altijd in beeld</b><span>eerste {ZICHTBAAR}</span></div>}
+    {i === ZICHTBAAR && <div className="ind-deel"><b>Achter "Meer knoppen"</b><span>klapt uit</span></div>}
+    <div className={`ind-rij${i >= ZICHTBAAR ? " in" : ""}`}>
       <span className="act-ic" style={{ color: a.c, background: `color-mix(in srgb,${a.c} 15%,transparent)` }}>{a.dot ? <i className="sc-dot groot" style={{ background: a.dot }} /> : <Icon d={a.icon} size={18} />}</span>
       {naam === a.id ? (
         <input className="kn-in kn-naam" autoFocus defaultValue={kn.namen[a.id] || ""} placeholder={a.standaard || a.t} maxLength={24} aria-label={`Naam van ${a.standaard || a.t}`}
@@ -216,10 +243,12 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
         <button aria-label={`Haal ${a.k || a.t} weg van ${NAAM[scherm]}`} onClick={() => kn.haalWeg(scherm, a.id)}>✕</button>
       </span>
     </div>
+    {op.length > ZICHTBAAR && <button className="ind-wissel" onClick={() => kn.zichtbaar(scherm, a.id, i >= ZICHTBAAR)}>{i >= ZICHTBAAR ? "▲ Altijd in beeld" : "▼ Naar Meer"}</button>}
+    </div>
   );
   return (
     <>
-      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 4px" }}>Hier beheer je alle knoppen. Kies een scherm: bovenaan staat wat erop staat, daaronder wat je kunt toevoegen.</p>
+      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 4px" }}>Hier beheer je alle knoppen. Kies een scherm: bovenaan staat wat erop staat, daaronder wat je kunt toevoegen. De eerste {ZICHTBAAR} staan altijd in beeld, de rest klapt uit met "Meer knoppen".</p>
       <div className="seg hz-seg ind-seg" role="radiogroup" aria-label="Scherm">
         {SCHERMEN.map(([t, l]) => <button key={t} aria-pressed={t === scherm} onClick={() => kies(t)}>{l}<small>{kn.schermen[t].length}/{MAX[t]}</small></button>)}
       </div>

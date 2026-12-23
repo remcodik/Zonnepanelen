@@ -10,7 +10,7 @@ export const STEP_RE = /^(scene:[\w-]{1,40}|lampen-uit|tv-aan|tv-uit|roomba-star
 const ID = (s, f) => String(s || '').replace(/[^\w-]/g, '').slice(0, 40) || f;
 // Plek op een scherm: actie-id of scene:<id>.
 const PLEK = (s) => String(s || '').replace(/[^\w:-]/g, '').slice(0, 48);
-const MAX = { dag: 4, licht: 8, auto: 4, huis: 4, acties: 12 };
+const MAX = { dag: 12, licht: 12, auto: 12, huis: 12, acties: 12 }; // eerste 4 in beeld, rest achter Meer
 
 export function cleanKnoppen(body) {
   const list = Array.isArray(body?.knoppen) ? body.knoppen : [];

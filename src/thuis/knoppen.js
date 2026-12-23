@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api.js";
 
 const KEY = "thuis:knoppen";
-// Schermen met een knoppenrij, met het maximum aantal knoppen (Dag, Auto, Huis één rij van 4).
-export const SCHERMEN = [["dag", "Dag", 4], ["licht", "Licht", 8], ["auto", "Auto", 4], ["huis", "Huis", 4], ["acties", "Acties", 12]];
+// Schermen met een knoppenrij. Per scherm max. 12 knoppen: de eerste 4 staan altijd in beeld,
+// de rest zit achter "Meer" (uitklappen). Volgorde in de lijst = volgorde op het scherm.
+export const ZICHTBAAR = 4;
+export const SCHERMEN = [["dag", "Dag", 12], ["licht", "Licht", 12], ["auto", "Auto", 12], ["huis", "Huis", 12], ["acties", "Acties", 12]];
 export const MAX = Object.fromEntries(SCHERMEN.map(([t, , n]) => [t, n]));
 export const MAX_PIN = MAX.dag;
 const STANDAARD = {
@@ -79,6 +81,13 @@ export function useKnoppen(scenes = []) {
     vol: (t) => lijst[t].length >= MAX[t],
     voegToe: (t, id) => lijst[t].length < MAX[t] && !lijst[t].includes(id) && zetLijst(t, [...lijst[t], id]),
     haalWeg: (t, id) => zetLijst(t, lijst[t].filter((x) => x !== id)),
+    // Naar het zichtbare deel (laatste plek in beeld) of bovenaan het ingeklapte deel.
+    // Omdat de volgorde telt, schuift er dan één knop de andere kant op.
+    zichtbaar: (t, id, aan) => {
+      const l = lijst[t].filter((x) => x !== id);
+      l.splice(Math.min(aan ? ZICHTBAAR - 1 : ZICHTBAAR, l.length), 0, id);
+      zetLijst(t, l);
+    },
     schuif: (t, id, dir) => {
       const l = [...lijst[t]], i = l.indexOf(id), j = i + dir;
       if (i < 0 || j < 0 || j >= l.length) return;

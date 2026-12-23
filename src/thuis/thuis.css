@@ -242,3 +242,14 @@ button.nk-li{cursor:pointer}
 .ind-rij .kn-naam{flex:1}
 .hz-actieknop{width:auto!important;padding:0 12px!important;gap:5px;display:inline-flex!important;align-items:center;font:inherit;font-size:14px;font-weight:600;border-radius:20px!important}
 .act-ic .sc-dot.groot{width:16px;height:16px;border-radius:8px}
+/* Meer knoppen: uitklappen onder de rij; op Dag als paneel boven de strook */
+.kr-meer{border:0;background:none;color:var(--grid);font:inherit;font-size:14px;font-weight:600;padding:8px 0 2px;cursor:pointer}
+.dag-knoppen{position:relative}
+.dag-meer{position:absolute;left:0;right:0;bottom:calc(100% + 8px);background:#141A38;border:1px solid #2C3670;border-radius:20px;padding:12px 12px 8px;box-shadow:0 -12px 40px rgba(0,0,0,.55);z-index:5;color:#fff}
+.dag-meer .hz-sh{margin-bottom:4px}.dag-meer h2{font-size:16px;margin:0}
+.dag-meer .act-tile{background:#222A50;border:2px solid transparent;color:#fff;min-height:64px;justify-content:center;font-size:12px}
+.dag-meer .act-tile .act-ic{background:none}
+.ind-deel{display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.ind-deel b{font-weight:700}
+.ind-rij.in{opacity:.85;border:1px dashed var(--line);background:none}
+.ind-wissel{border:0;background:none;color:var(--grid);font:inherit;font-size:12.5px;font-weight:600;padding:0 0 4px 50px;cursor:pointer}
