@@ -22,14 +22,6 @@ export const DEMO_LAMPS = {
   staand: { on: true, bri: 45, c: "#FF9A3D" },
 };
 
-// Wat een scène doet in demo-modus (live gaat dit via HA-scènes).
-export const DEMO_SCENES = {
-  avond: (id) => ({ ...DEMO_LAMPS[id] }),
-  film: (id) => ({ on: id === "spots_c" || id === "staand", bri: id === "spots_c" ? 20 : 25, c: id === "spots_c" ? "#7C6BFF" : "#FF9A3D" }),
-  helder: () => ({ on: true, bri: 100, c: "#FFF1DE" }),
-  nacht: (id) => ({ on: id === "gang" || id === "voordeur", bri: id === "gang" ? 8 : 30, c: "#FF9A5C" }),
-};
-
 export const DEMO_CAR = { soc: 38, target: 80, range: 150, plugged: true, climate: false, charging: false, chargeState: "ready_for_charging", unlocked: false, doorsOpen: false, windowsOpen: false, mileage: 18420, home: true, kwhNeeded: 32 };
 
 export const DEMO_DAILY = {

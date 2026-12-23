@@ -62,12 +62,20 @@ export const LAMPS = [
   { id: 'staand', name: 'Staande lamp', room: 'Woonkamer', x: 10.0, y: 89.3, type: 'color', entities: ['light.woonkamer_staande_lamp'] },
 ];
 
-// Hue-scènes in HA heten scene.<ruimte>_<naam>. [Gok] tot HA draait.
+// Vaste scènes: de app schakelt de lampen zelf, in HA is er niets voor nodig.
+// lampen = stand per lamp-id, blijf = niet aanraken, alle andere lampen gaan naar `rest`.
+// Kan een lamp geen kleur of wittint, dan gebruikt hij alleen de helderheid.
+const BUITEN = ['achter_l', 'achter_r', 'voordeur'];
 export const SCENES = [
-  { id: 'avond', label: 'Avond', dot: '#FFB866', entity: 'scene.thuis_avond' },
-  { id: 'film', label: 'Film', dot: '#9B7BFF', entity: 'scene.thuis_film' },
-  { id: 'helder', label: 'Helder', dot: '#EAF2FF', entity: 'scene.thuis_helder' },
-  { id: 'nacht', label: 'Nacht', dot: '#FF8A5C', entity: 'scene.thuis_nacht' },
+  { id: 'avond', label: 'Avond', dot: '#FFB866', blijf: ['achter_l', 'achter_r'], rest: { on: false }, lampen: {
+    eettafel: { on: true, bri: 70 }, boog: { on: true, bri: 70 }, keuken: { on: true }, spots_w: { on: true, bri: 35 },
+    spots_c: { on: true, bri: 30, c: '#9B7BFF' }, voordeur: { on: true, bri: 50, kelvin: 2700 },
+    go: { on: true, bri: 45, c: '#FF9A3D' }, bol: { on: true, bri: 45, c: '#FF9A3D' }, staand: { on: true, bri: 45, c: '#FF9A3D' } } },
+  { id: 'film', label: 'Film', dot: '#9B7BFF', blijf: BUITEN, rest: { on: false }, lampen: {
+    spots_c: { on: true, bri: 20, c: '#7C6BFF' }, staand: { on: true, bri: 25, c: '#FF9A3D' } } },
+  { id: 'helder', label: 'Helder', dot: '#EAF2FF', blijf: BUITEN, rest: { on: true, bri: 100, kelvin: 4000 }, lampen: {} },
+  { id: 'nacht', label: 'Nacht', dot: '#FF8A5C', blijf: [], rest: { on: false }, lampen: {
+    gang: { on: true, bri: 8 }, voordeur: { on: true, bri: 30, kelvin: 2200 } } },
 ];
 
 export const DEVICES = {
@@ -156,7 +164,6 @@ export const RULES = [
 // Acties die de app via HA mag uitvoeren (domein -> toegestane services).
 export const ALLOWED_SERVICES = {
   light: ['turn_on', 'turn_off', 'toggle'],
-  scene: ['turn_on'],
   automation: ['turn_on', 'turn_off'],
   vacuum: ['start', 'return_to_base', 'stop'],
   media_player: ['turn_on', 'turn_off'],
@@ -169,13 +176,11 @@ export const ALLOWED_SERVICES = {
 export function allEntities() {
   const out = new Set([...Object.values(POWER), ...Object.values(METER)]);
   for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
-  for (const s of SCENES) out.add(s.entity);
   out.add(DEVICES.presence);
   for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
-  out.add('script.alles_uit');
   return out;
 }
 
@@ -188,8 +193,7 @@ export function sourceGroups() {
       { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' },
       { e: METER.import, t: 'Teller afname (kWh)' }, { e: METER.export, t: 'Teller teruglevering (kWh)' }] },
     { key: 'lampen', label: 'Lampen (Hue)', how: 'In HA: Philips Hue-integratie, knop op de Bridge indrukken.', items: [
-      ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name }))),
-      ...SCENES.map((s) => ({ e: s.entity, t: `Scène ${s.label}` })), { e: 'script.alles_uit', t: 'Script alles uit' }] },
+      ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name })))] },
     { key: 'skoda', label: 'Škoda', how: 'In HA: integratie "Škoda" (HA 2026.11+), API-sleutel uit MyŠkoda > Profiel > Smart Home + VIN.', items: Object.entries(DEVICES.skoda).map(([k, e]) => ({ e, t: SKODA_NL[k] || k })) },
     { key: 'laadpaal', label: 'Laadpaal (Alfen via Modbus)', how: 'Modbus TCP op de Alfen aan (installateur/E-Flux), dan Modbus-config in HA. Pas daarna stuurt het laadplan de paal echt.', items: [{ e: POWER.auto, t: 'Laadpaal vermogen' }] },
     { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, Home Connect (Siemens vaatwasser en kookplaat).', items: [

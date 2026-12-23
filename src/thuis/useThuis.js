@@ -5,9 +5,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, haService } from "./api.js";
 import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } from "../../api/_lib/thuis-config.js";
-import { DEMO_LAMPS, DEMO_SCENES, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
+import { DEMO_LAMPS, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
-import { useScenes } from "./scenes.js";
+import { useScenes, sceneTargets } from "./scenes.js";
 import { lampCaps } from "./caps.js";
 
 // Per entity: wat de lamp kan (live modes, anders type van de lamp).
@@ -286,7 +286,7 @@ export function useThuis() {
       });
       try {
         const fitted = Object.fromEntries(Object.entries(norm).map(([e, v]) => [e, fitCaps(e, v, ent[e])]));
-        for (const [svc, ents, data] of batchCalls(fitted)) await haService("light", svc, ents, data);
+        await Promise.all(batchCalls(fitted).map(([svc, ents, data]) => haService("light", svc, ents, data)));
       } catch (e) {
         say(`${label || "Lampen"}: ${e.message}`);
         loadHa();
@@ -316,27 +316,15 @@ export function useThuis() {
     [applyTargets],
   );
 
-  // Vaste scènes (HA-scènes) en eigen scènes (opgeslagen per entity).
+  // Vaste scènes (thuis-config.js) en eigen scènes (opgeslagen per entity): de app zet zelf de lampen.
   const runScene = useCallback(
-    async (sceneId) => {
+    (sceneId) => {
       const custom = customScenes.find((x) => x.id === sceneId);
       if (custom) return applyTargets(custom.lights, custom.label);
-      if (!live) {
-        setDemoEnt((d) => {
-          const n = { ...d };
-          for (const l of LAMPS) for (const e of l.entities) n[e] = { ...n[e], kelvin: null, ...DEMO_SCENES[sceneId](l.id), off: n[e].off };
-          return n;
-        });
-        return;
-      }
-      try {
-        await haService("scene", "turn_on", SCENES.find((s) => s.id === sceneId).entity);
-        setTimeout(loadHa, 800);
-      } catch (e) {
-        say(e.message);
-      }
+      const scene = SCENES.find((s) => s.id === sceneId);
+      return applyTargets(sceneTargets(scene, ent), scene.label);
     },
-    [live, say, loadHa, applyTargets, customScenes],
+    [applyTargets, customScenes, ent],
   );
 
   // Huidige stand vastleggen als eigen scène.
