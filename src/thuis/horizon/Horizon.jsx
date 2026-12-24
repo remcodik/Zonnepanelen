@@ -94,7 +94,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   }
 
   const beurt = scherm === "huis" && route.sub === "beurten";
-  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? "Beurten" : "Huis", recepten: receptNaam(route.sub), acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
+  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? "Meten" : "Huis", recepten: receptNaam(route.sub), acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
   const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : beurt ? naar("huis") : scherm === "recepten" ? naar(...(receptNaam(route.sub) === "Recepten" ? ["huis"] : ["recepten"])) : null;

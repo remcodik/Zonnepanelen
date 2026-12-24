@@ -1,15 +1,18 @@
-// Beurten van vaatwasser en wasmachine: noteren, ophalen, kosten. Het rekenwerk staat in
+// Beurten van vaatwasser, wasmachine en oven, plus korte proeven: noteren, ophalen, kosten. Het rekenwerk staat in
 // api/_lib/beurten.js. Eén gedeelde stand, zodat de knoppen en het scherm hetzelfde laten zien.
 import { useEffect, useState } from "react";
 import { getJson, postJson, delJson } from "./api.js";
 import { nlDate, time } from "./format.js";
 import { tariffFor, zonWaarde } from "../calc.js";
-import { APPARATEN as SPEC, meetBeurt, MIN, STAP, RAND } from "../../api/_lib/beurten.js";
+import { APPARATEN as SPEC, meetBeurt, meetVrij, MIN, STAP, RAND, VRIJ } from "../../api/_lib/beurten.js";
 
 export const APPARATEN = {
   vaat: { ...SPEC.vaat, kleur: "var(--gas)", kort: "vaatwas" },
   was: { ...SPEC.was, kleur: "var(--grid)", kort: "was" },
+  oven: { ...SPEC.oven, kleur: "var(--sunf)", kort: "oven" },
 };
+// Ook voor een vrije meetproef: die heeft een eigen naam.
+export const soort = (b) => APPARATEN[b.app] || { naam: b.naam, kleur: "var(--car)", kort: b.naam };
 const PAD = "/api/thuis/beurten";
 
 let stand = { beurten: null, demo: false, fout: null };
@@ -18,7 +21,7 @@ const zet = (n) => { stand = { ...stand, ...n }; subs.forEach((f) => f(stand)); 
 const sorteer = (l) => [...l].sort((a, b) => b.start - a.start);
 
 // ---- Voorbeeld zonder Home Assistant: nagebootste meter, echte berekening ----
-const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]] };
+const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]], oven: [[0, 10, 2500], [10, 60, 900]] };
 function demoMeet(b, now) {
   const punten = [];
   for (let t = Math.floor((b.start - RAND) / STAP) * STAP; t < Math.min(now, b.eind + RAND + STAP); t += STAP) {
@@ -29,12 +32,22 @@ function demoMeet(b, now) {
   }
   return meetBeurt(punten, b, [], now);
 }
+function demoVrij(b, now, alle) {
+  if (b.open || now < b.eind + VRIJ.na) return null;
+  const van = Math.floor((b.start - VRIJ.rand) / VRIJ.stap) * VRIJ.stap, raster = [], w = b.w ?? 60;
+  for (let t = van; t < b.eind + VRIJ.rand; t += VRIJ.stap) {
+    const in_ = t >= b.start && t < b.eind;
+    raster.push(330 + 14 * Math.sin(t / 9e4) + 8 * Math.sin(t / 1.7e4) + (in_ !== Boolean(b.om) ? w : 0));
+  }
+  return meetVrij(raster, van, b, { andere: alle.filter((x) => x.app === "vrij" && x.id !== b.id) }, now);
+}
 function voorbeeld(now) {
   const op = (dagen, uur, min) => { const x = new Date(now - dagen * 86400000); x.setHours(uur, min, 0, 0); return x.getTime(); };
-  return [["was", 1, 10, 5, 1.05], ["vaat", 1, 20, 15, 1], ["vaat", 3, 19, 40, 1.06], ["was", 4, 9, 30, 0.7], ["vaat", 5, 17, 50, 1, true], ["vaat", 7, 20, 30, 0.95]]
-    .map(([app, d, u, m, f, kook], i) => { const start = op(d, u, m); return { id: `v${i}`, app, start, eind: start + SPEC[app].duur * MIN, f, kook }; });
+  return [["was", 1, 10, 5, 1.05], ["vaat", 1, 20, 15, 1], ["vaat", 3, 19, 40, 1.06], ["oven", 2, 17, 30, 1], ["was", 4, 9, 30, 0.7], ["vaat", 5, 17, 50, 1, true], ["vaat", 7, 20, 30, 0.95]]
+    .map(([app, d, u, m, f, kook], i) => { const start = op(d, u, m); return { id: `v${i}`, app, start, eind: start + SPEC[app].duur * MIN, f, kook }; })
+    .concat([["Koelkast", 1, 14, 10, 85, true], ["Leeslamp", 2, 20, 45, 8], ["Tv", 2, 21, 30, 104, false, 2], ["Tv", 2, 21, 35, 97, false, 2], ["Tv", 2, 21, 40, 101, false, 2]].map(([naam, d, u, m, w, om, duur = 15], i) => { const start = op(d, u, m); return { id: `p${i}`, app: "vrij", naam, om: Boolean(om), start, eind: start + duur * MIN, w }; }));
 }
-const demoLijst = (l, now = Date.now()) => sorteer(l).map((b) => ({ ...b, uit: demoMeet(b, now) }));
+const demoLijst = (l, now = Date.now()) => sorteer(l).map((b) => ({ ...b, uit: b.app === "vrij" ? demoVrij(b, now, l) : demoMeet(b, now) }));
 
 let bezig = false;
 async function laad() {
@@ -50,10 +63,10 @@ async function laad() {
 
 export async function bewaar(b) {
   if (stand.demo) {
-    if (stand.beurten.some((x) => x.id !== b.id && x.app === b.app && x.start < b.eind && x.eind > b.start)) throw new Error(`${SPEC[b.app].naam} staat in die tijd al genoteerd`);
+    if (stand.beurten.some((x) => x.id !== b.id && x.app === b.app && x.start < b.eind && (x.open || x.eind > b.start))) throw new Error(`${SPEC[b.app]?.naam || "Een andere meetproef"} staat in die tijd al genoteerd`);
     return zet({ beurten: demoLijst([...stand.beurten.filter((x) => x.id !== b.id), { ...b, id: b.id || `d${Date.now()}` }]) });
   }
-  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind });
+  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind, naam: b.naam, om: b.om, open: b.open });
   zet({ beurten: sorteer([...(stand.beurten || []).filter((x) => x.id !== beurt.id), { ...beurt, uit: null }]) });
   laad();
 }
@@ -62,24 +75,30 @@ export async function verwijder(id) {
   zet({ beurten: stand.beurten.filter((x) => x.id !== id) });
 }
 
+// Een meetproef loopt door tot Remco zegt dat het apparaat weer terug is.
+export const loopt = (b, now = Date.now()) => Boolean(b.open) || b.eind > now;
 // Loopt nu, of staat klaar om later te starten.
-export const lopend = (app, now = Date.now()) => (stand.beurten || []).find((b) => b.app === app && b.eind > now) || null;
+export const lopend = (app, now = Date.now()) => (stand.beurten || []).find((b) => b.app === app && loopt(b, now)) || null;
 // Hoe lang duurde hij de vorige keer? Dat is de beste gok voor nu.
 export const duurVan = (app) => {
   const b = (stand.beurten || []).find((x) => x.app === app && x.eind - x.start >= 30 * MIN); // korter was een vergissing
   return b ? Math.round((b.eind - b.start) / MIN / 5) * 5 : SPEC[app].duur;
 };
 export const begin = (app) => { const start = Date.now(); return bewaar({ app, start, eind: start + duurVan(app) * MIN }); };
-export const klaarNu = (b) => bewaar({ ...b, eind: Math.max(Date.now(), b.start + 5 * MIN) });
+export const beginProef = (naam, om, duur) => { const start = Date.now(); return bewaar({ app: "vrij", naam, om, open: true, start, eind: start + duur * MIN }); };
+export async function klaarNu(b) {
+  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + (b.app === "vrij" ? VRIJ.kort : 5) * MIN) });
+  if (b.app === "vrij") setTimeout(laad, VRIJ.na + 20000); // uitkomst meteen tonen als het scherm open blijft
+}
 
 // Knop voor de knoppenrijen: noteert alleen, zet het apparaat zelf niet aan.
 export function beurtKnop(app, say) {
-  const a = APPARATEN[app], l = lopend(app), loopt = l && l.start <= Date.now();
+  const a = APPARATEN[app], l = lopend(app), aan = l && l.start <= Date.now();
   const doe = (p, tekst) => p.then(() => say(tekst)).catch((e) => say(e.message));
   return {
-    k: loopt ? `${a.kort === "was" ? "Was" : "Vaatwas"} klaar` : `Meet ${a.kort}`, t: `${a.naam} meten`, on: Boolean(loopt),
-    s: l ? (loopt ? `Loopt sinds ${time(l.start)}. Tik als hij klaar is` : `Begint om ${time(l.start)}`) : "Tik als je hem aanzet. De app schat het verbruik",
-    run: () => (loopt ? doe(klaarNu(l), `${a.naam} klaar. De schatting komt over ruim een uur`)
+    k: aan ? `${a.kort[0].toUpperCase()}${a.kort.slice(1)} klaar` : `Meet ${a.kort}`, t: `${a.naam} meten`, on: Boolean(aan),
+    s: l ? (aan ? `Loopt sinds ${time(l.start)}. Tik als hij klaar is` : `Begint om ${time(l.start)}`) : "Tik als je hem aanzet. De app schat het verbruik",
+    run: () => (aan ? doe(klaarNu(l), `${a.naam} klaar. De schatting komt over ruim een uur`)
       : l ? say(`${a.naam} staat genoteerd voor ${time(l.start)}`)
       : doe(begin(app), `${a.naam} genoteerd om ${time(Date.now())}`)),
   };

@@ -389,10 +389,10 @@ button.rc-ing{cursor:pointer}
 .bt{display:flex;flex-direction:column;gap:14px;max-width:620px}
 .bt>section:not(.card){display:flex;flex-direction:column;gap:14px}
 .rc-rij .bt-ic{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#2DD4BF;color:#0F1430}
-.bt-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.bt-start button{min-height:112px;border:0;border-radius:20px;background:color-mix(in srgb,var(--bc) 18%,var(--bg));color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:14px 16px;text-align:left;cursor:pointer}
+.bt-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}
+.bt-start button{min-height:112px;border:0;border-radius:20px;background:color-mix(in srgb,var(--bc) 18%,var(--bg));color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:14px 12px;text-align:left;cursor:pointer}
 .bt-start svg{color:var(--bc);margin-bottom:6px}
-.bt-start b{font-size:18px;line-height:23px;font-weight:650}
+.bt-start b{font-size:16px;line-height:23px;font-weight:650}
 .bt-start small,.bt-kop small{font-size:14px;line-height:19px;color:var(--mute);font-weight:500}
 .bt-eerder{min-height:44px;align-self:flex-start;color:var(--grid);font-size:15px;font-weight:600}
 .bt-loopt{border-radius:20px;background:color-mix(in srgb,var(--bc) 12%,var(--bg));padding:14px 16px;display:flex;flex-direction:column;gap:12px}
@@ -425,3 +425,7 @@ button.bt-kop{padding:12px 0;min-height:60px;cursor:pointer}
 .bt-as span{position:absolute;transform:translateX(-50%)}
 .bt-beeld figcaption{display:flex;gap:14px;color:var(--mute)}
 .bt-beeld figcaption i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.bt-tijd.een{grid-template-columns:minmax(0,1fr)}
+.bt-links{display:flex;flex-direction:column}
+.bt-form h3{margin:0}
+.va-rij span small.bt-n{padding-left:0}
