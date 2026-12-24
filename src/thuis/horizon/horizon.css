@@ -340,6 +340,7 @@
 .rc-naam{font-size:27px;line-height:32px;font-weight:600;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
 .rc-zin{font-size:16px;line-height:23px}
 .rc-fout{font-size:16px;line-height:23px;color:var(--bad);font-weight:600}
+.rc .rc-bron{align-self:flex-start;text-decoration:none}
 .rc label:not(.rc-kop){display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mute)}
 .rc input,.rc textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--bar);border-radius:14px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:16px;font-weight:500;line-height:22px;padding:11px 14px;-webkit-appearance:none;appearance:none}
 .rc textarea{resize:vertical;display:block}

@@ -29,6 +29,12 @@ function VoegToe({ label, hint, voeg }) {
   );
 }
 
+// Naar de post of pagina zelf. Een Instagram-link opent op de iPhone de Instagram-app, als die erop staat.
+function NaarBron({ link }) {
+  if (!/^https?:\/\//i.test(link || "")) return null;
+  return <a className="pill rc-bron" href={link} target="_blank" rel="noreferrer">{isInsta(link) ? "Open in Instagram ›" : "Open het origineel ›"}</a>;
+}
+
 // Bord in kleur van de tags: herkenbaar zonder foto (Instagram geeft de foto niet mee).
 const BORD = [["Vis", "#F07F5A"], ["Kip", "#E0A860"], ["Vlees", "#A9503A"], ["Nagerecht", "#A9744F"], ["Vega", "#4C9A57"]];
 function Bord({ tags }) {
@@ -91,6 +97,7 @@ function Recept({ d, r, rc, go }) {
   return (
     <div className="rc">
       <h2 className="rc-naam">{r.naam}</h2>
+      <NaarBron link={r.link} />
       {r.tags.length > 0 && <Chips label="Tags, tik om te filteren" tags={r.tags} aan={[]} tik={(t) => { sessionStorage.setItem("thuis:recepttag", t); go("recepten"); }} />}
       <section>
         <div className="rc-kop"><h3>Ingrediënten</h3>
@@ -114,7 +121,6 @@ function Recept({ d, r, rc, go }) {
         {r.stap.length ? <ol className="rc-stap">{r.stap.map((s, i) => <li key={i}>{s}</li>)}</ol> : <p className="note">Nog geen stappen. Voeg ze toe via Wijzig recept{r.link ? ", of kijk in de video" : ""}.</p>}
       </section>
       <section className="rc-knoppen">
-        {r.link && <a className="pill" href={r.link} target="_blank" rel="noreferrer">{r.link.includes("instagram.com") ? "Bekijk op Instagram" : "Bekijk het origineel"}</a>}
         <button className="pill" onClick={() => go("recepten", `wijzig-${r.id}`)}>Wijzig recept</button>
         {!weg ? <button className="act-link" onClick={() => setWeg(true)}>Verwijder recept</button>
           : <span className="rc-weg"><button className="pill" onClick={() => setWeg(false)}>Toch houden</button><button className="pill fout" disabled={bezig} onClick={() => probeer(() => rc.verwijder(r.id), "Recept verwijderd").then((ok) => ok && location.replace("#recepten"))}>Ja, verwijder</button></span>}
@@ -170,6 +176,7 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
       <label>Bereiding, één stap per regel<textarea rows="6" value={stap} onChange={(e) => setStap(e.target.value)} /></label>
       <label>Mijn opmerkingen<textarea rows="3" value={r.notitie} onChange={(e) => zet({ notitie: e.target.value })} placeholder="Bijv. minder zout, kinderen vonden dit lekker" /></label>
       <label>Link<input inputMode="url" autoCapitalize="none" value={r.link} onChange={(e) => zet({ link: e.target.value })} placeholder="https://www.instagram.com/…" /></label>
+      <NaarBron link={r.link} />
       <button className="rc-groot" disabled={bezig} onClick={bewaar}>{bezig ? "Bewaren…" : "Bewaar recept"}</button>
       {onTerug && <button className="act-link" onClick={onTerug}>‹ Terug</button>}
     </div>
@@ -218,6 +225,7 @@ function Nieuw({ d, rc, id, go }) {
     <div className="rc">
       <p className="rc-zin">{id && !tekst && isInsta(link) ? "De link is binnen. Deel nu een schermafdruk van de tekst, of plak de tekst hieronder." : "Plak de link van een receptensite, of de tekst onder een Instagram-post. De app haalt er de ingrediënten en stappen uit."}</p>
       <label>Link<input inputMode="url" autoCapitalize="none" value={link} onPaste={plak} onChange={(e) => wijzig(tekst, e.target.value)} placeholder="https://…" /></label>
+      <NaarBron link={adres} />
       {fout && <p className="rc-fout" role="alert">{fout}</p>}
       <label>Tekst van het recept<textarea rows="11" value={tekst} onPaste={plak} onChange={(e) => wijzig(e.target.value, link)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
       {gelezen && !bezig && <p className="note" role="status">Tot nu toe gevonden: {gelezen.ing.length} {gelezen.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {gelezen.stap.length} {gelezen.stap.length === 1 ? "stap" : "stappen"}. Ontbreekt er iets, plak het er dan onder.</p>}
@@ -230,12 +238,12 @@ function Nieuw({ d, rc, id, go }) {
 }
 
 const promptLink = (url) => `Maak een opdracht met de naam Bewaar recept.
-1. De opdracht staat in het deelblad en ontvangt URL's en tekst.
+1. Zet "Toon in deelpaneel" aan. De opdracht ontvangt alleen URL's en tekst uit het deelpaneel. Als er geen invoer is: gebruik het klembord.
 2. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "link" dat de opdrachtinvoer bevat:
 ${url}
 3. Haal uit het antwoord de waarde van "melding" en toon die als melding.`;
 const promptTekst = (url) => `Maak een opdracht met de naam Recept tekst.
-1. De opdracht staat in het deelblad en ontvangt afbeeldingen.
+1. Zet "Toon in deelpaneel" aan. De opdracht ontvangt alleen afbeeldingen uit het deelpaneel. Als er geen invoer is: vraag om foto's.
 2. Haal de tekst uit elke afbeelding en voeg alles samen tot één tekst.
 3. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "tekst" dat die tekst bevat:
 ${url}
@@ -244,6 +252,8 @@ ${url}
 const DELEN = [
   ["Kopieer prompt 1 en open Opdrachten", "Maak een nieuwe opdracht en plak de prompt bij Beschrijf een opdracht."],
   ["Doe hetzelfde met prompt 2", "Je hebt nu Bewaar recept (voor de post) en Recept tekst (voor de schermafdruk)."],
+  ["Kijk of ze in het deelmenu staan", "Staat er bovenaan in een opdracht \"uit Nergens\"? Tik daarop en zet Toon in deelpaneel (of deelblad) aan. Zonder dat zie je de opdracht niet in Instagram."],
+  ["Kijk de verzending na", "Tik op het pijltje bij Haal inhoud van. De methode is POST en de hoofdtekst JSON, met één tekstveld: link bij Bewaar recept, tekst bij Recept tekst."],
   ["Probeer het in Instagram", "Tik bij een recept op Deel, dan Delen via, en kies Bewaar recept."],
   ["Deel daarna de tekst", "Klap de tekst onder de post helemaal open, maak een schermafdruk en deel die met Recept tekst. Past het niet op één scherm? Deel meerdere schermafdrukken tegelijk vanuit Foto's."],
 ];
@@ -264,6 +274,7 @@ function Instellen({ d, rc }) {
           <button className="pill" onClick={() => kopieer(promptLink(rc.deelUrl), "Prompt 1")}>Kopieer prompt 1: Bewaar recept</button>
           <button className="pill" onClick={() => kopieer(promptTekst(rc.deelUrl), "Prompt 2")}>Kopieer prompt 2: Recept tekst</button>
         </> : <p className="note">{rc.fout || "Laden…"}</p>}
+        {rc.recepten && <p className={rc.laatst && !rc.laatst.ok ? "rc-fout" : "note"}>{rc.laatst ? `Laatst van je iPhone, ${new Date(rc.laatst.at).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })}: ${rc.laatst.melding}` : "Er is nog niets van je iPhone binnengekomen."}</p>}
         <p className="note">In de prompts staat je eigen sleutel. Die kan alleen iets toevoegen, niet je recepten lezen. Deel de prompts met niemand.</p>
       </section>
       <section>
