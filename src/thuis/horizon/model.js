@@ -91,7 +91,7 @@ export function buildDay(d, ctx, log, offset, now) {
 
   // Laadplan: per uurslot het vermogen en hoe lang.
   const laad = (ctx?.plan?.active || []).filter((s) => s.date === date).map((s) => {
-    const p = s.sun > 0 ? Math.max(CAR.minKw, (s.sun + s.grid) / s.frac) : CAR.maxKw;
+    const p = s.sun > 0 ? Math.max(Math.min(CAR.minKw, ctx.plan.maxKw), (s.sun + s.grid) / s.frac) : ctx.plan.maxKw;
     const van = s.hour + (1 - s.frac) * (s.ts <= now ? 1 : 0);
     return { van, tot: Math.min(s.hour + 1, van + (s.sun + s.grid) / p), p };
   });

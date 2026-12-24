@@ -8,7 +8,7 @@ import { monthRange, prevMonth, nlParts } from './nltime.js';
 
 const HOUR = 3600000;
 const GAS_KEY = 'thuis:gasmeter';
-const VELDEN = ['imp', 'exp', 'zonW', 'netW', 'netMax', 'autoW', 'socMin', 'socMax', 'gas'];
+const VELDEN = ['imp', 'exp', 'zonW', 'netW', 'netMax', 'autoW', 'socMin', 'socMax', 'gas', 'laadW']; // nieuwe velden achteraan: oude uren blijven leesbaar
 const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : null);
 const teller = (max) => (r) => (r.change >= 0 && r.change <= max ? r3(r.change) : null); // reset of rare sprong telt niet
 
@@ -37,7 +37,7 @@ export async function haUren(n, now) {
     let gas = null, st = null;
     try {
       gas = await gasMeter();
-      const ids = [METER.import, METER.export, POWER.zon, POWER.net, POWER.auto, k.soc, ...(gas ? [gas] : [])];
+      const ids = [METER.import, METER.export, POWER.zon, POWER.net, POWER.auto, k.soc, k.power, ...(gas ? [gas] : [])];
       st = await haStatistics(ids, monthRange(oud[0])[0], now, { type: ['change', 'mean', 'min', 'max'], units: { energy: 'kWh', power: 'W', volume: 'm³' } });
     } catch (err) {
       if (!cache.some((c) => Object.keys(c?.uren || {}).length)) throw err;
@@ -58,6 +58,7 @@ export async function haUren(n, now) {
     zet(POWER.auto, 'autoW', (r) => r3(r.mean));
     zet(k.soc, 'socMin', (r) => r3(r.min));
     zet(k.soc, 'socMax', (r) => r3(r.max));
+    zet(k.power, 'laadW', (r) => r3(r.mean));
     if (gas) zet(gas, 'gas', teller(20));
     await Promise.all(oud.map(async (ym) => {
       const [a, b] = monthRange(ym), i = maanden.indexOf(ym);

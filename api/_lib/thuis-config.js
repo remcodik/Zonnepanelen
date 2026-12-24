@@ -88,6 +88,7 @@ export const DEVICES = {
   skoda: {
     soc: 'sensor.skoda_battery_state_of_charge', range: 'sensor.skoda_electric_range',
     plug: 'binary_sensor.skoda_charging_cable', chargeState: 'sensor.skoda_charging_state',
+    power: 'sensor.skoda_charging_power', // laadvermogen in kW, elke 5 min
     climate: 'climate.skoda_air_conditioning', limit: 'number.skoda_charge_limit', charging: 'switch.skoda_charging',
     lock: 'binary_sensor.skoda_lock', doors: 'binary_sensor.skoda_doors', windows: 'binary_sensor.skoda_windows',
     mileage: 'sensor.skoda_mileage', position: 'device_tracker.skoda',
@@ -108,11 +109,21 @@ const dc = (s) => s.attributes?.device_class;
 const nm = (s) => `${s.entity_id} ${s.attributes?.friendly_name || ''}`;
 const K = DEVICES.skoda;
 export const isCarState = (s) => s.entity_id.startsWith('sensor.') && ['ready_for_charging', 'connect_cable'].every((o) => s.attributes?.options?.includes(o));
+// Alle entities van de auto beginnen met dezelfde naam; de laadstatus verraadt welke dat is.
+export const firstWord = (s) => s.entity_id.split('.')[1].split('_')[0];
+export const carWord = (all) => { const s = all.find(isCarState); return s ? firstWord(s) : null; };
+// Het laadvermogen van de auto, als er precies één vermogenssensor van de auto is.
+export function vindLaadvermogen(all) {
+  const car = carWord(all);
+  const c = car ? all.filter((s) => s.entity_id.startsWith('sensor.') && firstWord(s) === car && dc(s) === 'power') : [];
+  return c.length === 1 ? c[0].entity_id : null;
+}
 export const MATCH = {
   [K.soc]: (s) => dc(s) === 'battery' && s.attributes?.unit_of_measurement === '%',
   [K.range]: (s) => dc(s) === 'distance' && /electric|elektri/i.test(nm(s)),
   [K.plug]: (s) => dc(s) === 'plug',
   [K.chargeState]: isCarState,
+  [K.power]: (s) => dc(s) === 'power',
   [K.climate]: () => true,
   [K.limit]: (s) => dc(s) === 'battery',
   [K.charging]: (s) => /charging|laden/i.test(nm(s)) && !/reduced|verminder|beperk|verlaag|gereduceer/i.test(nm(s)),
@@ -194,7 +205,7 @@ export function allEntities() {
 
 // Bronnen voor de aansluit-checklist: welke entiteiten bij welke stap horen,
 // met een leesbaar label. Volgorde = volgorde van koppelen.
-const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeState: 'Laadstatus', climate: 'Airco/voorverwarmen', limit: 'Laadlimiet', charging: 'Laden aan/uit', lock: 'Slot', doors: 'Deuren', windows: 'Ramen', mileage: 'Kilometerstand', position: 'Locatie' };
+const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeState: 'Laadstatus', power: 'Laadvermogen', climate: 'Airco/voorverwarmen', limit: 'Laadlimiet', charging: 'Laden aan/uit', lock: 'Slot', doors: 'Deuren', windows: 'Ramen', mileage: 'Kilometerstand', position: 'Locatie' };
 export function sourceGroups() {
   return [
     { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie.', items: [

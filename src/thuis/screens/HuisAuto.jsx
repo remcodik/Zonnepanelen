@@ -95,7 +95,7 @@ export default function HuisAuto({ v, demo, tariffs }) {
         <Groot stip="var(--car)" naam="Auto" kwh={sel.auto} q={demo ? "demo" : sel.auto > 0 ? autoQ : null} sub={sel.auto > 0 ? (vergoed ? `${euro(vergoed)} vergoed` : "vergoed") : "niet geladen"} />
       </div>
       {soort === "dag" && <PerUur key={sel.k} v={v} dag={sel.k} metAuto={metAuto} naam={sel.naam} />}
-      {!demo && autoQ === "geschat" && sel.auto > 0 && <p className="note">Je laadpaal wordt nog niet apart gemeten. De app herkent laden aan het vermogen van ongeveer 11 kW en trekt je normale huisverbruik van dat uur eraf. Lees je laadsessies in onder Auto, dan tellen de gemeten kWh.</p>}
+      {!demo && autoQ === "geschat" && sel.auto > 0 && <p className="note">Je laadpaal wordt nog niet apart gemeten. De app gebruikt het laadvermogen dat de Škoda meldt en controleert dat met de slimme meter. Meldt de auto niets, dan telt het extra verbruik in uren waarin de accu opliep. Zo telt ook langzaam laden mee. Lees je laadsessies in onder Auto, dan tellen de gemeten kWh.</p>}
     </section>
   );
 }
