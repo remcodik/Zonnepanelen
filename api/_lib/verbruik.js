@@ -127,13 +127,14 @@ export function splits(uren, sessions = []) {
 //   totaal = zon + net, laadW = vermogen dat de auto meldt, meldt = de auto zegt dat hij laadt,
 //   kabel = kabel zit erin, weg = de auto is zeker niet thuis.
 // De auto geeft hooguit elke 5 minuten iets door, dus de meter beslist mee.
+const VERLIES_NU = 1.07; // de meter zag bij een echte laadbeurt ~7% meer dan de auto meldde: laadverlies
 const HUIS_W = 350; // aanname voor het huis als alleen het totaal bekend is
 export function laadNu({ totaal, laadW = null, meldt = false, kabel = false, weg = false }) {
   const t = Math.max(0, totaal ?? 0);
   if (laadW > 100 || meldt) {
     if (totaal == null) return { laadt: true, w: laadW > 100 ? laadW : 0, bron: 'auto' };
     // Meldt de auto meer dan er het huis in gaat, dan laadt hij elders of is hij net gestopt.
-    if (laadW > 100) return t < laadW * 0.5 ? { laadt: true, w: 0, bron: 'elders' } : { laadt: true, w: Math.round(Math.min(laadW, t)), bron: 'auto' };
+    if (laadW > 100) return t < laadW * 0.5 ? { laadt: true, w: 0, bron: 'elders' } : { laadt: true, w: Math.round(Math.min(t, Math.max(laadW, Math.min(t - HUIS_W, laadW * VERLIES_NU)))), bron: 'auto' };
     if (weg && t < 3000) return { laadt: true, w: 0, bron: 'elders' };
     return { laadt: true, w: Math.round(Math.min(MAX_KWH * 1000, Math.max(0, t - HUIS_W))), bron: 'verschil' };
   }

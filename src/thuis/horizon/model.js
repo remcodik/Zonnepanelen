@@ -10,6 +10,18 @@ import { fromMin, toMin } from "../werkweek.js";
 import { CAR } from "../derive.js";
 
 export const KM_PER_PCT = 3.25; // Enyaq 85, winter en snelweg: 325 km vol (ev-database.org)
+// Waar is de Škoda? "thuis" | "weg" | "onbekend". Hij blijft altijd in beeld; ontbreken de
+// gegevens, dan staat er onbekend. Laadt hij aan de eigen meter, dan staat hij thuis, wat HA ook zegt.
+// Ook met de kabel er nog in, als hij vandaag aan de eigen meter laadde (`log.auto`).
+export function plekAuto(d, log) {
+  const c = d.car;
+  if (d.live && c?.live && c.plugged && log?.auto?.some((w) => w > 1000)) return "thuis";
+  if (d.live && !c?.live) return (d.energy?.auto ?? 0) > 50 ? "thuis" : "onbekend";
+  if (c?.home === true || (d.live && (d.energy?.auto ?? 0) > 50)) return "thuis";
+  if (c?.home === false) return "weg";
+  return c?.plugged ? "thuis" : "onbekend";
+}
+
 const ENKEL_KM = 70; // terugval, tot Google de afstand van de bestemming van die dag geeft
 // Kilometers voor de eerstvolgende werkdag, heen en terug, uit de werkweek.
 export function ritVan(wk) {
@@ -127,12 +139,10 @@ export function buildDay(d, ctx, log, offset, now) {
   const prijzen = Array(24).fill(null);
   for (const h of priceHours(d)) if (h.date === date) prijzen[h.hour] = h.price;
 
-  // Staat de Škoda thuis? Alleen 'home' van HA telt; onbekend (rijden, geen bereik) = weg,
-  // behalve als de kabel erin zit en HA niets weet.
-  const autoThuis = d.car?.home === true || (d.car?.home == null && d.car?.plugged === true);
+  const autoPlek = plekAuto(d, lg);
   // Aantal lampen dat nu brandt (echt of voorbeeld); voor de ramen van het huisje.
   const lampenAan = Array.isArray(d.lamps) ? d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0) : null;
-  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, isNu, autoThuis, lampenAan, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, isNu, autoPlek, lampenAan, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
 }
 export { STAP, N };
 

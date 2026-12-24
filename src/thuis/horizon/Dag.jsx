@@ -209,7 +209,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
           <div className="hz-lint" />
           <div className="hz-kol">
             <Punt rechts naam="Huis" w={kw(f.hu)} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={`Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam={d.live && !d.car.live ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : dag === 0 && D.autoPlek === "weg" ? "is weg" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
             <Punt rechts naam="Terug naar net" w={kw(v.zn)} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>

@@ -247,3 +247,14 @@ Huis > Recepten (`#recepten`): eigen recepten met tags, opmerkingen, omrekenen n
 - Link van een receptensite: de server haalt de pagina op en leest de schema.org-gegevens (`api/_lib/thuis/receptlink.js`). Niet elke site heeft die of laat de app toe; dan zegt het scherm dat en plak je de tekst. ah.nl weigert zulke verzoeken (getest 24 dec, 403); daar werkt alleen tekst plakken of een schermafdruk. Dat omzeilen we niet. Plakken leest meteen uit; tags komen er vanzelf bij (`raadTags`). Instagram geeft alleen de link.
 - iPhone: opdracht "Bewaar recept" stuurt `{ link }`, opdracht "Recept tekst" stuurt `{ tekst }` uit een schermafdruk naar `POST /api/thuis/recepten?t=<sleutel>`. Tekst binnen een half uur na de link hoort bij die link. De sleutel kan alleen toevoegen. Prompts voor Opdrachten staan in de app (`#recepten/instellen`).
 - Boodschappen: takenlijst `todo.boodschappen` in Home Assistant (Lokale takenlijst "Boodschappen", via Reminders Sync gelijk met de iPhone). Zonder die lijst kopieert de knop de ingrediënten. Wat al open staat, komt er niet dubbel op.
+
+## Auto op Dag
+
+De auto staat vandaag altijd in beeld (`plekAuto` in `src/thuis/horizon/model.js`): thuis naast het huis, "weg" of
+"onbekend" vaag en verder ervandaan. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
+terwijl de locatie ontbreekt of terwijl hij
+vandaag al aan de eigen meter laadde. De live-verdeling telt 7% laadverlies bij het vermogen dat de auto meldt. Staat de zone Thuis
+in Home Assistant verkeerd, dan leert de app de plek zelf (`api/_lib/autothuis.js`): waar de auto stond terwijl hij
+minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:autothuis`, coördinaten gaan niet naar de app).
+Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
+"accu onbekend" in plaats van een voorbeeldpercentage.
