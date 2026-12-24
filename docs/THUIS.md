@@ -133,6 +133,18 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
 - Feestdagen (`holiday` in `api/_lib/week.js`) tellen als vrij; `week.work` bevat de datums met "Toch werken".
   Goede Vrijdag en Bevrijdingsdag staan er bewust niet in.
 
+### Staat de wekker echt aan?
+
+De app kan Klok niet zelf lezen. Een iPhone-automatisering stuurt de ingeschakelde wekkers naar
+`POST /api/thuis/klok?t=<wekkersleutel>` met `{ "wekkers": "06:25 | Werk | nooit" }` (één per regel).
+Het startscherm toont dan de echte wektijd met de controletijd (`api/_lib/klok.js`):
+
+- "Staat aan" alleen als de laatste controle een wekker vond die op tijd is voor je werkdag.
+- Is de controle ouder dan 26 uur, of na 21:15 nog van vóór 21:00, dan "Wekker niet zeker".
+- Eenmalige wekkers tellen alleen tot ze zijn afgegaan. Een onbekende herhaling telt niet als zeker.
+- Niet te zien: een wekker die je na de laatste controle uitzet, een overgeslagen herhaling, en
+  waarschijnlijk de slaapwekker uit Gezondheid.
+
 ## Laadsessies en declaratie
 
 Auto > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,

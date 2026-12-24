@@ -200,7 +200,7 @@
 .dwars .hz-tijd{font-size:46px}
 .dwars .hz-kop p{grid-column:2;grid-row:1;min-height:0;font-size:16px;line-height:20px;margin:0}
 .dwars .hz-meta{grid-column:3;font-size:13px;line-height:18px}
-.dwars .hz-mid{min-height:90px}
+.dwars .hz-mid{min-height:76px}
 .dwars .hz-onder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:24px;padding:6px 16px 8px 20px}
 .dwars .hz-kort{height:42px;margin-bottom:6px}
 .dwars .hz-kort em{display:none}
@@ -212,9 +212,18 @@
 .hz-main a.pill{display:inline-flex;align-items:center;justify-content:center}
 .hz-main .zuinig-hero>div[aria-hidden]{display:none}
 .hz-main .set-sec{display:block;margin-top:18px}
+
+.hz-klok{grid-column:1/-1;min-height:32px}
+.hz-klok.klok.goed svg{color:inherit}
+.hz-klok.klok.fout{width:auto;max-width:100%;justify-self:start;background:#B3262B;color:#fff;border-radius:16px;padding:0 12px}
+.ipad-hz .hz-klok{font-size:17px}.ipad-hz .hz-klok span{font-size:15px}
+.dwars .hz-klok{grid-column:2/-1;min-height:26px}
 .hz-tabs sup{font-size:11px;font-weight:600;margin-left:3px;line-height:0;display:inline-block;text-decoration:none}
 .hz-kwasten i.kies{box-shadow:none;border:2px dashed var(--mute)}
 @media (max-height:760px) and (orientation:portrait){.hz-kwasten{gap:4px}.hz-kwasten i{width:29px;height:29px}}
+@media (max-width:380px){.hz-klok{font-size:13px;gap:5px}.hz-klok span{font-size:12px}.hz-klok.klok.fout{padding:0 10px}}
+/* iPhone dwars: foutmelding in de bovenste rij, zodat het scherm niet uitloopt */
+.dwars .hz-dag>.hz-fout{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 8px);left:210px;right:190px;width:auto;margin:0;padding:3px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Wat laden oplevert */
 .ob-kaart{display:flex;flex-direction:column;gap:12px}
