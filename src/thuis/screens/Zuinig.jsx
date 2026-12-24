@@ -6,6 +6,7 @@ import { DeltaBar, Ring, tone } from "../viz.jsx";
 import { euro, nf } from "../format.js";
 import { vergelijk, maandenTegenVorigJaar, besparing } from "../verbruik.js";
 import HuisAuto, { WaarInHuis } from "./HuisAuto.jsx";
+import { BeurtRij } from "./Beurten.jsx";
 import Verbruik from "./Verbruik.jsx";
 
 const ML = "JFMAMJJASOND".split("");
@@ -80,7 +81,7 @@ function Doel({ v, demo, d, goal, setGoal }) {
   );
 }
 
-export default function Zuinig({ d, vb }) {
+export default function Zuinig({ d, vb, go }) {
   const [goal, setGoal] = useGoal();
   const { v, demo, fout } = vb, tariffs = d.settings?.tariffs;
   const leeg = v && !v.dagen.length;
@@ -91,6 +92,7 @@ export default function Zuinig({ d, vb }) {
       {!v && !fout && <div className="banner">Verbruik laden…</div>}
       {leeg && <div className="banner">Home Assistant geeft nog geen uurcijfers van de meter en de zonnepanelen door. Kijk bij Instellingen, Aansluiten, of Energie gekoppeld is.</div>}
       {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /></>}
+      <BeurtRij d={d} go={go} />
       <Verbruik d={d} sluip={v && !demo ? v : null} />
       {v && !leeg && <Doel v={v} demo={demo} d={d} goal={goal} setGoal={setGoal} />}
     </>

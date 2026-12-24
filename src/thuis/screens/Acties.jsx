@@ -8,6 +8,7 @@ import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import Vaatwasser from "./Vaatwasser.jsx";
 import { useKnoppen, SCHERMEN, MAX, ZICHTBAAR } from "../knoppen.js";
 import Uitklap from "./Uitklap.jsx";
+import { useBeurten, beurtKnop, APPARATEN } from "../beurten.js";
 import { useRoomba, roombaWeek, roombaGestart, ROOMBA_MAX } from "../roomba.js";
 
 // Stappen die je in een eigen knop kunt zetten. Zelfde lijst als de server toestaat (STEP_RE).
@@ -99,6 +100,7 @@ function basisActies(d, ctx, knoppen) {
     { id: "tv-stil", k: "Tv stil", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Tv geluid uit", s: "Geluid uit (tik op Tv harder of zachter om terug te gaan)", run: () => ha(() => haService("media_player", "volume_mute", DEVICES.tv.player, { is_volume_muted: true }), "Tv stil") },
     { id: "roomba-dock", k: "Roomba dock", group: "huis", icon: P.roomba, c: "var(--good)", t: "Roomba naar dock", s: d.devices.roomba === "docked" ? "Staat al in het dock" : "Stopt en rijdt terug", run: () => ha(() => haService("vacuum", "return_to_base", DEVICES.roomba.vacuum), "Roomba gaat naar dock") },
     { id: "roomba-pauze", k: "Roomba pauze", group: "huis", icon: P.roomba, c: "var(--good)", t: "Roomba pauze", s: "Even stil, bijvoorbeeld bij bellen", run: () => ha(() => haService("vacuum", "pause", DEVICES.roomba.vacuum), "Roomba staat stil") },
+    ...Object.keys(APPARATEN).map((app) => ({ id: `beurt-${app}`, group: "huis", icon: P[app], c: APPARATEN[app].kleur, ...beurtKnop(app, d.say) })),
     { id: "film", k: "Film", group: "huis", icon: P.tv, c: "#9B7BFF", t: "Filmavond", s: "Tv aan · lampen op Film", run: () => ha(async () => { await haService("media_player", "turn_on", DEVICES.tv.player); await d.runScene("film"); }, "Filmavond") },
   ];
 }
@@ -118,6 +120,7 @@ export function Tegel({ a }) {
 
 const useAlles = (d, ctx) => {
   const kn = useKnoppen(d.scenes);
+  useBeurten();
   return { kn, all: actions(d, ctx, kn.knoppen, kn.namen) };
 };
 const opScherm = (kn, all, t) => kn.schermen[t].map((id) => all.find((a) => a.id === id)).filter(Boolean);

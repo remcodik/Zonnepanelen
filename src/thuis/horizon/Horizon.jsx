@@ -18,6 +18,7 @@ import Laden from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
 import Huis from "../screens/Huis.jsx";
 import Recepten, { ReceptenRij } from "../screens/Recepten.jsx";
+import Beurten, { BeurtRij } from "../screens/Beurten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
 import { countOn } from "../screens/Lampen.jsx";
 import Dag from "./Dag.jsx";
@@ -92,11 +93,12 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     );
   }
 
-  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", recepten: receptNaam(route.sub), acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
+  const beurt = scherm === "huis" && route.sub === "beurten";
+  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? "Beurten" : "Huis", recepten: receptNaam(route.sub), acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
-  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : scherm === "recepten" ? naar(...(receptNaam(route.sub) === "Recepten" ? ["huis"] : ["recepten"])) : null;
-  const kolommen = ipad && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
+  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : beurt ? naar("huis") : scherm === "recepten" ? naar(...(receptNaam(route.sub) === "Recepten" ? ["huis"] : ["recepten"])) : null;
+  const kolommen = ipad && !beurt && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
       <header className="hz-kopbalk">
@@ -118,11 +120,13 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {scherm === "acties" && <Acties key={route.sub || "-"} d={d} go={go} ctx={ctx} sub={route.sub} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
-          {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} />}
-          {scherm === "huis" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
-          {scherm === "huis" && <ReceptenRij go={go} />}
+          {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
+          {beurt && <Beurten d={d} />}
+          {scherm === "huis" && !beurt && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
+          {scherm === "huis" && !beurt && <BeurtRij d={d} go={go} />}
+          {scherm === "huis" && !beurt && <ReceptenRij go={go} />}
           {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
-          {scherm === "huis" && <Huis d={d} auth={auth} go={go} />}
+          {scherm === "huis" && !beurt && <Huis d={d} auth={auth} go={go} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>
       </main>

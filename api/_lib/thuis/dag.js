@@ -21,6 +21,16 @@ export function toSlots(rows, start, now) {
   return out;
 }
 
+// Zon, net en auto in W per 5 minuten vanaf start. Ook gebruikt om een beurt van een apparaat te meten.
+export async function vermogen5(start, now) {
+  const ids = [POWER.zon, POWER.net, POWER.auto, DEVICES.skoda.power];
+  const st = await haStatistics(ids, start, now, { period: '5minute', type: 'mean', units: { power: 'W' } });
+  const [zon, net, paal, gemeld] = ids.map((e) => toSlots(st[e], start, now));
+  // Geen paalmeting: het vermogen dat de auto meldt, zolang de meter het ook ziet (anders laadt hij elders).
+  const auto = paal.some((w) => w != null) ? paal : gemeld.map((w, i) => (w == null || net[i] == null ? null : laadNu({ totaal: (zon[i] ?? 0) + net[i], laadW: w }).w));
+  return { zon, net, auto };
+}
+
 export default async function handler(req, res) {
   if (!requireRead(req, res)) return;
   res.setHeader('Cache-Control', 'no-store');
@@ -28,11 +38,7 @@ export default async function handler(req, res) {
   try {
     const now = Date.now();
     const start = nlMidnightUtc(nlParts(now).date).getTime();
-    const ids = [POWER.zon, POWER.net, POWER.auto, DEVICES.skoda.power];
-    const st = await haStatistics(ids, start, now, { period: '5minute', type: 'mean', units: { power: 'W' } });
-    const [zon, net, paal, gemeld] = ids.map((e) => toSlots(st[e], start, now));
-    // Geen paalmeting: het vermogen dat de auto meldt, zolang de meter het ook ziet (anders laadt hij elders).
-    const auto = paal.some((w) => w != null) ? paal : gemeld.map((w, i) => (w == null || net[i] == null ? null : laadNu({ totaal: (zon[i] ?? 0) + net[i], laadW: w }).w));
+    const { zon, net, auto } = await vermogen5(start, now);
     return res.status(200).json({ mode: 'live', start, step: STEP, zon, net, auto });
   } catch (err) {
     return sendError(res, err);

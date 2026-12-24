@@ -258,3 +258,14 @@ in Home Assistant verkeerd, dan leert de app de plek zelf (`api/_lib/autothuis.j
 minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:autothuis`, coördinaten gaan niet naar de app).
 Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.
+
+## Verbruik per beurt: vaatwasser en wasmachine (24 dec)
+Huis > "Vaatwasser en was" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas" en "Meet was".
+Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.
+- `api/_lib/beurten.js`: per 5 minuten huis = zon + net - auto, min het normale verbruik (de lijn tussen de mediaan van het uur
+  ervoor en het uur erna). Definitief 70 minuten na het einde, tot dan "voorlopig".
+- Telt niet mee in het gemiddelde: auto laadde tegelijk, twee genoteerde apparaten tegelijk, te weinig metingen, vermogen dat het
+  apparaat niet haalt, of een onwaarschijnlijke uitkomst. "Meestal" is de middelste van de goede beurten.
+- Grens: koken tijdens een beurt telt mee als het totaal onder het maximum van het apparaat blijft. Dat is niet te herkennen.
+- Duur, maximum en grenzen per apparaat (`APPARATEN`) zijn aannames. Een nieuw apparaat = een regel daar en in `src/thuis/beurten.js`.
+- Opslag: Redis-hashes `thuis:beurten` en `thuis:beurten:uit`. Home Assistant bewaart 5-minutencijfers ongeveer 10 dagen; de uitkomst blijft.
