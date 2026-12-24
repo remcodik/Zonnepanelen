@@ -17,6 +17,7 @@ import Inzicht from "../screens/Inzicht.jsx";
 import Laden from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
 import Huis from "../screens/Huis.jsx";
+import Recepten, { ReceptenRij } from "../screens/Recepten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
 import { countOn } from "../screens/Lampen.jsx";
 import Dag from "./Dag.jsx";
@@ -27,6 +28,7 @@ import Vergelijk from "./Vergelijk.jsx";
 const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht", "Inzicht"], ["huis", "Huis"]];
 const INZICHT = [["zon", "Zon"], ["zuinig", "Verbruik"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
 const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status", herinneringen: "iPhone-lijst" };
+const receptNaam = (sub) => (!sub || sub === "zon" ? "Recepten" : sub === "instellen" ? "iPhone" : sub.startsWith("nieuw") ? "Nieuw" : sub.startsWith("wijzig-") ? "Wijzig" : "Recept");
 const RUST_MS = 90000; // wandstand: na 90 s zonder tik terug naar Dag
 
 const Tandwiel = () => <Icon size={21} d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5" />;
@@ -71,7 +73,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   const aan = countOn(d.lamps);
   const tabs = (
     <nav className="hz-tabs" aria-label="Hoofdmenu">
-      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zon" : undefined)} aria-current={k === scherm && route.sub !== "alles" ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
+      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zon" : undefined)} aria-current={(k === scherm || (k === "huis" && scherm === "recepten")) && route.sub !== "alles" ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
     </nav>
   );
   const fouten = [...d.errors, ...(d.ha.mode === "fout" ? [`Home Assistant: ${d.ha.error}. Je ziet nu voorbeelddata.`] : [])];
@@ -90,10 +92,10 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     );
   }
 
-  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
+  const naam = scherm === "nu" ? "Vandaag" : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", recepten: receptNaam(route.sub), acties: route.sub?.startsWith("indelen") ? "Knoppen" : "Acties" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
-  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : null;
+  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : scherm === "recepten" ? naar(...(receptNaam(route.sub) === "Recepten" ? ["huis"] : ["recepten"])) : null;
   const kolommen = ipad && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
@@ -103,7 +105,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {knoppen}
       </header>
       <main className="hz-main">
-        {fouten.map((e) => <div key={e} className="banner err">{e}</div>)}
+        {scherm !== "recepten" && fouten.map((e) => <div key={e} className="banner err">{e}</div>)}
         {scherm === "inzicht" && (
           <div className="seg hz-seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
             {INZICHT.map(([k, l]) => <button key={k} aria-pressed={k === route.sub} onClick={() => go("inzicht", k)}>{l}</button>)}
@@ -118,6 +120,8 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} />}
           {scherm === "huis" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
+          {scherm === "huis" && <ReceptenRij go={go} />}
+          {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
           {scherm === "huis" && <Huis d={d} auth={auth} go={go} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>

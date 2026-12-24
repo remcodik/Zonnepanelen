@@ -332,3 +332,54 @@
 .ipad-hz .hz-onder:has(.hz-her){row-gap:6px;grid-template-rows:auto auto auto}
 .dwars .her-regel{height:32px}
 .dwars .her-paneel ul{max-height:52dvh}
+
+/* Recepten */
+.rc{display:flex;flex-direction:column;gap:14px;max-width:620px}
+.rc section{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:16px;margin-top:6px}
+.rc h3{margin:0;font-size:21px;line-height:27px;font-weight:600;letter-spacing:-.015em}
+.rc-naam{font-size:27px;line-height:32px;font-weight:600;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
+.rc-zin{font-size:16px;line-height:23px}
+.rc label:not(.rc-kop){display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mute)}
+.rc input,.rc textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--bar);border-radius:14px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:16px;font-weight:500;line-height:22px;padding:11px 14px;-webkit-appearance:none;appearance:none}
+.rc textarea{resize:vertical;display:block}
+.rc input::placeholder,.rc textarea::placeholder{color:var(--mute);opacity:1}
+.rc input:focus-visible,.rc textarea:focus-visible{outline:2px solid var(--sunf);outline-offset:1px}
+.rc-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rc-chips button{height:44px;border:0;border-radius:14px;padding:0 13px;background:var(--chip);color:var(--ink);font-size:15px;font-weight:600;cursor:pointer}
+.rc-chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rc-groot{min-height:52px;border:0;border-radius:16px;background:var(--sunf);color:#0F1430;font-size:17px;font-weight:700;padding:0 16px;cursor:pointer}
+.rc-groot:disabled{opacity:.5;cursor:default}
+.rc .pill{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;cursor:pointer}
+.rc .pill.fout{background:var(--bad);color:var(--bg)}
+.rc .act-link{min-height:44px;align-self:flex-start;text-align:left}
+.rc-tel{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:15px;color:var(--mute);margin-bottom:-14px}
+.rc-rij{width:100%;display:flex;align-items:center;gap:14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;padding:12px 0;margin-bottom:-14px;text-align:left;cursor:pointer}
+.rc-rij svg{flex:none}
+.rc-rij span,.rc-klaar span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rc-rij b,.rc-klaar b{font-size:18px;line-height:23px;font-weight:600;overflow-wrap:anywhere}
+.rc-rij small{font-size:14px;line-height:19px;color:var(--mute)}
+.rc-rij em{font-style:normal;font-size:15px;font-weight:600;color:var(--grid)}
+.rc-huis{margin:0;padding:18px 0}
+.rc-klaar{display:flex;align-items:center;gap:12px;border:0;border-radius:16px;background:var(--chip);color:inherit;padding:12px 16px;text-align:left;cursor:pointer}
+.rc-klaar small{font-size:14px;line-height:19px;color:var(--sun);font-weight:600}
+.rc-klaar i{font-style:normal;font-size:22px}
+.rc-onder{margin-top:14px}
+.rc-kop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rc-pers{display:flex;align-items:center;font-size:15px}
+.rc-pers span{min-width:66px;text-align:center}
+.rc-pers button{width:44px;height:44px;border:0;border-radius:14px;background:var(--chip);color:inherit;font-size:22px;cursor:pointer}
+.rc-ing{display:flex;align-items:center;gap:12px;min-height:44px;margin:-5px 0;border:0;background:none;color:inherit;padding:0;font-size:17px;line-height:23px;text-align:left}
+button.rc-ing{cursor:pointer}
+.rc-ing span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rc-ing i{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--grid);display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;color:transparent}
+.rc-ing[aria-checked=true] i{background:var(--grid);color:var(--bg)}
+.rc-ing[aria-checked=false]{color:var(--mute)}
+.rc-ing>button{flex:none;width:44px;height:44px;margin-right:-10px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+.rc-voeg{display:flex;gap:8px}
+.rc-voeg input{flex:1}.rc-voeg .pill{flex:none;height:46px}
+.rc-stap{margin:0;padding:0 0 0 26px;display:flex;flex-direction:column;gap:12px;font-size:17px;line-height:25px}
+.rc-stap li{overflow-wrap:anywhere}
+.rc-stap li::marker{color:var(--sun);font-weight:700}
+.rc-weg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc-rest{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rc-rest p{grid-column:1/-1;font-size:16px;line-height:22px;overflow-wrap:anywhere}

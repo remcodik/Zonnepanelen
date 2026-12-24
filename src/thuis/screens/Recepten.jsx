@@ -1,0 +1,276 @@
+// Huis > Recepten: bewaren uit Instagram, tags, opmerkingen en boodschappen.
+//   #recepten · #recepten/<id> · #recepten/wijzig-<id> · #recepten/nieuw(-<id van de iPhone>) · #recepten/instellen
+import { useEffect, useState } from "react";
+import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
+import { useRecepten, naarBoodschappen } from "../recepten.js";
+import { TAGS, leesRecept, leesIngredient, toonIngredient } from "../recept.js";
+import { Steps } from "./Wekker.jsx";
+
+const om = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
+const alleTags = (recepten) => [...new Set([...TAGS, ...(recepten || []).flatMap((r) => r.tags)])];
+
+function Chips({ tags, aan, tik, label }) {
+  return (
+    <div className="rc-chips" role="group" aria-label={label}>
+      {tags.map((t) => <button key={t} aria-pressed={aan.includes(t)} onClick={() => tik(t)}>{t}</button>)}
+    </div>
+  );
+}
+
+// Tekstvak met knop ernaast (ingrediënt, tag, stap). Enter voegt ook toe.
+function VoegToe({ label, hint, voeg }) {
+  const [v, setV] = useState("");
+  const doe = (e) => { e.preventDefault(); if (v.trim()) { voeg(v.trim()); setV(""); } };
+  return (
+    <form className="rc-voeg" onSubmit={doe}>
+      <input value={v} onChange={(e) => setV(e.target.value)} aria-label={label} placeholder={hint} enterKeyHint="done" />
+      <button className="pill">Voeg toe</button>
+    </form>
+  );
+}
+
+// Bord in kleur van de tags: herkenbaar zonder foto (Instagram geeft de foto niet mee).
+const BORD = [["Vis", "#F07F5A"], ["Kip", "#E0A860"], ["Vlees", "#A9503A"], ["Nagerecht", "#A9744F"], ["Vega", "#4C9A57"]];
+function Bord({ tags }) {
+  const kl = BORD.filter(([t]) => tags.includes(t)).map(([, c]) => c);
+  const a = kl[0] || "#D9A441", b = kl[1] || "#F3E3C3";
+  return <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#E9E5DA" /><circle cx="32" cy="32" r="22" fill={a} /><circle cx="25" cy="27" r="8" fill={b} /><circle cx="40" cy="31" r="6" fill="#F7C27A" /><circle cx="30" cy="42" r="5" fill={b} /></svg>;
+}
+
+function Lijst({ rc, go }) {
+  const [zoek, setZoek] = useState("");
+  const [filter, setFilter] = useState(() => { const t = sessionStorage.getItem("thuis:recepttag"); sessionStorage.removeItem("thuis:recepttag"); return t ? [t] : []; });
+  const all = rc.recepten;
+  if (!all) return <p className="note">{rc.fout ? `Recepten laden lukt niet: ${rc.fout}` : "Recepten laden…"}</p>;
+  const z = zoek.trim().toLowerCase();
+  const list = all.filter((r) => filter.every((t) => r.tags.includes(t)) && (!z || [r.naam, r.notitie, ...r.tags, ...r.ing.map((i) => i.n)].join(" ").toLowerCase().includes(z)));
+  return (
+    <div className="rc">
+      <button className="rc-groot" onClick={() => go("recepten", "nieuw")}>+ Nieuw recept</button>
+      {rc.nieuw.map((n) => (
+        <button key={n.id} className="rc-klaar" onClick={() => go("recepten", `nieuw-${n.id}`)}>
+          <span><b>{(n.tekst && leesRecept(n.tekst).naam) || "Nieuw van je iPhone"}</b><small>{n.tekst ? "Kijk na en bewaar" : "Alleen de link. De tekst ontbreekt nog."}</small></span>
+          <i aria-hidden="true">›</i>
+        </button>
+      ))}
+      {all.length > 0 && <>
+        <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoek in recepten" placeholder="Zoek op naam of ingrediënt" />
+        <Chips label="Filter op tag" tags={alleTags(all)} aan={filter} tik={(t) => setFilter(om(filter, t))} />
+        <div className="rc-tel"><span>{list.length === 1 ? "1 recept" : `${list.length} recepten`}</span>{(filter.length > 0 || z) && <button className="act-link" onClick={() => { setFilter([]); setZoek(""); }}>Wis filters</button>}</div>
+      </>}
+      {list.map((r) => (
+        <button key={r.id} className="rc-rij" onClick={() => go("recepten", r.id)}>
+          <Bord tags={r.tags} />
+          <span><b>{r.naam}</b><small>{r.tags.join(" · ") || "Nog geen tags"}</small></span>
+        </button>
+      ))}
+      {!all.length && !rc.nieuw.length && <p className="note">Nog geen recepten. Plak een tekst via Nieuw recept, of deel straks rechtstreeks vanuit Instagram.</p>}
+      {all.length > 0 && !list.length && <p className="note">Geen recept gevonden. Zet een tag uit of wis de filters.</p>}
+      <button className="act-link rc-onder" onClick={() => go("recepten", "instellen")}>Delen vanaf je iPhone instellen ›</button>
+    </div>
+  );
+}
+
+function Recept({ d, r, rc, go }) {
+  const [pers, setPers] = useState(r.pers);
+  const [uit, setUit] = useState([]);
+  const [notitie, setNotitie] = useState(r.notitie);
+  const [weg, setWeg] = useState(false);
+  const [bezig, setBezig] = useState(false);
+  const k = pers / r.pers;
+  const nodig = r.ing.filter((_, i) => !uit.includes(i)).map((i) => toonIngredient(i, k));
+  const st = d.live ? d.states?.[BOODSCHAPPEN] : null;
+  const gekoppeld = Boolean(st) && st.state !== "unavailable";
+  const probeer = async (f, ok) => {
+    setBezig(true);
+    try { const x = await f(); if (ok) d.say(typeof ok === "function" ? ok(x) : ok); return true; } catch (e) { d.say(e.message); return false; } finally { setBezig(false); }
+  };
+  const boodschap = () => gekoppeld
+    ? probeer(() => naarBoodschappen(nodig), (x) => (x.toegevoegd ? `${x.toegevoegd} op je boodschappenlijst${x.alOpLijst ? `, ${x.alOpLijst} stond er al op` : ""}` : "Alles stond al op je lijst"))
+    : probeer(() => navigator.clipboard.writeText(nodig.join("\n")), "Gekopieerd. Plak ze in Herinneringen.");
+  return (
+    <div className="rc">
+      <h2 className="rc-naam">{r.naam}</h2>
+      {r.tags.length > 0 && <Chips label="Tags, tik om te filteren" tags={r.tags} aan={[]} tik={(t) => { sessionStorage.setItem("thuis:recepttag", t); go("recepten"); }} />}
+      <section>
+        <div className="rc-kop"><h3>Ingrediënten</h3>
+          <span className="rc-pers"><button onClick={() => setPers(Math.max(1, pers - 1))} aria-label="Minder personen">−</button><span aria-live="polite">{pers} pers.</span><button onClick={() => setPers(Math.min(50, pers + 1))} aria-label="Meer personen">+</button></span>
+        </div>
+        {r.ing.length > 0 && <p className="note">Tik weg wat je al in huis hebt.</p>}
+        {r.ing.map((i, n) => (
+          <button key={n} className="rc-ing" role="checkbox" aria-checked={!uit.includes(n)} onClick={() => setUit(om(uit, n))}><i aria-hidden="true">✓</i><span>{toonIngredient(i, k)}</span></button>
+        ))}
+        <VoegToe label="Ingrediënt toevoegen" hint="Bijv. 2 el sojasaus" voeg={(v) => { const i = leesIngredient(v); probeer(() => rc.bewaar({ ...r, ing: [...r.ing, { ...i, q: i.q && i.q / k, q2: i.q2 && i.q2 / k }] })); }} />
+        {r.ing.length > 0 && <button className="rc-groot" disabled={!nodig.length || bezig} onClick={boodschap}>{gekoppeld ? `Zet ${nodig.length} op de boodschappenlijst` : `Kopieer ${nodig.length} voor je boodschappenlijst`}</button>}
+        {!gekoppeld && r.ing.length > 0 && <button className="act-link" onClick={() => go("recepten", "instellen")}>Koppel je boodschappenlijst ›</button>}
+      </section>
+      <section>
+        <label className="rc-kop" htmlFor="rc-not"><h3>Mijn opmerkingen</h3></label>
+        <textarea id="rc-not" rows="3" value={notitie} onChange={(e) => setNotitie(e.target.value)} placeholder="Wat doe je de volgende keer anders?" />
+        {notitie !== r.notitie && <button className="rc-groot" disabled={bezig} onClick={() => probeer(() => rc.bewaar({ ...r, notitie }).then((b) => setNotitie(b.notitie)), "Opmerking bewaard")}>Bewaar opmerking</button>}
+      </section>
+      <section>
+        <h3>Bereiding</h3>
+        {r.stap.length ? <ol className="rc-stap">{r.stap.map((s, i) => <li key={i}>{s}</li>)}</ol> : <p className="note">Nog geen stappen. Voeg ze toe via Wijzig recept{r.link ? ", of kijk in de video" : ""}.</p>}
+      </section>
+      <section className="rc-knoppen">
+        {r.link && <a className="pill" href={r.link} target="_blank" rel="noreferrer">{r.link.includes("instagram.com") ? "Bekijk op Instagram" : "Bekijk het origineel"}</a>}
+        <button className="pill" onClick={() => go("recepten", `wijzig-${r.id}`)}>Wijzig recept</button>
+        {!weg ? <button className="act-link" onClick={() => setWeg(true)}>Verwijder recept</button>
+          : <span className="rc-weg"><button className="pill" onClick={() => setWeg(false)}>Toch houden</button><button className="pill fout" disabled={bezig} onClick={() => probeer(() => rc.verwijder(r.id), "Recept verwijderd").then((ok) => ok && location.replace("#recepten"))}>Ja, verwijder</button></span>}
+      </section>
+    </div>
+  );
+}
+
+// Eén formulier voor nakijken na het inlezen én voor later wijzigen.
+function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
+  const [r, setR] = useState(r0);
+  const [stap, setStap] = useState(r0.stap.join("\n"));
+  const [rest, setRest] = useState(r0.rest || []);
+  const [bezig, setBezig] = useState(false);
+  const zet = (x) => setR((c) => ({ ...c, ...x }));
+  const plusStap = (t) => setStap((s) => [s.trim(), t].filter(Boolean).join("\n"));
+  const bewaar = async () => {
+    setBezig(true);
+    try {
+      const { rest: _, ...kaal } = r;
+      const b = await rc.bewaar({ ...kaal, stap: stap.split("\n").map((s) => s.trim()).filter(Boolean) }, nieuwId);
+      d.say("Recept bewaard");
+      onKlaar(b);
+    } catch (e) { d.say(e.message); setBezig(false); }
+  };
+  return (
+    <div className="rc">
+      {onTerug && <p className="rc-zin">{r0.ing.length} {r0.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {r0.stap.length} {r0.stap.length === 1 ? "stap" : "stappen"} gevonden. Pas aan wat niet klopt.</p>}
+      <label>Naam<input value={r.naam} onChange={(e) => zet({ naam: e.target.value })} placeholder="Naam van het recept" /></label>
+      <section>
+        <h3>Tags</h3>
+        <Chips label="Tags kiezen" tags={alleTags([...(rc.recepten || []), r])} aan={r.tags} tik={(t) => zet({ tags: om(r.tags, t) })} />
+        <VoegToe label="Eigen tag" hint="Eigen tag, bijv. Kerst" voeg={(v) => { const t = alleTags(rc.recepten).find((x) => x.toLowerCase() === v.toLowerCase()) || v.slice(0, 24); if (!r.tags.includes(t)) zet({ tags: [...r.tags, t] }); }} />
+      </section>
+      <section>
+        <div className="rc-kop"><h3>Ingrediënten</h3>
+          <span className="rc-pers"><button onClick={() => zet({ pers: Math.max(1, r.pers - 1) })} aria-label="Minder personen">−</button><span aria-live="polite">{r.pers} pers.</span><button onClick={() => zet({ pers: Math.min(50, r.pers + 1) })} aria-label="Meer personen">+</button></span>
+        </div>
+        <p className="note">Voor hoeveel personen is dit recept geschreven?</p>
+        {r.ing.map((i, n) => (
+          <div key={n} className="rc-ing"><span>{toonIngredient(i)}</span><button onClick={() => zet({ ing: r.ing.filter((_, m) => m !== n) })} aria-label={`Verwijder ${i.n}`}>×</button></div>
+        ))}
+        <VoegToe label="Ingrediënt toevoegen" hint="Bijv. 2 el sojasaus" voeg={(v) => zet({ ing: [...r.ing, leesIngredient(v)] })} />
+      </section>
+      {rest.length > 0 && <section>
+        <h3>Niet herkend</h3>
+        <p className="note">Deze regels gaan niet mee, tenzij je ze toevoegt.</p>
+        {rest.map((t, n) => {
+          const klaar = (f) => () => { f(t); setRest(rest.filter((_, m) => m !== n)); };
+          return <div key={n} className="rc-rest"><p>{t}</p><button className="pill" onClick={klaar((x) => zet({ ing: [...r.ing, leesIngredient(x)] }))}>+ Ingrediënt</button><button className="pill" onClick={klaar(plusStap)}>+ Stap</button></div>;
+        })}
+      </section>}
+      <label>Bereiding, één stap per regel<textarea rows="6" value={stap} onChange={(e) => setStap(e.target.value)} /></label>
+      <label>Mijn opmerkingen<textarea rows="3" value={r.notitie} onChange={(e) => zet({ notitie: e.target.value })} placeholder="Bijv. minder zout, kinderen vonden dit lekker" /></label>
+      <label>Link<input inputMode="url" autoCapitalize="none" value={r.link} onChange={(e) => zet({ link: e.target.value })} placeholder="https://www.instagram.com/…" /></label>
+      <button className="rc-groot" disabled={bezig} onClick={bewaar}>{bezig ? "Bewaren…" : "Bewaar recept"}</button>
+      {onTerug && <button className="act-link" onClick={onTerug}>‹ Terug naar de tekst</button>}
+    </div>
+  );
+}
+
+const DRAFT = "thuis:receptconcept"; // getypte tekst overleeft het sluiten van de app
+function Nieuw({ d, rc, id, go }) {
+  const stuk = id ? rc.nieuw.find((n) => n.id === id) : null;
+  const [tekst, setTekst] = useState(() => (id ? stuk?.tekst || "" : localStorage.getItem(DRAFT) || ""));
+  const [link, setLink] = useState(stuk?.link || "");
+  const [r, setR] = useState(null);
+  // De schermafdruk kan binnenkomen terwijl dit scherm al open staat.
+  const binnen = stuk?.tekst;
+  useEffect(() => { if (binnen) setTekst((t) => t || binnen); }, [binnen]);
+  useEffect(() => { if (!id) localStorage.setItem(DRAFT, tekst); }, [id, tekst]);
+  const lees = () => { setR({ ...leesRecept(tekst), link }); window.scrollTo(0, 0); };
+  if (r) return <Formulier d={d} rc={rc} r0={r} nieuwId={id} onTerug={() => setR(null)} onKlaar={(b) => { localStorage.removeItem(DRAFT); location.replace(`#recepten/${b.id}`); window.scrollTo(0, 0); }} />;
+  return (
+    <div className="rc">
+      <p className="rc-zin">{id && !tekst ? "De link is binnen. Deel nu een schermafdruk van de tekst, of plak de tekst hieronder." : "Plak de tekst onder de post. De app haalt er de ingrediënten en stappen uit."}</p>
+      <label>Link<input inputMode="url" autoCapitalize="none" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.instagram.com/…" /></label>
+      <label>Tekst van het recept<textarea rows="11" value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
+      <button className="rc-groot" disabled={!tekst.trim()} onClick={lees}>Haal het recept eruit</button>
+      <button className="act-link" onClick={() => { setR({ naam: "", pers: 2, ing: [], stap: [], tags: [], notitie: "", link }); window.scrollTo(0, 0); }}>Zonder tekst, zelf invullen ›</button>
+      {id && stuk && <button className="act-link" onClick={() => rc.gooiWeg(id).then(() => location.replace("#recepten")).catch((e) => d.say(e.message))}>Gooi dit weg</button>}
+      {!id && <button className="act-link" onClick={() => go("recepten", "instellen")}>Delen vanaf je iPhone instellen ›</button>}
+    </div>
+  );
+}
+
+const promptLink = (url) => `Maak een opdracht met de naam Bewaar recept.
+1. De opdracht staat in het deelblad en ontvangt URL's en tekst.
+2. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "link" dat de opdrachtinvoer bevat:
+${url}
+3. Haal uit het antwoord de waarde van "melding" en toon die als melding.`;
+const promptTekst = (url) => `Maak een opdracht met de naam Recept tekst.
+1. De opdracht staat in het deelblad en ontvangt afbeeldingen.
+2. Haal de tekst uit elke afbeelding en voeg alles samen tot één tekst.
+3. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "tekst" dat die tekst bevat:
+${url}
+4. Haal uit het antwoord de waarde van "melding" en toon die als melding.`;
+
+const DELEN = [
+  ["Kopieer prompt 1 en open Opdrachten", "Maak een nieuwe opdracht en plak de prompt bij Beschrijf een opdracht."],
+  ["Doe hetzelfde met prompt 2", "Je hebt nu Bewaar recept (voor de post) en Recept tekst (voor de schermafdruk)."],
+  ["Probeer het in Instagram", "Tik bij een recept op Deel, dan Delen via, en kies Bewaar recept."],
+  ["Deel daarna de tekst", "Klap de tekst onder de post helemaal open, maak een schermafdruk en deel die met Recept tekst. Past het niet op één scherm? Deel meerdere schermafdrukken tegelijk vanuit Foto's."],
+];
+const BOODSCHAP = [
+  ["Maak een takenlijst in Home Assistant", "Tik op de knop hieronder en noem de lijst precies Boodschappen."],
+  ["Koppel hem in de Home Assistant-app", "Instellingen > Companion-app > Reminders Sync > voeg een lijst toe. Kies links je boodschappenlijst uit Herinneringen, rechts Boodschappen, en richting twee kanten op."],
+];
+
+function Instellen({ d, rc }) {
+  const kopieer = (t, wat) => navigator.clipboard?.writeText(t).then(() => d.say(`${wat} gekopieerd`), () => d.say("Kopiëren lukt niet"));
+  return (
+    <div className="rc">
+      <section>
+        <h3>Delen vanuit Instagram</h3>
+        <p className="note">Instagram geeft alleen de link van een post door, niet de tekst. Daarom deel je twee keer.</p>
+        <Steps steps={DELEN} />
+        {rc.deelUrl ? <>
+          <button className="pill" onClick={() => kopieer(promptLink(rc.deelUrl), "Prompt 1")}>Kopieer prompt 1: Bewaar recept</button>
+          <button className="pill" onClick={() => kopieer(promptTekst(rc.deelUrl), "Prompt 2")}>Kopieer prompt 2: Recept tekst</button>
+        </> : <p className="note">{rc.fout || "Laden…"}</p>}
+        <p className="note">In de prompts staat je eigen sleutel. Die kan alleen iets toevoegen, niet je recepten lezen. Deel de prompts met niemand.</p>
+      </section>
+      <section>
+        <h3>Boodschappenlijst in Herinneringen</h3>
+        <p className="note">{d.states?.[BOODSCHAPPEN] ? "Gekoppeld." : "Nog niet gekoppeld. Tot dan kopieert de knop bij een recept de ingrediënten, zodat je ze zelf kunt plakken."}</p>
+        <Steps steps={BOODSCHAP} />
+        <a className="pill" href="https://my.home-assistant.io/redirect/config_flow_start/?domain=local_todo" target="_blank" rel="noreferrer">Maak takenlijst in Home Assistant</a>
+      </section>
+    </div>
+  );
+}
+
+// Rij op Huis.
+export function ReceptenRij({ go }) {
+  const { recepten, nieuw } = useRecepten();
+  const n = recepten?.length;
+  return (
+    <button className="rc-rij rc-huis" onClick={() => go("recepten")}>
+      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true"><rect width="44" height="44" rx="14" fill="var(--sunf)" /><path d="M14 21h16v5a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5zM11 21h22M19 17v-4M25 17v-4" stroke="#0F1430" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <span><b>Recepten</b><small>{nieuw.length ? `${nieuw.length} nieuw van je iPhone` : n ? `${n} bewaard` : "Bewaar recepten uit Instagram"}</small></span>
+      <em>Open ›</em>
+    </button>
+  );
+}
+
+export default function Recepten({ d, go, sub }) {
+  const rc = useRecepten();
+  if (sub === "instellen") return <Instellen d={d} rc={rc} />;
+  if (sub === "nieuw") return <Nieuw key="nieuw" d={d} rc={rc} go={go} />;
+  if (!sub || sub === "zon") return <Lijst rc={rc} go={go} />;
+  if (!rc.recepten) return <p className="note">{rc.fout || "Laden…"}</p>;
+  if (sub.startsWith("nieuw-")) return <Nieuw key={sub} d={d} rc={rc} id={sub.slice(6)} go={go} />;
+  const wijzig = sub.startsWith("wijzig-");
+  const r = rc.recepten.find((x) => x.id === (wijzig ? sub.slice(7) : sub));
+  if (!r) return <div className="rc"><p className="note">Dit recept bestaat niet meer.</p><button className="pill" onClick={() => go("recepten")}>Alle recepten</button></div>;
+  if (wijzig) return <Formulier key={sub} d={d} rc={rc} r0={r} onKlaar={() => history.back()} />;
+  return <Recept key={r.id} d={d} r={r} rc={rc} go={go} />;
+}
