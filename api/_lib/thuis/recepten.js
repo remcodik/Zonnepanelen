@@ -76,7 +76,7 @@ export function voegToe(stukken, { link, tekst }, now) {
   if (!bij) return { id: crypto.randomUUID(), link: link || '', tekst, at: now };
   // Twee keer dezelfde schermafdruk delen verdubbelt niets.
   const samen = !tekst || bij.tekst.includes(tekst) ? bij.tekst : tekst.includes(bij.tekst) ? tekst : [bij.tekst, tekst].filter(Boolean).join('\n');
-  return { ...bij, tekst: samen.slice(0, 12000), at: now };
+  return { ...bij, tekst: samen.slice(0, 24000), at: now };
 }
 
 async function vanIphone(body) {
@@ -85,7 +85,7 @@ async function vanIphone(body) {
   const rauw = vlak(body.tekst) || (body.link ? '' : Object.entries(body).filter(([k]) => k !== 'foto').map(([, v]) => vlak(v)).find(Boolean) || '');
   const alleenLink = /^\s*https?:\/\/\S+\s*$/i.test(rauw);
   const link = schoneLink(vlak(body.link) || (alleenLink ? rauw : ''));
-  const tekst = alleenLink ? '' : str(rauw, 8000);
+  const tekst = alleenLink ? '' : str(rauw, 20000);
   if (!link && !tekst) throw new HttpError(400, 'Er kwam niets binnen. Kijk in de opdracht of het tekstveld bij Haal inhoud van gevuld is.');
   const stukken = await alles(NIEUW);
   const stuk = voegToe(stukken, { link, tekst }, Date.now());

@@ -284,7 +284,7 @@ const DELEN = [
   ["Kijk de verzending na", "Tik op het pijltje bij Haal inhoud van. De methode is POST en de hoofdtekst JSON, met de velden link, tekst en foto."],
 ];
 const GEBRUIK = [
-  ["Maak schermafdrukken", "Eerst van het gerecht: die wordt de foto. Dan van de tekst, helemaal opengeklapt. Bewaar ze in Foto's."],
+  ["Maak schermafdrukken", "Eerst van het gerecht: die wordt de foto. Dan van de tekst, helemaal opengeklapt. Lange tekst? Maak er meer, van boven naar beneden, en laat ze een paar regels overlappen. Bewaar ze in Foto's."],
   ["Deel de post", "Binnen 10 minuten: tik op Deel en kies Bewaar recept. Vraagt je iPhone om toegang tot Foto's, sta dat dan toe."],
   ["Kijk het na", "Open Recepten. Link, tekst en foto staan bij elkaar. Pas aan wat niet klopt en bewaar."],
 ];
