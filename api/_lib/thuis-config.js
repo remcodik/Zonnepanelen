@@ -114,7 +114,7 @@ export const MATCH = {
   [K.plug]: (s) => dc(s) === 'plug',
   [K.chargeState]: isCarState,
   [K.climate]: () => true,
-  [K.limit]: (s) => dc(s) === 'battery',
+  [K.limit]: (s) => dc(s) === 'battery' || /limit|limiet/i.test(nm(s)),
   [K.charging]: (s) => /charging|laden/i.test(nm(s)) && !/reduced|verminder|beperk|verlaag|gereduceer/i.test(nm(s)),
   [K.lock]: (s) => dc(s) === 'lock' && !/cable|kabel/i.test(nm(s)),
   [K.doors]: (s) => dc(s) === 'door',
