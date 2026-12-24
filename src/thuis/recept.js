@@ -99,3 +99,12 @@ export function leesRecept(tekst) {
   }
   return { naam, pers: Math.min(50, pers) || 2, ing, stap, rest, tags: raadTags(String(tekst || "")), notitie: "", link: "" };
 }
+
+export const LINK = /https?:\/\/[^\s<>"']+/i;
+export const isInsta = (link) => /^https?:\/\/([^/]*\.)?instagram\.com\//i.test(link);
+
+// Wat de server uit een receptpagina haalde ({ naam, pers, ing: [tekst], stap, soort }) naar een recept voor het formulier.
+export function vanPagina(p, link) {
+  const tekst = [p.soort, ...p.ing].join("\n");
+  return { naam: p.naam, pers: Math.min(50, p.pers) || 2, ing: p.ing.map(leesIngredient), stap: p.stap, rest: [], tags: raadTags(tekst), notitie: "", link };
+}
