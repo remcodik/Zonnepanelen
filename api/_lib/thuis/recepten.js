@@ -2,6 +2,7 @@
 //   GET                      { recepten, nieuw, deelUrl }
 //   POST ?t=<receptsleutel>  { link, tekst, foto } (elk mag ontbreken, foto = base64) vanaf de iPhone-opdracht: komt in `nieuw`, kan verder niets
 //   POST { recept, nieuwId } opslaan (nieuwId = het binnengekomen stuk dat daarmee klaar is)
+//   POST { nieuwId, tekst }  gewijzigde tekst van een binnengekomen stuk bewaren
 //   POST { haalLink }        recept ophalen van een website (bewaart nog niets)
 //   POST { boodschappen: [tekst] } op de takenlijst Boodschappen in Home Assistant
 //   GET ?foto=<id>           de foto van een recept (JPEG)
@@ -44,7 +45,7 @@ export function schoneLink(tekst) {
 }
 
 export function cleanRecept(r) {
-  const ing = lijst(r?.ing, 80).map((i) => ({ q: getal(i?.q), q2: getal(i?.q2), u: str(i?.u, 20), n: str(i?.n, 200) })).filter((i) => i.n);
+  const ing = lijst(r?.ing, 80).map((i) => ({ q: getal(i?.q), q2: getal(i?.q2), u: str(i?.u, 20), n: str(i?.n, 200), ...(i?.kop === true && { kop: true }) })).filter((i) => i.n);
   return {
     id: ID.test(r?.id || '') ? r.id : crypto.randomUUID(),
     naam: str(r?.naam, 120) || 'Recept zonder naam',
@@ -54,6 +55,7 @@ export function cleanRecept(r) {
     stap: lijst(r?.stap, 60).map((s) => str(s, 1500)).filter(Boolean),
     notitie: str(r?.notitie, 4000),
     link: schoneLink(r?.link),
+    tekst: str(r?.tekst, 20000), // waar het recept uit gelezen is, om later nog aan te passen
     foto: Math.max(0, Number(r?.foto) || 0), // moment van opslaan, 0 = geen foto
     gemaakt: Number(r?.gemaakt) || Date.now(),
   };
@@ -73,10 +75,14 @@ export function voegToe(stukken, { link, tekst }, now) {
   const laatste = stukken.reduce((a, b) => (!a || b.at > a.at ? b : a), null);
   const zelfde = link && stukken.find((s) => s.link === link);
   const bij = zelfde || (!link && laatste?.link && now - laatste.at < SAMEN_MS ? laatste : null);
-  if (!bij) return { id: crypto.randomUUID(), link: link || '', tekst, at: now };
+  if (!bij) return { id: crypto.randomUUID(), link: link || '', tekst, ruw: tekst, at: now };
   // Twee keer dezelfde schermafdruk delen verdubbelt niets.
-  const samen = !tekst || bij.tekst.includes(tekst) ? bij.tekst : tekst.includes(bij.tekst) ? tekst : [bij.tekst, tekst].filter(Boolean).join('\n');
-  return { ...bij, tekst: samen.slice(0, 24000), at: now };
+  // `ruw` is wat de iPhone stuurde, `tekst` wat Remco daar in de app van maakte: zijn wijzigingen blijven staan.
+  const ruw = bij.ruw ?? bij.tekst;
+  const plus = (oud) => [oud, tekst].filter(Boolean).join('\n').slice(0, 24000);
+  if (!tekst || (ruw.includes(tekst) && bij.tekst)) return { ...bij, at: now };
+  if (tekst.includes(ruw) && (bij.tekst === ruw || !bij.tekst)) return { ...bij, tekst, ruw: tekst, at: now };
+  return { ...bij, tekst: plus(bij.tekst), ruw: ruw.includes(tekst) ? ruw : plus(ruw), at: now };
 }
 
 async function vanIphone(body) {
@@ -209,6 +215,12 @@ export default async function recepten(req, res) {
       return res.status(200).end(f.buf);
     }
     if (body.boodschappen) return res.status(200).json(await boodschappen(body.boodschappen));
+    if (!body.recept && typeof body.tekst === 'string' && ID.test(body.nieuwId || '')) {
+      const stuk = JSON.parse((await redis(['HGET', NIEUW, body.nieuwId])) || 'null');
+      if (!stuk) throw new HttpError(404, 'Dit stuk is al bewaard of weggegooid');
+      await redis(['HSET', NIEUW, stuk.id, JSON.stringify({ ...stuk, ruw: stuk.ruw ?? stuk.tekst, tekst: str(body.tekst, 24000) })]);
+      return res.status(200).json({ ok: true });
+    }
     if (!body.recept) throw new HttpError(400, 'Geen recept');
     const recept = cleanRecept(body.recept);
     if (!(await redis(['HEXISTS', KEY, recept.id])) && Number(await redis(['HLEN', KEY])) >= MAX) throw new HttpError(409, `Er passen ${MAX} recepten in de app`);

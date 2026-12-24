@@ -21,6 +21,7 @@ function getal(s) {
 
 export function leesIngredient(s) {
   const r = String(s).trim();
+  if (/\p{L}.*:$/u.test(r) && r.length < 60) return { q: null, q2: null, u: "", n: r.slice(0, -1).trim(), kop: true }; // "Voor de saus:"
   const v = r.match(VOOR);
   if (v && getal(v[1])) return { q: getal(v[1]), q2: getal(v[2]), u: (v[3] || "").toLowerCase(), n: v[4].trim() };
   const a = r.match(ACHTER);
@@ -51,6 +52,22 @@ const KOP_EIND = /^(voedingswaarden?|voedingsinformatie|keukenspullen|keukengere
 const LOS_AANTAL = new RegExp(`^${AANTAL}(?:\\s*[-–]\\s*${AANTAL})?\\s*(?:${EENH})?\\.?$`, "iu");
 // Regels van Instagram zelf die op een schermafdruk meekomen.
 const RUIS = /^(\d{1,2}[:.]\d{2}|volgen|volgend|follow(ing)?|berichten|reels?|posts|meer|more|minder|less|reageren|beantwoorden|antwoorden|reply|vertaling (bekijken|weergeven)|see translation|bewerkt|edited|origineel geluid.*|original audio.*|voeg een reactie toe.*|add a comment.*|(vind ik leuk|liked by|geliket door).*|[\d.,]+\s*(k|m|mln|d\.?)?\s*(likes?|vind-ik-leuks|reacties|comments|views|weergaven)?|(\d+\s*(uur|u|min|dagen|d|w|weken)\s*(geleden)?))$/i;
+// Randen van het scherm op een schermafdruk: klok, batterij, netwerk en de knop terug naar de vorige app
+// ("◀ WhatsApp", door tekstherkenning vaak gelezen als "4 WhatsApp").
+const KLOK = /^\d{1,2}[:.]\d{2}(?![\d/])[^\p{L}]*((5G|4G|LTE|wifi)[^\p{L}]*)?$/iu;
+const APPS = "whatsapp|instagram|safari|chrome|berichten|messages|mail|gmail|facebook|messenger|foto's|photos|notities|notes|telegram|signal|tiktok|pinterest|youtube|albert heijn|app store|opdrachten|shortcuts|google|outlook|teams|linkedin|snapchat|threads|thuis|zoek|search";
+const TERUG_APP = new RegExp(`^(?:\\d{1,2}[:.]\\d{2}\\s*)?[^\\p{L}]{0,4}(?:${APPS})$`, "iu");
+const NETWERK = /^(5G|4G|LTE|KPN|Vodafone|Odido|T-Mobile|Simyo|Ben|Lebara|Youfone)\+?[\s\d%]*$/;
+const ACCOUNT = /^@?(?:_[a-z0-9._]+|[a-z][a-z0-9]*[._][a-z0-9._]*[a-z0-9_])$/;
+const KNOP = /^(gevolgd|vind ik leuk|leuk|opslaan|opgeslagen|delen|deel|verzenden|stuur( een)? bericht|gesponsord|advertentie|suggesties voor jou|voor jou( .)?|vrienden|voor jou .? ?vrienden|gevolgd door .*|gif|.{0,8}door auteur|(alle|bekijk alle) ?[\d.,]* ?reacties( bekijken)?|bekijk vertaling|bekijk profiel|vastgemaakt|auteur|sponsored|share|save|send|for you|view (all )?[\d.,]* ?comments|\S+ en ([\d.,]+ )?anderen|geluid (aan|uit)|\d+ (seconden|minuten|uur|dagen?|weken|week) geleden)$/i;
+const VOLG = /^@?[a-z0-9._]+\s*[•·.\-–]?\s*(volgen|gevolgd|volgend|follow|following)$/i;
+
+// Het invoerveld onder de reacties: hier houdt een schermafdruk op.
+const INVOER = /^(voeg een (opmerking|reactie) t|add a comment)/i;
+// Na de hashtags of de datum van de post komen alleen nog reacties van anderen.
+const EINDE_POST = /^(#[\p{L}\d_]+[\s.…]*)+$|^\d{1,2} (januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december)( \d{4})?$/iu;
+// Tekstherkenning maakt van de pictogrammen bovenin soms losse vreemde tekens ("三の").
+const VREEMD = /^(?!.*[\p{Script=Latin}\d#½¼¾⅓⅔]).*\p{L}/u;
 const RECLAME = /^(volg |follow |bewaar (dit|deze|voor)|save (this|for)|tag |link in|sla (dit|deze)|deel (dit|deze)|reageer|comment )/i;
 const TIJD = /^\d+(\s*[-–]\s*\d+)?\s*(min(uten|uut)?|uur|uren|hours?|mins?|graden|°|personen|persoon|pers\b|porties|servings|kcal|calorie)/i;
 
@@ -112,8 +129,98 @@ export function zonderOverlap(regels) {
   return uit;
 }
 
+// Waar gaat `scherm` verder op wat er al staat? Geeft het begin en einde van het gedeelde stuk.
+function aansluiting(uit, scherm) {
+  const k = uit.map((r) => kern(schoon(r))), s = scherm.map((r) => kern(schoon(r)));
+  let best = null;
+  for (let i = 0; i < Math.min(s.length, 8); i++) {
+    for (let j = Math.max(0, k.length - 80); j < k.length; j++) {
+      let n = 0, tekens = 0;
+      while (j + n < k.length && i + n < s.length && zelfdeRegel(k[j + n], s[i + n])) tekens += s[i + n++].length;
+      const over = k.length - (j + n); // wat er onderaan nog stond, hooguit een half afgekapte regel of twee
+      const alles = i + n === s.length; // dezelfde schermafdruk nog eens
+      if ((n >= 2 ? alles || over <= 3 : n === 1 && tekens >= 13 && over <= 2) && tekens > (best?.tekens || 0)) best = { i, n, tot: alles ? k.length : j + n, tekens };
+    }
+  }
+  return best;
+}
+
+// Tekst zonder de randen van het scherm, reacties en dubbele stukken van overlappende schermafdrukken.
+// Een regel als "4 uien" blijft staan: alleen bekende schermregels gaan weg.
+export function zonderScherm(tekst, inRecept = false) {
+  const schermen = [[]];
+  let naKlok = 0;
+  for (const r of String(tekst || "").split(/\r?\n/)) {
+    const t = r.trim();
+    if (KLOK.test(t) || TERUG_APP.test(t) || INVOER.test(t)) { schermen.push([]); naKlok = 3; continue; }
+    // Vlak na de klok staat de batterij als kaal getal.
+    if (naKlok > 0 && t && naKlok-- && /^[^\p{L}]{1,5}$/u.test(t)) continue;
+    if (t && (NETWERK.test(t) || ACCOUNT.test(t) || KNOP.test(t) || VOLG.test(t) || VREEMD.test(t))) continue;
+    if (t) naKlok = 0;
+    schermen.at(-1).push(r);
+  }
+  const vol = schermen.filter((x) => x.some((r) => r.trim()));
+  const isKop = (r) => KOP_ING.test(schoon(r)) || KOP_STAP.test(schoon(r));
+  let uit = [], bezig = inRecept, klaar = false;
+  for (const s of vol) {
+    let regels = vol.length > 1 ? s.filter((r) => r.trim()) : s;
+    const laatsteKop = regels.findLastIndex(isKop);
+    const eind = regels.findIndex((r, i) => i > laatsteKop && (bezig || laatsteKop >= 0) && EINDE_POST.test(r.trim()));
+    const heeftKop = laatsteKop >= 0;
+    if (eind >= 0) regels = regels.slice(0, eind);
+    const a = uit.length ? aansluiting(uit, regels) : null;
+    // Wat boven de aansluiting staat, is tekst uit de video. Na het eind van de post volgen alleen reacties.
+    if (a) uit = [...uit.slice(0, a.tot), ...regels.slice(a.i + a.n)];
+    else if (uit.length && regels.length >= 4) {
+      // Stond bijna alles er al, dan is dit dezelfde schermafdruk nog eens (met een leesfoutje).
+      const k = uit.map((r) => kern(schoon(r)));
+      const nieuw = regels.filter((r) => { const x = kern(schoon(r)); return x && !k.some((y) => zelfdeRegel(x, y)); });
+      if (nieuw.length > regels.length * 0.3 && (!klaar || heeftKop)) uit.push(...regels);
+    } else if (!klaar || heeftKop) uit.push(...regels);
+    bezig ||= heeftKop;
+    klaar ||= eind >= 0;
+  }
+  // De eerste schermafdruk toont vaak alleen het begin van de titel ("Zalmpasta met …"). Staat die verderop
+  // helemaal, dan begint het recept daar.
+  if (vol.length > 1) {
+    const k = uit.map((r) => kern(schoon(r)));
+    for (let i = 0; i < Math.min(k.length, 12); i++) {
+      const j = k.findIndex((x, m) => m > i && m < i + 25 && k[i].length >= 10 && x.startsWith(k[i]));
+      if (j > 0 && !uit.slice(0, j).some(isKop)) { uit = uit.slice(j); break; }
+    }
+  }
+  return uit.join("\n").trim();
+}
+
+// Een al bewaard recept opschonen: schermregels, reacties en dubbele stukken eruit. Geeft null als er niets te doen is.
+export function schoonOp(r) {
+  const stap = zonderScherm(r.stap.join("\n"), true).split("\n").map((x) => x.trim()).filter((x) => x && !RUIS.test(x));
+  const ing = [];
+  const naam = (i) => (i ? toonIngredient(i) + (i.kop ? ":" : "") : "");
+  const over = zonderOverlap(r.ing.map(naam));
+  for (const t of over) {
+    const vorige = ing.at(-1);
+    if (vorige && /(^|\s)peper$/i.test(vorige.n) && /^zout$/i.test(t)) ing[ing.length - 1] = { ...vorige, n: `${vorige.n} en zout` };
+    else if (vorige && /^(hoeveelheid )?naar (wens|smaak)$/i.test(t)) ing[ing.length - 1] = { ...vorige, n: `${vorige.n}, ${t}` };
+    else if (!TERUG_APP.test(t) && !INVOER.test(t) && !KNOP.test(t) && !VREEMD.test(t)) ing.push(r.ing.find((i) => naam(i) === t));
+  }
+  const dubbel = zonderOverlap(ing.map(naam));
+  const uit = dubbel.length === ing.length ? ing : dubbel.map((t) => ing.find((i) => naam(i) === t));
+  return stap.length === r.stap.length && uit.length === r.ing.length ? null : { ing: uit, stap };
+}
+
+// "Peper en zout, naar wens" is één regel; "ui, knoflook en olie" zijn er drie.
+function splits(r) {
+  if (/^(snuf|scheut|handje|beetje|wat )/i.test(r) || /naar (wens|smaak)/i.test(r)) return [r];
+  return r.replace(/peper en zout|zout en peper/gi, (m) => m.replace(/ /g, "\u00A0")).split(/,|\sen\s/).map((x) => x.replace(/\u00A0/g, " ").trim()).filter(Boolean);
+}
+const titel = (r) => {
+  const t = r.split(/\s[|｜]\s/)[0].replace(/[!.:\s]+$/, "").slice(0, 80);
+  return t.length > 8 && t === t.toUpperCase() ? t[0] + t.slice(1).toLowerCase() : t;
+};
+
 export function leesRecept(tekst) {
-  const ruw = String(tekst || "").split(/\r?\n/).map(schoon).filter(Boolean);
+  const ruw = zonderScherm(tekst).split(/\r?\n/).map(schoon).filter(Boolean);
   // Kopieer je van een website, dan staat "300 g" vaak op een eigen regel boven "spaghetti".
   // Een kaal getal telt alleen onder het kopje Ingrediënten: op Instagram is dat het aantal likes.
   const kop = ruw.findIndex((r) => KOP_ING.test(r));
@@ -128,8 +235,10 @@ export function leesRecept(tekst) {
   regels = zonderOverlap(regels.filter((r) => !account.includes(r)));
   let deel = "", naam = "", pers = 0;
   const ing = [], stap = [], rest = [];
-  for (const r of regels) {
-    const p = r.match(/(\d+)(?:\s*[-–]\s*\d+)?\s*(?:pers|porties|servings|people)/i) || r.match(/(?:serves|voor)\s*:?\s*(\d+)\s*(?:$|pers)/i);
+  let genummerd = false;
+  for (let nr = 0; nr < regels.length; nr++) {
+    const r = regels[nr];
+    const p = r.match(/(\d+)(?:\s*[-–]\s*\d+)?\s*(?:pers|porties|servings|people|glazen|glaasjes)/i) || r.match(/(?:serves|voor)\s*:?\s*(\d+)\s*(?:$|pers)/i);
     if (p && !pers) pers = Number(p[1]);
     if (KOP_ING.test(r)) {
       deel = "i";
@@ -142,19 +251,58 @@ export function leesRecept(tekst) {
     if (deel === "x" || RECLAME.test(r)) continue;
     const i = leesIngredient(r);
     const isIng = i.q != null && !TIJD.test(r) && r.length < 90 && !/^\d+[.)]\s/.test(r);
-    if (!naam && !isIng && !/^\d+[.)]\s/.test(r)) { naam = r.replace(/[!.:\s]+$/, "").slice(0, 80); continue; }
+    if (!naam && !isIng && !/^\d+[.)]\s/.test(r)) {
+      // Een lange titel loopt door: na een koppelteken, of met een kleine letter.
+      let t = r;
+      while (nr + 1 < regels.length && !KOP_ING.test(regels[nr + 1]) && (/\p{L}-$/u.test(t) || (/\s[|｜]\s/.test(t) && /^\p{Ll}/u.test(regels[nr + 1]) && regels[nr + 1].length < 40))) t += (t.endsWith("-") ? "" : " ") + regels[++nr];
+      naam = titel(t);
+      continue;
+    }
     if (p && r.length < 30) continue;
     if (deel === "s" || /^\d+[.)]\s/.test(r) || /^stap \d/i.test(r)) {
       deel = "s";
       const kaal = r.replace(/^(\d+[.)]|stap \d+[:.)]?)\s*/i, "");
       // Een schermafdruk breekt zinnen af: gaat de regel met een kleine letter verder, dan hoort hij bij de vorige.
-      if (kaal === r && stap.length && /^\p{Ll}/u.test(r) && !/[.!?]$/.test(stap.at(-1))) stap[stap.length - 1] += ` ${r}`;
+      // In een genummerde lijst geldt dat voor elke regel zonder nummer.
+      if (kaal !== r) genummerd = true;
+      if (kaal === r && stap.length && (genummerd || /^\p{Ll}/u.test(r)) && !/[.!?]$/.test(stap.at(-1))) stap[stap.length - 1] += ` ${r}`;
       else if (kaal) stap.push(kaal);
     } else if (isIng) ing.push(i);
-    else if (deel === "i" && r.length < 70 && !/[.:!?]$/.test(r)) r.split(/,|\sen\s/).map((x) => x.trim()).filter(Boolean).forEach((x) => ing.push(leesIngredient(x)));
+    // Een kopje binnen de ingrediënten ("Pistache-rucolapesto:", "Voor de saus") houdt de groepen uit elkaar.
+    else if (deel === "i" && r.length < 50 && !/^(tip|let op|nb|ps)\b/i.test(r) && (i.kop || /^voor (de|het) /i.test(r))) ing.push({ ...i, n: r.replace(/:$/, "").trim(), kop: true });
+    else if (deel === "i" && r.length < 70 && !/[.:!?]$/.test(r)) splits(r).forEach((x) => ing.push(leesIngredient(x)));
     else if (!TIJD.test(r) && r.length > 12) rest.push(r); // niet stil weggooien: de app laat ze zien
   }
   return { naam, pers: Math.min(50, pers) || 2, ing, stap, rest, tags: raadTags([naam, ...ing.map((i) => i.n)].join("\n") + (ing.length ? "" : `\n${tekst || ""}`), regels.filter((r) => !stap.includes(r)).join("\n"), ing.length), notitie: "", link: "" };
+}
+
+// Verschil tussen twee lezingen van de tekst toepassen op het recept zoals Remco het nu heeft.
+// Wat hij zelf toevoegde, wijzigde of weghaalde blijft zo; alleen wat in de tekst veranderde, verandert mee.
+function pasToe(mijn, oud, nieuw, sleutel) {
+  const nummer = (l) => { const n = {}; return l.map((x) => { const k = sleutel(x); n[k] = (n[k] || 0) + 1; return `${k}#${n[k]}`; }); };
+  const kOud = nummer(oud), kNieuw = nummer(nieuw), kMijn = nummer(mijn);
+  const uit = mijn.map((x, i) => [kMijn[i], x]).filter(([k]) => !kOud.includes(k) || kNieuw.includes(k));
+  nieuw.forEach((x, i) => {
+    if (kOud.includes(kNieuw[i]) || uit.some(([k]) => k === kNieuw[i])) return;
+    // Naast de dichtstbijzijnde regel die er nog staat: eerst erboven, anders eronder.
+    const zoek = (l) => { for (const k of l) { const p = uit.findIndex(([x]) => x === k); if (p >= 0) return p; } return -1; };
+    const boven = zoek(kNieuw.slice(0, i).reverse()), onder = zoek(kNieuw.slice(i + 1));
+    const plek = boven >= 0 ? boven + 1 : onder >= 0 ? onder : uit.length;
+    uit.splice(plek, 0, [kNieuw[i], x]);
+  });
+  return uit.map(([, x]) => x);
+}
+export function herlees(mijn, tekstOud, tekstNieuw) {
+  const a = leesRecept(tekstOud), b = leesRecept(tekstNieuw), zelf = (x) => x;
+  return {
+    ...mijn,
+    naam: !mijn.naam || mijn.naam === a.naam ? b.naam : mijn.naam,
+    pers: mijn.pers === a.pers ? b.pers : mijn.pers,
+    ing: pasToe(mijn.ing, a.ing, b.ing, (i) => JSON.stringify([i.q, i.q2 ?? null, i.u, i.n, Boolean(i.kop)])),
+    stap: pasToe(mijn.stap, a.stap, b.stap, zelf),
+    rest: pasToe(mijn.rest || [], a.rest, b.rest, zelf),
+    tags: pasToe(mijn.tags, a.tags, b.tags, zelf),
+  };
 }
 
 export const LINK = /https?:\/\/[^\s<>"']+/i;

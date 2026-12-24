@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
 import { useRecepten, naarBoodschappen, haalRecept, haalFoto, maakKlein, fotoUrl } from "../recepten.js";
-import { TAGS, LINK, isInsta, leesRecept, leesIngredient, toonIngredient, vanPagina } from "../recept.js";
+import { TAGS, LINK, isInsta, leesRecept, herlees, zonderScherm, schoonOp, leesIngredient, toonIngredient, vanPagina } from "../recept.js";
 import { Steps } from "./Wekker.jsx";
 
 const om = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
@@ -42,6 +42,12 @@ function Bord({ tags }) {
   const a = kl[0] || "#D9A441", b = kl[1] || "#F3E3C3";
   return <svg width="52" height="52" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#E9E5DA" /><circle cx="32" cy="32" r="22" fill={a} /><circle cx="25" cy="27" r="8" fill={b} /><circle cx="40" cy="31" r="6" fill="#F7C27A" /><circle cx="30" cy="42" r="5" fill={b} /></svg>;
 }
+
+// Wijzigingen die nog niet bewaard zijn, blijven op dit apparaat staan als je het scherm verlaat.
+const CONCEPT = "thuis:receptconcept:";
+const leesConcept = (id) => { try { return JSON.parse(localStorage.getItem(CONCEPT + id)); } catch { return null; } };
+const zetConcept = (id, c) => { try { if (c) localStorage.setItem(CONCEPT + id, JSON.stringify(c)); else localStorage.removeItem(CONCEPT + id); } catch { /* opslag vol: dan alleen in beeld */ } };
+const telIng = (l) => l.filter((i) => !i.kop).length;
 
 function Lijst({ rc, go }) {
   const [zoek, setZoek] = useState("");
@@ -84,7 +90,7 @@ function Recept({ d, r, rc, go }) {
   const [weg, setWeg] = useState(false);
   const [bezig, setBezig] = useState(false);
   const k = pers / r.pers;
-  const nodig = r.ing.filter((_, i) => !uit.includes(i)).map((i) => toonIngredient(i, k));
+  const nodig = r.ing.filter((x, i) => !x.kop && !uit.includes(i)).map((i) => toonIngredient(i, k));
   const st = d.live ? d.states?.[BOODSCHAPPEN] : null;
   const gekoppeld = Boolean(st) && st.state !== "unavailable";
   const probeer = async (f, ok) => {
@@ -105,7 +111,7 @@ function Recept({ d, r, rc, go }) {
           <span className="rc-pers"><button onClick={() => setPers(Math.max(1, pers - 1))} aria-label="Minder personen">−</button><span aria-live="polite">{pers} pers.</span><button onClick={() => setPers(Math.min(50, pers + 1))} aria-label="Meer personen">+</button></span>
         </div>
         {r.ing.length > 0 && <p className="note">Tik weg wat je al in huis hebt.</p>}
-        {r.ing.map((i, n) => (
+        {r.ing.map((i, n) => i.kop ? <h4 key={n} className="rc-groep">{i.n}</h4> : (
           <button key={n} className="rc-ing" role="checkbox" aria-checked={!uit.includes(n)} onClick={() => setUit(om(uit, n))}><i aria-hidden="true">✓</i><span>{toonIngredient(i, k)}</span></button>
         ))}
         <VoegToe label="Ingrediënt toevoegen" hint="Bijv. 2 el sojasaus" voeg={(v) => { const i = leesIngredient(v); probeer(() => rc.bewaar({ ...r, ing: [...r.ing, { ...i, q: i.q && i.q / k, q2: i.q2 && i.q2 / k }] })); }} />
@@ -122,6 +128,7 @@ function Recept({ d, r, rc, go }) {
         {r.stap.length ? <ol className="rc-stap">{r.stap.map((s, i) => <li key={i}>{s}</li>)}</ol> : <p className="note">Nog geen stappen. Voeg ze toe via Wijzig recept{r.link ? ", of kijk in de video" : ""}.</p>}
       </section>
       <section className="rc-knoppen">
+        {schoonOp(r) && <p className="note">In dit recept staan nog regels van je scherm of dubbele regels. Je haalt ze in één keer weg via Wijzig recept.</p>}
         <button className="pill" onClick={() => go("recepten", `wijzig-${r.id}`)}>Wijzig recept</button>
         {!weg ? <button className="act-link" onClick={() => setWeg(true)}>Verwijder recept</button>
           : <span className="rc-weg"><button className="pill" onClick={() => setWeg(false)}>Toch houden</button><button className="pill fout" disabled={bezig} onClick={() => probeer(() => rc.verwijder(r.id), "Recept verwijderd").then((ok) => ok && location.replace("#recepten"))}>Ja, verwijder</button></span>}
@@ -131,10 +138,34 @@ function Recept({ d, r, rc, go }) {
 }
 
 // Eén formulier voor nakijken na het inlezen én voor later wijzigen.
-function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
-  const [r, setR] = useState(r0);
-  const [stap, setStap] = useState(r0.stap.join("\n"));
-  const [rest, setRest] = useState(r0.rest || []);
+function Formulier({ d, r0, rc, nieuwId, onKlaar, onTekst, onWeg }) {
+  const sleutel = r0.id || nieuwId;
+  const [c0, setC0] = useState(() => (sleutel ? leesConcept(sleutel) : null));
+  const [r, setR] = useState(c0 ? { ...r0, ...c0.r } : r0);
+  const [stap, setStap] = useState(c0 ? c0.stap : r0.stap.join("\n"));
+  const [rest, setRest] = useState(c0 ? c0.rest : r0.rest || []);
+  const [tekst, setTekst] = useState(c0 ? c0.tekst : r0.tekst || "");
+  const eerste = useRef(true);
+  useEffect(() => {
+    if (eerste.current) { eerste.current = false; return; }
+    if (sleutel) zetConcept(sleutel, { at: Date.now(), r: { naam: r.naam, pers: r.pers, ing: r.ing, tags: r.tags, notitie: r.notitie, link: r.link }, stap, rest, tekst });
+  }, [sleutel, r, stap, rest, tekst]);
+  const opnieuw = () => {
+    eerste.current = true;
+    zetConcept(sleutel, null);
+    setR(r0); setStap(r0.stap.join("\n")); setRest(r0.rest || []); setTekst(r0.tekst || ""); setC0(null);
+  };
+  const stappen = stap.split("\n").map((s) => s.trim()).filter(Boolean);
+  const net = schoonOp({ ing: r.ing, stap: stappen });
+  // Tekst gewijzigd: alleen het verschil gaat naar het recept, wat je zelf aanpaste blijft staan.
+  const pasTekst = (t) => {
+    const n = herlees({ ...r, rest, stap: stappen }, tekst, t);
+    setR((c) => ({ ...c, naam: n.naam, pers: n.pers, ing: n.ing, tags: n.tags }));
+    setStap(n.stap.join("\n"));
+    setRest(n.rest);
+    setTekst(t);
+    onTekst?.(t);
+  };
   const [bezig, setBezig] = useState(false);
   const [foto, setFoto] = useState(); // undefined = laten zoals het is, null = weg, tekst = nieuwe foto
   const [fotoMeld, setFotoMeld] = useState("");
@@ -159,16 +190,20 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
   const plusStap = (t) => setStap((s) => [s.trim(), t].filter(Boolean).join("\n"));
   const bewaar = async () => {
     setBezig(true);
+    await rc.vergeetTekst();
     try {
       const { rest: _, fotoAdres: _f, ...kaal } = r;
-      const b = await rc.bewaar({ ...kaal, stap: stap.split("\n").map((s) => s.trim()).filter(Boolean) }, nieuwId, foto && foto.slice(foto.indexOf(",") + 1));
+      const b = await rc.bewaar({ ...kaal, tekst, stap: stappen }, nieuwId, foto && foto.slice(foto.indexOf(",") + 1));
+      if (sleutel) zetConcept(sleutel, null);
       d.say("Recept bewaard");
       onKlaar(b);
     } catch (e) { d.say(e.message); setBezig(false); }
   };
   return (
     <div className="rc">
-      {onTerug && <p className="rc-zin">{r0.ing.length} {r0.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {r0.stap.length} {r0.stap.length === 1 ? "stap" : "stappen"} gevonden. Pas aan wat niet klopt.</p>}
+      {!r0.id && <p className="rc-zin">{telIng(r.ing)} {telIng(r.ing) === 1 ? "ingrediënt" : "ingrediënten"} en {stappen.length} {stappen.length === 1 ? "stap" : "stappen"} gevonden. Pas aan wat niet klopt.</p>}
+      {c0 && <div className="rc-let"><p>Je vorige wijzigingen staan hier nog, maar zijn nog niet bewaard.</p>{r0.id && <button className="pill" onClick={opnieuw}>Toch niet wijzigen</button>}</div>}
+      {net && <div className="rc-let"><p>Er staan regels van je scherm of dubbele regels in. Opschonen maakt van {r.ing.length} regels ingrediënten er {net.ing.length} en van {stappen.length} stappen {net.stap.length}.</p><button className="pill" onClick={() => { zet({ ing: net.ing }); setStap(net.stap.join("\n")); }}>Schoon op</button></div>}
       <label>Naam<input value={r.naam} onChange={(e) => zet({ naam: e.target.value })} placeholder="Naam van het recept" /></label>
       <section>
         <h3>Foto</h3>
@@ -190,7 +225,7 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
         </div>
         <p className="note">Voor hoeveel personen is dit recept geschreven?</p>
         {r.ing.map((i, n) => (
-          <div key={n} className="rc-ing"><span>{toonIngredient(i)}</span><button onClick={() => zet({ ing: r.ing.filter((_, m) => m !== n) })} aria-label={`Verwijder ${i.n}`}>×</button></div>
+          <div key={n} className={i.kop ? "rc-ing rc-groep" : "rc-ing"}><span>{toonIngredient(i)}</span><button onClick={() => zet({ ing: r.ing.filter((_, m) => m !== n) })} aria-label={`Verwijder ${i.n}`}>×</button></div>
         ))}
         <VoegToe label="Ingrediënt toevoegen" hint="Bijv. 2 el sojasaus" voeg={(v) => zet({ ing: [...r.ing, leesIngredient(v)] })} />
       </section>
@@ -203,11 +238,16 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
         })}
       </section>}
       <label>Bereiding, één stap per regel<textarea rows="6" value={stap} onChange={(e) => setStap(e.target.value)} /></label>
+      <details className="rc-tekst">
+        <summary>{tekst ? "Tekst waar dit uit komt" : "Tekst plakken"}</summary>
+        <p className="note">Pas je hier iets aan, dan verandert het recept hierboven mee. Wat je zelf al had gewijzigd, blijft staan.</p>
+        <textarea rows="9" value={tekst} aria-label="Tekst van het recept" onChange={(e) => pasTekst(e.target.value)} />
+      </details>
       <label>Mijn opmerkingen<textarea rows="3" value={r.notitie} onChange={(e) => zet({ notitie: e.target.value })} placeholder="Bijv. minder zout, kinderen vonden dit lekker" /></label>
       <label>Link<input inputMode="url" autoCapitalize="none" value={r.link} onChange={(e) => zet({ link: e.target.value })} placeholder="https://www.instagram.com/…" /></label>
       <NaarBron link={r.link} />
       <button className="rc-groot" disabled={bezig} onClick={bewaar}>{bezig ? "Bewaren…" : "Bewaar recept"}</button>
-      {onTerug && <button className="act-link" onClick={onTerug}>‹ Terug</button>}
+      {onWeg && <button className="act-link" onClick={() => { zetConcept(sleutel, null); onWeg(); }}>Gooi dit weg</button>}
     </div>
   );
 }
@@ -215,12 +255,20 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
 const DRAFT = "thuis:receptconcept"; // getypte tekst overleeft het sluiten van de app
 function Nieuw({ d, rc, id, go }) {
   const stuk = id ? rc.nieuw.find((n) => n.id === id) : null;
-  const [tekst, setTekst] = useState(() => (id ? stuk?.tekst || "" : localStorage.getItem(DRAFT) || ""));
+  const [tekst, setTekst] = useState(() => (id ? zonderScherm(stuk?.tekst) : localStorage.getItem(DRAFT) || ""));
   const [link, setLink] = useState(stuk?.link || "");
-  const [r, setR] = useState(null);
+  // Was je dit al aan het nakijken, dan ga je daar verder. Kwam er daarna nog tekst bij, dan begint het nakijken opnieuw.
+  const [r, setR] = useState(() => {
+    const c = id && leesConcept(id);
+    if (!c) return null;
+    if (!stuk || c.at < stuk.at) { zetConcept(id, null); return null; }
+    return { ...c.r, stap: c.stap.split("\n").filter(Boolean), rest: c.rest, tekst: c.tekst, fotoAdres: stuk.foto ? fotoUrl(stuk) : "" };
+  });
   // De schermafdruk kan binnenkomen terwijl dit scherm al open staat.
   const binnen = stuk?.tekst;
-  useEffect(() => { if (binnen) setTekst((t) => t || binnen); }, [binnen]);
+  useEffect(() => { if (binnen) setTekst((t) => t || zonderScherm(binnen)); }, [binnen]);
+  // Je wijzigingen in een binnengekomen tekst blijven bewaard, ook als je het scherm verlaat.
+  const onthoud = (t) => { setTekst(t); if (id) rc.bewaarTekst(id, t); };
   useEffect(() => { if (!id) localStorage.setItem(DRAFT, tekst); }, [id, tekst]);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState("");
@@ -233,7 +281,7 @@ function Nieuw({ d, rc, id, go }) {
   const lees = async (t, l) => {
     const { adres: a, kaal: k } = ontleed(t, l);
     setFout("");
-    if (k) setR({ ...leesRecept(k), link: a, fotoAdres: vanTelefoon });
+    if (k) setR({ ...leesRecept(k), tekst: k, link: a, fotoAdres: vanTelefoon });
     else {
       setBezig(true);
       try { const p = vanPagina(await haalRecept(a), a); setR({ ...p, fotoAdres: p.fotoAdres || vanTelefoon }); } catch (e) { setLink(a); setTekst(""); setFout(e.message); return; } finally { setBezig(false); }
@@ -242,7 +290,8 @@ function Nieuw({ d, rc, id, go }) {
   };
   // Na plakken gaat het vanzelf: een link ophalen, of een tekst waar ingrediënten én stappen in staan.
   const wijzig = (t, l) => {
-    setTekst(t); setLink(l); setFout("");
+    if (t !== tekst) onthoud(t);
+    setLink(l); setFout("");
     if (!geplakt.current || bezig) return;
     geplakt.current = false;
     const { adres: a, kaal: k } = ontleed(t, l);
@@ -250,7 +299,8 @@ function Nieuw({ d, rc, id, go }) {
     if (g ? g.ing.length > 1 && g.stap.length : a) lees(t, l);
   };
   const plak = () => { geplakt.current = true; setTimeout(() => { geplakt.current = false; }, 300); };
-  if (r) return <Formulier d={d} rc={rc} r0={r} nieuwId={id} onTerug={() => setR(null)} onKlaar={(b) => { localStorage.removeItem(DRAFT); location.replace(`#recepten/${b.id}`); window.scrollTo(0, 0); }} />;
+  const gooi = () => rc.vergeetTekst().then(() => rc.gooiWeg(id)).then(() => location.replace("#recepten")).catch((e) => d.say(e.message));
+  if (r) return <Formulier d={d} rc={rc} r0={r} nieuwId={id} onTekst={onthoud} onWeg={stuk && gooi} onKlaar={(b) => { localStorage.removeItem(DRAFT); location.replace(`#recepten/${b.id}`); window.scrollTo(0, 0); }} />;
   return (
     <div className="rc">
       <p className="rc-zin">{id && !tekst && isInsta(link) ? "De link is binnen, de tekst nog niet. Maak schermafdrukken van de tekst en deel de post nog eens, of plak de tekst hieronder." : "Plak de link van een receptensite, of de tekst onder een Instagram-post. De app haalt er de ingrediënten en stappen uit."}</p>
@@ -258,10 +308,10 @@ function Nieuw({ d, rc, id, go }) {
       <NaarBron link={adres} />
       {fout && <p className="rc-fout" role="alert">{fout}</p>}
       <label>Tekst van het recept<textarea rows="11" value={tekst} onPaste={plak} onChange={(e) => wijzig(e.target.value, link)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
-      {gelezen && !bezig && <p className="note" role="status">Tot nu toe gevonden: {gelezen.ing.length} {gelezen.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {gelezen.stap.length} {gelezen.stap.length === 1 ? "stap" : "stappen"}. Ontbreekt er iets, plak het er dan onder.</p>}
+      {gelezen && !bezig && <p className="note" role="status">Tot nu toe gevonden: {telIng(gelezen.ing)} {telIng(gelezen.ing) === 1 ? "ingrediënt" : "ingrediënten"} en {gelezen.stap.length} {gelezen.stap.length === 1 ? "stap" : "stappen"}. Ontbreekt er iets, plak het er dan onder.</p>}
       <button className="rc-groot" disabled={bezig || (!kaal && !adres)} onClick={() => lees(tekst, link)}>{bezig ? "Recept ophalen…" : kaal || !adres ? "Haal het recept eruit" : "Haal het recept op"}</button>
       <button className="act-link" onClick={() => { setR({ naam: "", pers: 2, ing: [], stap: [], tags: [], notitie: "", link: adres, fotoAdres: vanTelefoon }); window.scrollTo(0, 0); }}>Zonder tekst, zelf invullen ›</button>
-      {id && stuk && <button className="act-link" onClick={() => rc.gooiWeg(id).then(() => location.replace("#recepten")).catch((e) => d.say(e.message))}>Gooi dit weg</button>}
+      {id && stuk && <button className="act-link" onClick={gooi}>Gooi dit weg</button>}
       {!id && <button className="act-link" onClick={() => go("recepten", "instellen")}>Delen vanaf je iPhone instellen ›</button>}
     </div>
   );

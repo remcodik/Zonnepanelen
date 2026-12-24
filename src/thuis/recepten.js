@@ -1,5 +1,5 @@
 // Recepten uit de eigen opslag (privé, alleen ingelogd). Eén keer laden, delen tussen Huis en Recepten.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { appKey, getJson, postJson, delJson } from "./api.js";
 
 const PAD = "/api/thuis/recepten";
@@ -32,7 +32,31 @@ export function useRecepten() {
     await delJson(`${PAD}?nieuw=${id}`);
     zet({ ...cache, nieuw: cache.nieuw.filter((x) => x.id !== id) });
   };
-  return { recepten: r?.recepten || null, nieuw: r?.nieuw || [], deelUrl: r?.deelUrl, laatst: r?.laatst || null, fout, bewaar, verwijder, gooiWeg };
+  // Tekst van een binnengekomen stuk: meteen in beeld, kort daarna op de server (ook als de app naar de achtergrond gaat).
+  const wacht = useRef(null);
+  const onderweg = useRef(null);
+  const stuur = useCallback(() => {
+    const w = wacht.current;
+    if (!w) return;
+    clearTimeout(w.t);
+    wacht.current = null;
+    onderweg.current = fetch(PAD, { method: "POST", keepalive: w.tekst.length < 15000, headers: { "x-app-key": appKey(), "Content-Type": "application/json" }, body: JSON.stringify({ nieuwId: w.id, tekst: w.tekst }) }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const weg = () => document.visibilityState === "hidden" && stuur();
+    document.addEventListener("visibilitychange", weg);
+    window.addEventListener("pagehide", stuur);
+    return () => { document.removeEventListener("visibilitychange", weg); window.removeEventListener("pagehide", stuur); stuur(); };
+  }, [stuur]);
+  const bewaarTekst = (id, tekst) => {
+    if (!cache) return;
+    zet({ ...cache, nieuw: cache.nieuw.map((n) => (n.id === id ? { ...n, tekst } : n)) });
+    clearTimeout(wacht.current?.t);
+    wacht.current = { id, tekst, t: setTimeout(stuur, 700) };
+  };
+  // Voor bewaren of weggooien: een verzending die nog loopt, mag het stuk daarna niet terugzetten.
+  const vergeetTekst = async () => { clearTimeout(wacht.current?.t); wacht.current = null; await onderweg.current; };
+  return { bewaarTekst, vergeetTekst, recepten: r?.recepten || null, nieuw: r?.nieuw || [], deelUrl: r?.deelUrl, laatst: r?.laatst || null, fout, bewaar, verwijder, gooiWeg };
 }
 
 export const naarBoodschappen = (boodschappen) => postJson(PAD, { boodschappen });
