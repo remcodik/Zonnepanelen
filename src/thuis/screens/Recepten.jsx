@@ -2,7 +2,7 @@
 //   #recepten · #recepten/<id> · #recepten/wijzig-<id> · #recepten/nieuw(-<id van de iPhone>) · #recepten/instellen
 import { useEffect, useRef, useState } from "react";
 import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
-import { useRecepten, naarBoodschappen, haalRecept } from "../recepten.js";
+import { useRecepten, naarBoodschappen, haalRecept, haalFoto, maakKlein, fotoUrl } from "../recepten.js";
 import { TAGS, LINK, isInsta, leesRecept, leesIngredient, toonIngredient, vanPagina } from "../recept.js";
 import { Steps } from "./Wekker.jsx";
 
@@ -35,7 +35,7 @@ function NaarBron({ link }) {
   return <a className="pill rc-bron" href={link} target="_blank" rel="noreferrer">{isInsta(link) ? "Open in Instagram ›" : "Open het origineel ›"}</a>;
 }
 
-// Bord in kleur van de tags: herkenbaar zonder foto (Instagram geeft de foto niet mee).
+// Bord in kleur van de tags: voor recepten zonder foto (Instagram geeft de foto niet mee).
 const BORD = [["Vis", "#F07F5A"], ["Kip", "#E0A860"], ["Vlees", "#A9503A"], ["Nagerecht", "#A9744F"], ["Vega", "#4C9A57"]];
 function Bord({ tags }) {
   const kl = BORD.filter(([t]) => tags.includes(t)).map(([, c]) => c);
@@ -66,7 +66,7 @@ function Lijst({ rc, go }) {
       </>}
       {list.map((r) => (
         <button key={r.id} className="rc-rij" onClick={() => go("recepten", r.id)}>
-          <Bord tags={r.tags} />
+          {r.foto ? <img className="rc-mini" src={fotoUrl(r)} alt="" loading="lazy" width="52" height="52" /> : <Bord tags={r.tags} />}
           <span><b>{r.naam}</b><small>{r.tags.join(" · ") || "Nog geen tags"}</small></span>
         </button>
       ))}
@@ -96,6 +96,7 @@ function Recept({ d, r, rc, go }) {
     : probeer(() => navigator.clipboard.writeText(nodig.join("\n")), "Gekopieerd. Plak ze in Herinneringen.");
   return (
     <div className="rc">
+      {r.foto > 0 && <img className="rc-foto" src={fotoUrl(r)} alt={`Foto van ${r.naam}`} />}
       <h2 className="rc-naam">{r.naam}</h2>
       <NaarBron link={r.link} />
       {r.tags.length > 0 && <Chips label="Tags, tik om te filteren" tags={r.tags} aan={[]} tik={(t) => { sessionStorage.setItem("thuis:recepttag", t); go("recepten"); }} />}
@@ -135,13 +136,32 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
   const [stap, setStap] = useState(r0.stap.join("\n"));
   const [rest, setRest] = useState(r0.rest || []);
   const [bezig, setBezig] = useState(false);
+  const [foto, setFoto] = useState(); // undefined = laten zoals het is, null = weg, tekst = nieuwe foto
+  const [fotoMeld, setFotoMeld] = useState("");
+  const zelf = useRef(false); // zelf gekozen gaat voor de foto van de site
+  const adres = r0.fotoAdres;
+  useEffect(() => {
+    if (!adres) return;
+    let weg = false;
+    setFotoMeld("Foto van de site ophalen…");
+    haalFoto(adres).then((f) => { if (!weg && !zelf.current) { setFoto(f); setFotoMeld(""); } }, () => { if (!weg && !zelf.current) setFotoMeld("De site geeft de foto niet mee. Kies er zelf een."); });
+    return () => { weg = true; };
+  }, [adres]);
+  const kies = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    zelf.current = true;
+    try { setFoto(await maakKlein(f)); setFotoMeld(""); } catch (x) { setFotoMeld(x.message); }
+  };
+  const beeld = foto === undefined ? fotoUrl(r0) : foto;
   const zet = (x) => setR((c) => ({ ...c, ...x }));
   const plusStap = (t) => setStap((s) => [s.trim(), t].filter(Boolean).join("\n"));
   const bewaar = async () => {
     setBezig(true);
     try {
-      const { rest: _, ...kaal } = r;
-      const b = await rc.bewaar({ ...kaal, stap: stap.split("\n").map((s) => s.trim()).filter(Boolean) }, nieuwId);
+      const { rest: _, fotoAdres: _f, ...kaal } = r;
+      const b = await rc.bewaar({ ...kaal, stap: stap.split("\n").map((s) => s.trim()).filter(Boolean) }, nieuwId, foto && foto.slice(foto.indexOf(",") + 1));
       d.say("Recept bewaard");
       onKlaar(b);
     } catch (e) { d.say(e.message); setBezig(false); }
@@ -150,6 +170,15 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
     <div className="rc">
       {onTerug && <p className="rc-zin">{r0.ing.length} {r0.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {r0.stap.length} {r0.stap.length === 1 ? "stap" : "stappen"} gevonden. Pas aan wat niet klopt.</p>}
       <label>Naam<input value={r.naam} onChange={(e) => zet({ naam: e.target.value })} placeholder="Naam van het recept" /></label>
+      <section>
+        <h3>Foto</h3>
+        {beeld && <img className="rc-foto" src={beeld} alt="Foto bij dit recept" />}
+        {fotoMeld && <p className="note" role="status">{fotoMeld}</p>}
+        <div className="rc-fotoknop">
+          <label className="pill">{beeld ? "Andere foto" : "Kies foto of schermafdruk"}<input type="file" accept="image/*" onChange={kies} /></label>
+          {beeld && <button className="pill" onClick={() => { zelf.current = true; setFoto(null); setFotoMeld(""); }}>Foto weg</button>}
+        </div>
+      </section>
       <section>
         <h3>Tags</h3>
         <Chips label="Tags kiezen" tags={alleTags([...(rc.recepten || []), r])} aan={r.tags} tik={(t) => zet({ tags: om(r.tags, t) })} />

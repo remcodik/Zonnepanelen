@@ -20,12 +20,12 @@ async function controleer(u) {
   if (!adressen.every(openbaar)) throw new HttpError(400, 'Deze link wijst niet naar een openbare website');
 }
 
-async function haalPagina(link) {
+async function haal(link, accept, max) {
   let u = new URL(link);
   const signal = AbortSignal.timeout(9000);
   for (let i = 0; i < 5; i++) {
     await controleer(u);
-    const r = await fetch(u, { redirect: 'manual', signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ThuisApp/1.0)', Accept: 'text/html', 'Accept-Language': 'nl,en;q=0.8' } });
+    const r = await fetch(u, { redirect: 'manual', signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ThuisApp/1.0)', Accept: accept, 'Accept-Language': 'nl,en;q=0.8' } });
     const naar = r.status >= 300 && r.status < 400 && r.headers.get('location');
     if (naar) { u = new URL(naar, u); continue; }
     if (r.status === 404 || r.status === 410) throw new HttpError(404, 'Deze pagina bestaat niet (meer). Kijk de link na.');
@@ -35,9 +35,9 @@ async function haalPagina(link) {
     for await (const d of r.body || []) {
       delen.push(d);
       n += d.length;
-      if (n > MAX_BYTES) break;
+      if (n > max) break;
     }
-    return Buffer.concat(delen).toString('utf8');
+    return { buf: Buffer.concat(delen), url: u.href, teGroot: n > max };
   }
   throw new HttpError(422, `De link blijft doorverwijzen. ${PLAK}`);
 }
@@ -77,7 +77,7 @@ function stappen(v) {
   }).map((s) => s.replace(/^(\d+[.)]|stap \d+[:.)]?)\s+/i, '')).filter(Boolean);
 }
 
-// { naam, pers, ing: [tekst], stap: [tekst], soort, min } of null als er geen recept in de pagina staat.
+// { foto, naam, pers, ing: [tekst], stap: [tekst], soort, min } of null als er geen recept in de pagina staat.
 export function leesPagina(html) {
   for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     let data;
@@ -93,7 +93,9 @@ export function leesPagina(html) {
     const soort = [r.name, r.recipeCategory, r.keywords, r.suitableForDiet].flatMap(rij).filter((x) => typeof x === 'string').map(plat).join(' ');
     const duur = String(r.totalTime || '').match(/^P(?:T|0D)?T?(?:(\d+)H)?(?:(\d+)M)?/);
     const min = duur ? Number(duur[1] || 0) * 60 + Number(duur[2] || 0) : 0;
-    return { naam: plat(r.name).slice(0, 120), pers, ing: ing.slice(0, 80), stap: stap.slice(0, 60), soort: soort.slice(0, 1000), min };
+    const beeld = rij(r.image)[0];
+    const foto = String((typeof beeld === 'object' ? beeld?.url || beeld?.contentUrl : beeld) || '');
+    return { foto, naam: plat(r.name).slice(0, 120), pers, ing: ing.slice(0, 80), stap: stap.slice(0, 60), soort: soort.slice(0, 1000), min };
   }
   return null;
 }
@@ -101,14 +103,46 @@ export function leesPagina(html) {
 export async function receptVanLink(link) {
   if (!link) throw new HttpError(400, 'Dit is geen link. Plak een adres dat met https:// begint.');
   if (/(^|\.)(instagram|facebook|tiktok)\.com$/i.test(new URL(link).hostname)) throw new HttpError(422, 'Van deze site krijgt de app alleen de link, niet de tekst. Plak de tekst onder de post hieronder, of deel een schermafdruk.');
-  let html;
+  let html, url;
   try {
-    html = await haalPagina(link);
+    const p = await haal(link, 'text/html', MAX_BYTES);
+    html = p.buf.toString('utf8');
+    url = p.url;
   } catch (e) {
     if (e instanceof HttpError) throw e;
     throw new HttpError(422, `De website gaf geen antwoord. Probeer het nog eens. Lukt het weer niet? ${PLAK}`);
   }
   const r = leesPagina(html);
   if (!r) throw new HttpError(422, `Op deze pagina staat geen recept dat de app kan lezen. ${PLAK}`);
-  return r;
+  return { ...r, foto: fotoAdres(r.foto || ogFoto(html), url) };
+}
+
+const fotoAdres = (f, basis) => { try { const u = new URL(f, basis); return f && u.protocol === 'https:' ? u.href.slice(0, 1000) : ''; } catch { return ''; } };
+// De deelfoto van de pagina, als er in de receptgegevens geen foto staat.
+function ogFoto(html) {
+  const m = html.match(/<meta\b[^>]*\bproperty\s*=\s*["']og:image(?::secure_url)?["'][^>]*>/i)?.[0].match(/\bcontent\s*=\s*["']([^"']+)/i);
+  return m ? ontcijfer(m[1]).trim() : '';
+}
+
+// Soort foto aan de eerste bytes, niet aan wat de site beweert.
+export function fotoSoort(b) {
+  if (b.length < 100) return null;
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+// Foto ophalen voor de app, die hem daarna zelf verkleint. Max 4 MB: meer kan Vercel niet teruggeven.
+export async function fotoVanLink(link) {
+  if (!link) throw new HttpError(400, 'Geen adres van een foto');
+  let r;
+  try {
+    r = await haal(link, 'image/jpeg,image/png,image/webp', 4e6);
+  } catch {
+    throw new HttpError(422, 'De foto is niet op te halen');
+  }
+  const soort = !r.teGroot && fotoSoort(r.buf);
+  if (!soort) throw new HttpError(422, 'De foto is te groot of heeft een onbekend formaat');
+  return { soort, buf: r.buf };
 }

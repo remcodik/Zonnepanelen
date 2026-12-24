@@ -125,5 +125,5 @@ export const isInsta = (link) => /^https?:\/\/([^/]*\.)?instagram\.com\//i.test(
 
 // Wat de server uit een receptpagina haalde ({ naam, pers, ing: [tekst], stap, soort }) naar een recept voor het formulier.
 export function vanPagina(p, link) {
-  return { naam: p.naam, pers: Math.min(50, p.pers) || 2, ing: p.ing.map(leesIngredient), stap: p.stap, rest: [], tags: raadTags([p.naam, ...p.ing].join("\n"), `${p.soort}\n${p.min ? `klaar in ${Math.max(5, Math.ceil(p.min / 5) * 5)} min` : ""}`, p.ing.length), notitie: "", link };
+  return { naam: p.naam, pers: Math.min(50, p.pers) || 2, ing: p.ing.map(leesIngredient), stap: p.stap, rest: [], tags: raadTags([p.naam, ...p.ing].join("\n"), `${p.soort}\n${p.min ? `klaar in ${Math.max(5, Math.ceil(p.min / 5) * 5)} min` : ""}`, p.ing.length), notitie: "", link, fotoAdres: p.foto || "" };
 }
