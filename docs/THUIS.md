@@ -259,8 +259,8 @@ minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:auto
 Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.
 
-## Verbruik per beurt: vaatwasser en wasmachine (24 dec)
-Huis > "Vaatwasser en was" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas" en "Meet was".
+## Apparaten meten: vaatwasser, wasmachine, oven en korte proeven (24 dec)
+Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
 Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.
 - `api/_lib/beurten.js`: per 5 minuten huis = zon + net - auto, min het normale verbruik (de lijn tussen de mediaan van het uur
   ervoor en het uur erna). Definitief 70 minuten na het einde, tot dan "voorlopig".
@@ -269,3 +269,7 @@ Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. 
 - Grens: koken tijdens een beurt telt mee als het totaal onder het maximum van het apparaat blijft. Dat is niet te herkennen.
 - Duur, maximum en grenzen per apparaat (`APPARATEN`) zijn aannames. Een nieuw apparaat = een regel daar en in `src/thuis/beurten.js`.
 - Opslag: Redis-hashes `thuis:beurten` en `thuis:beurten:uit`. Home Assistant bewaart 5-minutencijfers ongeveer 10 dagen; de uitkomst blijft.
+- **Iets anders kort meten** (`app: "vrij"`, `meetVrij`): elk apparaat met een eigen naam, liefst 3 keer 2 minuten aan of juist uit (langer kan). Uitkomst in W: het verschil
+  met de 5 minuten ervoor en erna, uit de losse meetwaarden (HA-historie). De proef loopt tot Remco tikt dat het apparaat terug is; de uitkomst
+  komt 6 minuten later. Onder 2,5 x de schommeling van het huis zegt de app "te klein om te zien" en noemt de grens. Geen kosten per dag of jaar:
+  een koelkast slaat zelf aan en af. Vanaf 2 minuten; meerdere proeven met dezelfde naam geven samen de middelste (`perProef`).

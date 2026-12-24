@@ -1,4 +1,4 @@
-// Verbruik van één beurt van een apparaat zonder eigen meter (vaatwasser, wasmachine). Puur rekenwerk.
+// Verbruik van één beurt van een apparaat zonder eigen meter (vaatwasser, wasmachine, oven). Puur rekenwerk.
 // Remco geeft aan wanneer hij het apparaat aanzet en hoe lang het draait. Per 5 minuten geldt dan:
 //   huis  = zon + net − auto
 //   extra = huis − normaal,  normaal = de lijn tussen het uur ervoor en het uur erna (mediaan)
@@ -19,6 +19,7 @@ export const MAX_DUUR = 8 * 60;
 export const APPARATEN = {
   vaat: { naam: 'Vaatwasser', duur: 210, max: 2600, laag: 0.3, hoog: 2.2 },
   was: { naam: 'Wasmachine', duur: 120, max: 2600, laag: 0.15, hoog: 2.6 },
+  oven: { naam: 'Oven', duur: 60, max: 3700, laag: 0.2, hoog: 5 },
 };
 
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -99,4 +100,67 @@ export function perBeurt(beurten, app) {
   if (!goed.length) return null;
   const k = goed.map((b) => b.uit.kwh);
   return { n: goed.length, kwh: mediaan(k), laag: Math.min(...k), hoog: Math.max(...k), beurten: goed };
+}
+
+// ---- Vrije meetproef: elk apparaat kort aan (of juist uit) ----
+// Een paar keer 2 minuten is veel beter dan één keer 15: slaat de koelkast toevallig mee aan, dan valt dat bij
+// herhalen weg. In simulatie zag één keer 15 minuten 60 W vaak niet, en vijf keer 2 minuten altijd (fout ~2 W).
+// Uitkomst is het verschil in W tussen de proef en de minuten ervoor en erna, uit de losse meetwaarden.
+export const VRIJ = { rand: 5 * MIN, stap: 10000, duur: 2, kort: 2, keer: 3, na: 6 * MIN };
+const OVERGANG = 30000; // rond het omzetten tellen we een halve minuut niet mee
+
+// Stapreeksen [{ t, v }] (v = null als de sensor niets gaf) naar huisverbruik per 10 seconden.
+export function naarRaster({ zon, net }, van, tot) {
+  const uit = [], i = { zon: -1, net: -1 }, r = { zon, net };
+  for (let t = van; t < tot; t += VRIJ.stap) {
+    const v = {};
+    for (const k of ['zon', 'net']) {
+      while (i[k] + 1 < r[k].length && r[k][i[k] + 1].t <= t) i[k]++;
+      v[k] = r[k][i[k]]?.v ?? null;
+    }
+    const { hour } = nlParts(t), z = v.zon ?? (hour >= 22 || hour < 5 ? 0 : null);
+    uit.push(v.net == null || z == null ? null : Math.max(0, z + v.net));
+  }
+  return uit;
+}
+
+// proef: { start, eind, om } (om = hij ging juist uit). let: 'gat' | 'dicht' | 'auto' | 'samen' | 'klein'.
+export function meetVrij(raster, van, proef, { auto = false, samen = false, andere = [] } = {}, now = Date.now()) {
+  const { start, eind, om } = proef, compleet = now >= eind + VRIJ.na;
+  // Een paar korte proeven achter elkaar: de andere proeven tellen niet als "normaal".
+  const vrij = (t) => !andere.some((x) => t >= x.start - OVERGANG && t < x.eind + OVERGANG);
+  const deel = (a, b) => raster.filter((v, i) => { const t = van + i * VRIJ.stap; return v != null && t >= a && t < b && vrij(t); });
+  const voor = deel(start - VRIJ.rand, start - OVERGANG), tijdens = deel(start + OVERGANG, eind - OVERGANG), na = deel(eind + OVERGANG, eind + VRIJ.rand);
+  const uit = { start, eind, compleet, w: null, ruis: null, let: [] };
+  const vakken = (ms) => ms / VRIJ.stap, genoeg = vakken(0.75 * MIN); // zoveel rust is minstens nodig, ervoor en erna
+  if (voor.length < genoeg || na.length < genoeg || tijdens.length < vakken(eind - start - 2 * OVERGANG) * 0.8) {
+    const dicht = andere.some((x) => x.start < eind + VRIJ.rand && x.eind > start - VRIJ.rand);
+    return { ...uit, let: [samen ? 'samen' : dicht ? 'dicht' : 'gat'] };
+  }
+  const mV = mediaan(voor), mN = mediaan(na), basis = (mV + mN) / 2, mT = mediaan(tijdens);
+  const gem = tijdens.reduce((a, b) => a + b, 0) / tijdens.length;
+  const wissel = Math.abs(gem - mT) > 0.25 * Math.abs(mT - basis); // slaat zelf aan en af: dan telt het gemiddelde
+  const w = ((wissel ? gem : mT) - basis) * (om ? -1 : 1);
+  const ruis = Math.max(10, Math.abs(mV - mN) / 2, spreiding(voor, mV), spreiding(na, mN), wissel ? 0 : spreiding(tijdens, mT));
+  const let_ = [];
+  if (auto) let_.push('auto');
+  if (samen) let_.push('samen');
+  if (!let_.length && w < ruis * 2.5) let_.push('klein');
+  // Beeld per halve minuut
+  const b = [];
+  for (let i = 0; i < raster.length; i += 3) { const x = raster.slice(i, i + 3).filter((v) => v != null); b.push(x.length ? Math.round(x.reduce((p, q) => p + q, 0) / x.length) : null); }
+  return { ...uit, w: Math.round(w), ruis: Math.round(ruis), grens: Math.round(ruis * 2.5), wissel, let: let_, beeld: { van, stap: 3 * VRIJ.stap, w: b, basis: [Math.round(mV), Math.round(mN)] } };
+}
+
+// Per naam: de middelste van alle gelukte proeven. "Te klein" telt niet mee, maar wordt wel geteld.
+export function perProef(beurten) {
+  const by = new Map();
+  for (const b of beurten.filter((x) => x.app === 'vrij' && x.uit?.w != null && !x.uit.let.some((l) => l !== 'klein'))) {
+    const k = b.naam.toLowerCase();
+    by.set(k, [...(by.get(k) || []), b]);
+  }
+  return [...by.values()].map((l) => {
+    const goed = l.filter((b) => !b.uit.let.length).map((b) => b.uit.w);
+    return { naam: l[0].naam, n: goed.length, klein: l.length - goed.length, w: goed.length * 2 > l.length ? Math.round(mediaan(goed)) : null };
+  });
 }
