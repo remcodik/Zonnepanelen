@@ -401,7 +401,8 @@ export function useThuis() {
       doorsOpen: states[k.doors]?.state === "on",
       windowsOpen: states[k.windows]?.state === "on",
       mileage: num(states, k.mileage),
-      home: states[k.position] ? states[k.position].state === "home" : null,
+      // true = thuis, false = zeker ergens anders, null = onbekend (rijdt, geen bereik of niet gekoppeld).
+      home: [undefined, "unknown", "unavailable"].includes(states[k.position]?.state) ? null : states[k.position].state === "home",
       kwhNeeded: soc != null ? Math.max(0, Math.round(((num(states, k.limit) ?? 80) - soc) * 0.77)) : demoCar.kwhNeeded,
     };
   }, [live, states, demoCar]);

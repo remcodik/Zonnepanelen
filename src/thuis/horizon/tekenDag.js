@@ -80,14 +80,16 @@ export function tekenDag(g, L, D, t, f, ts) {
 
   // Het huis reist mee met de tijd. Ramen: rond nu (±30 min) de echte lampen uit Home Assistant
   // (brandt er één, dan geel); verder op de tijdlijn een gok op tijd van de dag.
-  // Ernaast de Škoda (groen, SUV-silhouet) als hij vandaag thuis staat of er laden gepland is;
+  // Ernaast de Škoda (groen, SUV-silhouet). Vandaag altijd in beeld: thuis naast het huis, weg of
+  // onbekend verder ervandaan en vaag, met het woord erboven. Morgen alleen als er laden gepland is;
   // het roze bliksembolletje erboven betekent dat hij laadt.
   const b = L.huis, rondNu = D.offset === 0 && D.nu != null && Math.abs(t - D.nu) < 0.5 && D.lampenAan != null;
   const lit = rondNu ? D.lampenAan > 0 : alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
-  const laadt = f.car > 0.05, auto = laadt || (D.offset === 0 && D.autoThuis);
+  const laadt = f.car > 0.05, auto = laadt || D.offset === 0;
+  const vaag = auto && !laadt && D.autoPlek !== "thuis" ? D.autoPlek : null, gat = b * (vaag ? 2.4 : 1); // afstand huis tot auto
   const w = b * 2, h = b * 0.82; // auto
   g.save(); const links = auto && x > W / 2; // auto aan de kant waar ruimte is, weg van de nu-lijn
-  g.translate(clamp(x, b * (links ? 3.3 : 1.1), W - b * (auto && !links ? 3.3 : 2.2)), hy);
+  g.translate(clamp(x, links ? gat + b * 2.3 : b * 1.1, W - (auto && !links ? gat + b * 2.3 : b * 2.2)), hy);
   g.fillStyle = "#0b1022"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath();
   [[-0.72, 0], [-0.72, -0.62], [-0.9, -0.62], [0, -1.25], [0.9, -0.62], [0.72, -0.62], [0.72, 0]].forEach(([p, q], i) => (i ? g.lineTo(b * p, b * q) : g.moveTo(b * p, b * q)));
   g.closePath(); g.fill(); g.stroke();
@@ -96,7 +98,8 @@ export function tekenDag(g, L, D, t, f, ts) {
   g.shadowBlur = 0;
   if (auto) {
     // Zijaanzicht SUV (Enyaq): lange motorkap, hoog dak, schuine achterklep. Neus wijst naar het huis.
-    const ax = links ? -b * 1.0 - w : b * 1.0, neus = links ? 1 : -1, mx = links ? 0 : w;
+    const ax = links ? -gat - w : gat, neus = links ? 1 : -1, mx = links ? 0 : w;
+    if (vaag) g.globalAlpha = 0.5;
     const P = (pts) => { g.beginPath(); pts.forEach(([p, q], i) => { const X = ax + mx + neus * w * p - (links ? 0 : 0); return i ? g.lineTo(X, h * q) : g.moveTo(X, h * q); }); g.closePath(); };
     // p = 0 achterkant, 1 neus (in de rijrichting)
     P([[0, -0.2], [0, -0.66], [0.05, -0.86], [0.16, -1], [0.56, -1], [0.74, -0.68], [0.96, -0.6], [1, -0.46], [1, -0.2]]);
@@ -107,9 +110,13 @@ export function tekenDag(g, L, D, t, f, ts) {
     g.lineWidth = 1; g.strokeStyle = "rgba(255,255,255,.55)";
     [0.2, 0.8].forEach((p) => { g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.22, 0, 7); g.fillStyle = "#0b1022"; g.fill(); g.stroke();
       g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.09, 0, 7); g.fillStyle = "#8f9bcb"; g.fill(); });
+    if (vaag) {
+      g.globalAlpha = 1; g.font = `500 12px ${FONT}`; g.textAlign = "center"; g.fillStyle = "rgba(226,232,250,.9)";
+      g.fillText(vaag, ax + w / 2, -h - 8);
+    }
   }
   if (laadt) {
-    const cx = auto ? (links ? -b * 1.0 - w / 2 : b * 1.0 + w / 2) : b * 1.5, cy = auto ? -h - b * 0.55 : -b * 0.62, q = b * 0.42;
+    const cx = auto ? (links ? -gat - w / 2 : gat + w / 2) : b * 1.5, cy = auto ? -h - b * 0.55 : -b * 0.62, q = b * 0.42;
     g.fillStyle = AUTO; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.fill(); g.fillStyle = "#0b1022"; g.beginPath();
     [[0.15, -0.7], [-0.45, 0.12], [-0.02, 0.12], [-0.15, 0.7], [0.45, -0.12], [0.02, -0.12]].forEach(([p, r]) => g.lineTo(cx + p * q, cy + r * q));
     g.closePath(); g.fill();

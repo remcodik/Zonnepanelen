@@ -246,3 +246,10 @@ Huis > Recepten (`#recepten`): eigen recepten met tags, opmerkingen, omrekenen n
 - Tekst naar recept: vaste regels in `src/thuis/recept.js`, geen AI-dienst. Regels die niet passen komen onder "Niet herkend".
 - iPhone: opdracht "Bewaar recept" stuurt `{ link }`, opdracht "Recept tekst" stuurt `{ tekst }` uit een schermafdruk naar `POST /api/thuis/recepten?t=<sleutel>`. Tekst binnen een half uur na de link hoort bij die link. De sleutel kan alleen toevoegen. Prompts voor Opdrachten staan in de app (`#recepten/instellen`).
 - Boodschappen: takenlijst `todo.boodschappen` in Home Assistant (Lokale takenlijst "Boodschappen", via Reminders Sync gelijk met de iPhone). Zonder die lijst kopieert de knop de ingrediënten. Wat al open staat, komt er niet dubbel op.
+
+## Auto op Dag
+
+De auto staat vandaag altijd in beeld (`plekAuto` in `src/thuis/horizon/model.js`): thuis naast het huis, "weg" of
+"onbekend" vaag en verder ervandaan. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
+terwijl de locatie ontbreekt. Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
+"accu onbekend" in plaats van een voorbeeldpercentage.
