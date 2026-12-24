@@ -77,7 +77,7 @@ function stappen(v) {
   }).map((s) => s.replace(/^(\d+[.)]|stap \d+[:.)]?)\s+/i, '')).filter(Boolean);
 }
 
-// { naam, pers, ing: [tekst], stap: [tekst], soort } of null als er geen recept in de pagina staat.
+// { naam, pers, ing: [tekst], stap: [tekst], soort, min } of null als er geen recept in de pagina staat.
 export function leesPagina(html) {
   for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     let data;
@@ -91,7 +91,9 @@ export function leesPagina(html) {
     if (!ing.length && !stap.length) continue;
     const pers = rij(r.recipeYield).map((y) => Number(String(y?.value ?? y).match(/\d+/)?.[0])).find((x) => x > 0) || 0;
     const soort = [r.name, r.recipeCategory, r.keywords, r.suitableForDiet].flatMap(rij).filter((x) => typeof x === 'string').map(plat).join(' ');
-    return { naam: plat(r.name).slice(0, 120), pers, ing: ing.slice(0, 80), stap: stap.slice(0, 60), soort: soort.slice(0, 1000) };
+    const duur = String(r.totalTime || '').match(/^P(?:T|0D)?T?(?:(\d+)H)?(?:(\d+)M)?/);
+    const min = duur ? Number(duur[1] || 0) * 60 + Number(duur[2] || 0) : 0;
+    return { naam: plat(r.name).slice(0, 120), pers, ing: ing.slice(0, 80), stap: stap.slice(0, 60), soort: soort.slice(0, 1000), min };
   }
   return null;
 }
