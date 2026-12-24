@@ -251,5 +251,6 @@ Huis > Recepten (`#recepten`): eigen recepten met tags, opmerkingen, omrekenen n
 
 De auto staat vandaag altijd in beeld (`plekAuto` in `src/thuis/horizon/model.js`): thuis naast het huis, "weg" of
 "onbekend" vaag en verder ervandaan. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
-terwijl de locatie ontbreekt. Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
+terwijl de locatie ontbreekt of terwijl hij
+vandaag al aan de eigen meter laadde. De live-verdeling telt 7% laadverlies bij het vermogen dat de auto meldt. Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.
