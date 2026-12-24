@@ -22,7 +22,7 @@ const CAR_STEPS = [
   ["Actie: Open URL's", "URL = Inhoud van URL. Zet hem binnen Als."],
 ];
 
-function Steps({ steps }) {
+export function Steps({ steps }) {
   return steps.map(([t, s], i) => (
     <div key={t} style={{ display: "flex", gap: 12 }}>
       <span className="num" style={{ width: 22, height: 22, borderRadius: 11, flex: "none", display: "grid", placeItems: "center", fontSize: 12, background: "var(--chip)" }}>{i + 1}</span>

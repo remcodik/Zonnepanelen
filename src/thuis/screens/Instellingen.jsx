@@ -14,6 +14,8 @@ import WorkWeek from "./WorkWeek.jsx";
 import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
+import HerinneringenUitleg from "./Herinneringen.jsx";
+import { TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
 import { LaadSetup } from "./Planner.jsx";
 
@@ -281,6 +283,7 @@ function Menu({ d, go, auth, theme }) {
       <div className="card set-group">
         <Item icon="●" bg="var(--chip)" title="Bronnen en status" onClick={() => go("instellingen", "bronnen")} sub={bronSub(d)} />
         <Item icon="✓" bg="var(--good)" title="Aansluiten" onClick={() => go("instellingen", "koppelen")} sub="Checklist per bron: wat werkt al, wat moet nog" />
+        <Item icon="☑" bg="var(--chip)" title="Herinneringen" onClick={() => go("instellingen", "herinneringen")} sub={d.states?.[TAKEN] ? "Gekoppeld, staat op Dag" : "Lijst van je iPhone op Dag zetten"} />
       </div>
 
       <span className="set-sec">Staat bij de functie</span>
@@ -310,5 +313,6 @@ export default function Instellingen({ d, go, ctx, sub, auth, theme }) {
   if (sub === "laden") return <Laad d={d} go={go} ctx={ctx} />;
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
   if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;
+  if (sub === "herinneringen") return <><Back go={go} /><HerinneringenUitleg d={d} /></>;
   return <Menu d={d} go={go} auth={auth} theme={theme} />;
 }
