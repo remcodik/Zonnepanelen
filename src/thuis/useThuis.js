@@ -407,6 +407,18 @@ export function useThuis() {
     };
   }, [live, states, demoCar]);
 
+  // Controle achteraf: de Škoda past een opdracht met vertraging toe, en HA toont tot de volgende
+  // ophaalronde (elke 5 min) de gevraagde waarde. Na 7 min kijken we of de auto hem echt overnam.
+  const carRef = useRef(car);
+  carRef.current = car;
+  const limietAt = useRef(0);
+  const controleer = useCallback((wat, ok, mis) => {
+    setTimeout(async () => {
+      await loadHa();
+      setTimeout(() => say(wat(carRef.current) ? ok : mis(carRef.current)), 500);
+    }, 7 * 60000);
+  }, [loadHa, say]);
+
   const carAction = useCallback(
     async (what, value) => {
       const k = DEVICES.skoda;
@@ -416,15 +428,20 @@ export function useThuis() {
       }
       try {
         if (what === "climate") await haService("climate", car.climate ? "turn_off" : "turn_on", k.climate);
-        if (what === "limit") await haService("number", "set_value", k.limit, { value });
+        if (what === "limit") {
+          await haService("number", "set_value", k.limit, { value });
+          limietAt.current = Date.now();
+          controleer((c) => c.target === value, `De Škoda heeft de laadlimiet overgenomen: ${value}%.`,
+            (c) => `De Škoda heeft de laadlimiet niet overgenomen: hij staat nog op ${c.target}%. Probeer het in de MyŠkoda-app; lukt het daar wel, laat het me weten.`);
+        }
         if (what === "temp") await haService("climate", "set_temperature", k.climate, { temperature: value });
-        say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : what === "temp" ? `Škoda verwarmt naar ${value}°` : what === "limit" ? `Laadlimiet ${value}%` : "Doorgegeven aan de Skoda");
+        say(what === "climate" ? (car.climate ? "Voorverwarmen gestopt" : "Auto wordt voorverwarmd") : what === "temp" ? `Škoda verwarmt naar ${value}°` : what === "limit" ? `Laadlimiet ${value}% doorgegeven. De Škoda past hem binnen een paar minuten toe.` : "Doorgegeven aan de Skoda");
         setTimeout(loadHa, 1500);
       } catch (e) {
         say(`Skoda: ${e.message}`);
       }
     },
-    [car, say, loadHa],
+    [car, say, loadHa, controleer],
   );
 
   // Laden starten of stoppen. Geeft null als het gelukt is, anders de reden.
@@ -436,14 +453,22 @@ export function useThuis() {
         return null;
       }
       try {
+        // Net een nieuwe laadlimiet gestuurd? Dan eerst de auto even de tijd geven, anders weigert hij
+        // het starten omdat hij nog op de oude limiet zit.
+        const wacht = on ? 45000 - (Date.now() - limietAt.current) : 0;
+        if (wacht > 0) { say(`Even wachten tot de Škoda de nieuwe limiet heeft (${Math.ceil(wacht / 1000)} s)…`); await new Promise((r) => setTimeout(r, wacht)); }
         await haService("switch", on ? "turn_on" : "turn_off", DEVICES.skoda.charging);
         setTimeout(loadHa, 1500);
+        if (on) controleer((c) => c.charging, "De auto laadt.", (c) =>
+          c.cableOut ? "De auto laadt niet: de kabel is los."
+          : c.soc >= c.target ? `De auto laadt niet: de accu (${c.soc}%) zit op de laadlimiet (${c.target}%). Zet de limiet hoger.`
+          : `De auto laadt niet (status: ${c.chargeState || "onbekend"}). Kijk in de MyŠkoda-app of de paal stroom geeft.`);
         return null;
       } catch (e) {
         return e.message;
       }
     },
-    [car.live, live, loadHa],
+    [car.live, live, loadHa, say, controleer],
   );
 
   // ---- Dag: agenda, reistijd, afval (HA) ----
