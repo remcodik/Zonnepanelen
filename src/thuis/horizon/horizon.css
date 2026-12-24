@@ -339,6 +339,12 @@
 .rc h3{margin:0;font-size:21px;line-height:27px;font-weight:600;letter-spacing:-.015em}
 .rc-naam{font-size:27px;line-height:32px;font-weight:600;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
 .rc-zin{font-size:16px;line-height:23px}
+.rc-foto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:18px;background:var(--chip)}
+.rc-mini{flex:none;width:52px;height:52px;border-radius:14px;object-fit:cover;background:var(--chip)}
+.rc-fotoknop{display:flex;flex-wrap:wrap;gap:10px}
+.rc .rc-fotoknop label.pill{position:relative;flex-direction:row;color:var(--ink);overflow:hidden}
+.rc-fotoknop label.pill input{position:absolute;inset:0;width:100%;opacity:0;font-size:16px;cursor:pointer}
+.rc-fotoknop label.pill:focus-within{outline:2px solid var(--sunf);outline-offset:1px}
 .rc-fout{font-size:16px;line-height:23px;color:var(--bad);font-weight:600}
 .rc .rc-bron{align-self:flex-start;text-decoration:none}
 .rc label:not(.rc-kop){display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mute)}

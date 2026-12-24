@@ -78,6 +78,40 @@ function raadTags(ing, rond = "", aantal = 0) {
   return uit;
 }
 
+// Dezelfde regel, ook als de tekstherkenning een letter anders las. Getallen moeten precies gelijk zijn.
+const kern = (r) => r.toLowerCase().replace(/[^\p{L}\d½¼¾⅓⅔]+/gu, "");
+function zelfdeRegel(a, b) {
+  if (a === b) return a !== "";
+  const max = Math.floor(Math.min(a.length, b.length) / 10);
+  if (!max || Math.abs(a.length - b.length) > max || a.replace(/\p{L}/gu, "") !== b.replace(/\p{L}/gu, "")) return false;
+  let rij = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nu = [i];
+    for (let j = 1; j <= b.length; j++) nu[j] = Math.min(nu[j - 1] + 1, rij[j] + 1, rij[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    rij = nu;
+  }
+  return rij[b.length] <= max;
+}
+// Schermafdrukken van een lange tekst overlappen: het eind van de ene is het begin van de volgende.
+// Alleen zo'n aansluitend stuk gaat eruit; "1 ui" die verderop terugkomt (bij de saus) blijft staan.
+export function zonderOverlap(regels) {
+  const uit = [], k = [];
+  for (let i = 0; i < regels.length;) {
+    let weg = 0;
+    for (let j = Math.max(0, uit.length - 60); j < uit.length && !weg; j++) {
+      let n = 0;
+      while (j + n < uit.length && i + n < regels.length && zelfdeRegel(k[j + n], kern(regels[i + n]))) n++;
+      // Tussen de twee stukken mag hooguit wat rand van het scherm staan (naam van het account, een afgekapte regel).
+      if (uit.length - (j + n) <= 2 && (n >= 2 || (n === 1 && kern(regels[i]).length >= 15))) weg = n;
+    }
+    if (weg) { i += weg; continue; }
+    uit.push(regels[i]);
+    k.push(kern(regels[i]));
+    i++;
+  }
+  return uit;
+}
+
 export function leesRecept(tekst) {
   const ruw = String(tekst || "").split(/\r?\n/).map(schoon).filter(Boolean);
   // Kopieer je van een website, dan staat "300 g" vaak op een eigen regel boven "spaghetti".
@@ -86,9 +120,12 @@ export function leesRecept(tekst) {
   for (let i = 0; i < ruw.length - 1; i++) {
     if (LOS_AANTAL.test(ruw[i]) && (/\p{L}/u.test(ruw[i]) || (kop >= 0 && i > kop)) && /^\p{L}/u.test(ruw[i + 1]) && !KOP_ING.test(ruw[i + 1]) && !KOP_STAP.test(ruw[i + 1])) ruw.splice(i, 2, `${ruw[i]} ${ruw[i + 1]}`);
   }
-  const regels = ruw.filter((r) => !RUIS.test(r));
+  let regels = ruw.filter((r) => !RUIS.test(r));
   // Schermafdruk begint vaak met de accountnaam: één woord zonder spaties.
-  while (regels.length > 3 && /^@?[a-z0-9._]+$/.test(regels[0])) regels.shift();
+  // Die naam staat dan ook boven elke volgende schermafdruk.
+  const account = [];
+  while (regels.length > 3 && /^@?[a-z0-9._]+$/.test(regels[0])) account.push(regels.shift());
+  regels = zonderOverlap(regels.filter((r) => !account.includes(r)));
   let deel = "", naam = "", pers = 0;
   const ing = [], stap = [], rest = [];
   for (const r of regels) {
@@ -125,5 +162,5 @@ export const isInsta = (link) => /^https?:\/\/([^/]*\.)?instagram\.com\//i.test(
 
 // Wat de server uit een receptpagina haalde ({ naam, pers, ing: [tekst], stap, soort }) naar een recept voor het formulier.
 export function vanPagina(p, link) {
-  return { naam: p.naam, pers: Math.min(50, p.pers) || 2, ing: p.ing.map(leesIngredient), stap: p.stap, rest: [], tags: raadTags([p.naam, ...p.ing].join("\n"), `${p.soort}\n${p.min ? `klaar in ${Math.max(5, Math.ceil(p.min / 5) * 5)} min` : ""}`, p.ing.length), notitie: "", link };
+  return { naam: p.naam, pers: Math.min(50, p.pers) || 2, ing: p.ing.map(leesIngredient), stap: p.stap, rest: [], tags: raadTags([p.naam, ...p.ing].join("\n"), `${p.soort}\n${p.min ? `klaar in ${Math.max(5, Math.ceil(p.min / 5) * 5)} min` : ""}`, p.ing.length), notitie: "", link, fotoAdres: p.foto || "" };
 }

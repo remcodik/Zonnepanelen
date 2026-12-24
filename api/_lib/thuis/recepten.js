@@ -1,9 +1,11 @@
 // /api/thuis/recepten — recepten van Remco, privé (alleen ingelogd).
 //   GET                      { recepten, nieuw, deelUrl }
-//   POST ?t=<receptsleutel>  { link } of { tekst } vanaf de iPhone-opdracht: komt in `nieuw`, kan verder niets
+//   POST ?t=<receptsleutel>  { link, tekst, foto } (elk mag ontbreken, foto = base64) vanaf de iPhone-opdracht: komt in `nieuw`, kan verder niets
 //   POST { recept, nieuwId } opslaan (nieuwId = het binnengekomen stuk dat daarmee klaar is)
 //   POST { haalLink }        recept ophalen van een website (bewaart nog niets)
 //   POST { boodschappen: [tekst] } op de takenlijst Boodschappen in Home Assistant
+//   GET ?foto=<id>           de foto van een recept (JPEG)
+//   POST { haalFoto }        foto van een website doorgeven, zodat de app hem kan verkleinen
 //   DELETE ?id= of ?nieuw=   verwijderen
 // Opslag: Redis-hashes, één veld per recept. Blijft dus staan bij een nieuwe versie van de app.
 import crypto from 'node:crypto';
@@ -12,10 +14,13 @@ import { loginRequired, isAuthed, requireRead, receptToken, receptTokenValid } f
 import { haConfigured, haFetch } from '../ha.js';
 import { BOODSCHAPPEN } from '../thuis-config.js';
 import { getMap, toActual } from '../entitymap.js';
-import { receptVanLink } from './receptlink.js';
+import { receptVanLink, fotoVanLink, fotoSoort } from './receptlink.js';
 
 const KEY = 'thuis:recepten';
 const NIEUW = 'thuis:recepten:nieuw';
+const FOTO = 'thuis:receptfoto:'; // één sleutel per foto, base64-JPEG die de app al verkleind heeft
+const MAX_FOTO = 400000; // tekens; de app stuurt er meestal rond de 100.000
+const MAX_FOTO_IPHONE = 1500000; // van de opdracht: de app verkleint hem pas bij het nakijken
 const LAATST = 'thuis:recepten:laatst'; // wanneer de iPhone iets stuurde en hoe dat afliep (geen inhoud)
 const MAX = 500, MAX_NIEUW = 20;
 const SAMEN_MS = 30 * 60000; // tekst binnen een half uur na de link hoort bij die link
@@ -49,6 +54,7 @@ export function cleanRecept(r) {
     stap: lijst(r?.stap, 60).map((s) => str(s, 1500)).filter(Boolean),
     notitie: str(r?.notitie, 4000),
     link: schoneLink(r?.link),
+    foto: Math.max(0, Number(r?.foto) || 0), // moment van opslaan, 0 = geen foto
     gemaakt: Number(r?.gemaakt) || Date.now(),
   };
 }
@@ -69,23 +75,39 @@ export function voegToe(stukken, { link, tekst }, now) {
   const bij = zelfde || (!link && laatste?.link && now - laatste.at < SAMEN_MS ? laatste : null);
   if (!bij) return { id: crypto.randomUUID(), link: link || '', tekst, at: now };
   // Twee keer dezelfde schermafdruk delen verdubbelt niets.
-  const samen = !tekst || bij.tekst.includes(tekst) ? bij.tekst : [bij.tekst, tekst].filter(Boolean).join('\n');
-  return { ...bij, tekst: samen.slice(0, 12000), at: now };
+  const samen = !tekst || bij.tekst.includes(tekst) ? bij.tekst : tekst.includes(bij.tekst) ? tekst : [bij.tekst, tekst].filter(Boolean).join('\n');
+  return { ...bij, tekst: samen.slice(0, 24000), at: now };
 }
 
 async function vanIphone(body) {
   // Een opdracht op de iPhone vult het veld soms onder een andere naam of als lijst in. Neem dan wat er wel staat.
   const vlak = (v) => (Array.isArray(v) ? v.map(vlak).filter(Boolean).join('\n') : v && typeof v === 'object' ? vlak(Object.values(v)) : typeof v === 'string' ? v : '');
-  const rauw = vlak(body.tekst) || (body.link ? '' : Object.values(body).map(vlak).find(Boolean) || '');
+  const rauw = vlak(body.tekst) || (body.link ? '' : Object.entries(body).filter(([k]) => k !== 'foto').map(([, v]) => vlak(v)).find(Boolean) || '');
   const alleenLink = /^\s*https?:\/\/\S+\s*$/i.test(rauw);
   const link = schoneLink(vlak(body.link) || (alleenLink ? rauw : ''));
-  const tekst = alleenLink ? '' : str(rauw, 8000);
+  const tekst = alleenLink ? '' : str(rauw, 20000);
   if (!link && !tekst) throw new HttpError(400, 'Er kwam niets binnen. Kijk in de opdracht of het tekstveld bij Haal inhoud van gevuld is.');
   const stukken = await alles(NIEUW);
   const stuk = voegToe(stukken, { link, tekst }, Date.now());
   if (stukken.length >= MAX_NIEUW && !stukken.some((s) => s.id === stuk.id)) throw new HttpError(409, 'Er wachten al 20 recepten. Kijk die eerst na in de app.');
+  // Een foto die niet lukt, houdt de link en de tekst niet tegen.
+  const b64 = (Array.isArray(body.foto) ? vlak(body.foto[0]) : vlak(body.foto)).replace(/^data:[^,]*,/, '');
+  let foto = '';
+  if (b64) {
+    const buf = b64.length <= MAX_FOTO_IPHONE ? Buffer.from(b64, 'base64') : null;
+    if (!buf || !fotoSoort(buf)) foto = ' De foto was te groot of onleesbaar.';
+    else {
+      try {
+        await redis(['SET', FOTO + stuk.id, buf.toString('base64')]);
+        stuk.foto = Date.now();
+      } catch { foto = ' De foto bewaren lukte niet.'; }
+    }
+  }
   await redis(['HSET', NIEUW, stuk.id, JSON.stringify(stuk)]);
-  return { ok: true, melding: stuk.tekst ? 'Recept staat klaar in de Thuis-app' : /instagram\.com/.test(stuk.link) ? 'Link bewaard. Deel nu een schermafdruk van de tekst.' : 'Link bewaard. Open Recepten in de Thuis-app om het op te halen.' };
+  const kop = stuk.tekst ? `Recept staat klaar in de Thuis-app${stuk.foto ? ', met foto' : ''}.`
+    : /instagram\.com/.test(stuk.link) ? 'Alleen de link is bewaard. Maak schermafdrukken van de tekst en deel de post nog eens.'
+      : 'Link bewaard. Open Recepten in de Thuis-app om het op te halen.';
+  return { ok: true, melding: kop + foto };
 }
 
 const status = (id) => haFetch(`/api/states/${id}`).catch((e) => {
@@ -148,6 +170,17 @@ export default async function recepten(req, res) {
     if (!loginRequired()) throw new HttpError(403, 'Recepten werken alleen met inlog (APP_PASSWORD)');
     if (req.method === 'GET') {
       if (!requireRead(req, res)) return;
+      if (req.query?.foto !== undefined) {
+        if (!ID.test(req.query.foto)) throw new HttpError(400, 'Onbekend recept');
+        const b64 = await redis(['GET', FOTO + req.query.foto]);
+        if (!b64) throw new HttpError(404, 'Geen foto');
+        // Het adres bevat het moment van opslaan (v=): een nieuwe foto heeft dus een nieuw adres.
+        res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+        const buf = Buffer.from(b64, 'base64');
+        res.setHeader('Content-Type', fotoSoort(buf) || 'application/octet-stream');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        return res.status(200).end(buf);
+      }
       const [r, n, l] = await Promise.all([alles(KEY), alles(NIEUW), redis(['GET', LAATST])]);
       let laatst = null;
       try { laatst = l ? JSON.parse(l) : null; } catch { /* onleesbaar: dan niets tonen */ }
@@ -164,16 +197,36 @@ export default async function recepten(req, res) {
       const { id, nieuw } = req.query || {};
       if (!ID.test(id || nieuw || '')) throw new HttpError(400, 'Onbekend recept');
       await redis(['HDEL', id ? KEY : NIEUW, id || nieuw]);
+      await redis(['DEL', FOTO + (id || nieuw)]);
       return res.status(200).json({ ok: true });
     }
     if (req.method !== 'POST') throw new HttpError(405, 'Alleen GET, POST of DELETE');
     if (body.haalLink !== undefined) return res.status(200).json(await receptVanLink(schoneLink(body.haalLink)));
+    if (body.haalFoto !== undefined) {
+      const f = await fotoVanLink(schoneLink(body.haalFoto));
+      res.setHeader('Content-Type', f.soort);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.status(200).end(f.buf);
+    }
     if (body.boodschappen) return res.status(200).json(await boodschappen(body.boodschappen));
     if (!body.recept) throw new HttpError(400, 'Geen recept');
     const recept = cleanRecept(body.recept);
     if (!(await redis(['HEXISTS', KEY, recept.id])) && Number(await redis(['HLEN', KEY])) >= MAX) throw new HttpError(409, `Er passen ${MAX} recepten in de app`);
+    // foto: base64 = nieuwe foto, null = foto weg, niet meegestuurd = laten zoals het is.
+    if (typeof body.foto === 'string') {
+      const buf = body.foto.length <= MAX_FOTO ? Buffer.from(body.foto, 'base64') : null;
+      if (!buf || fotoSoort(buf) !== 'image/jpeg') throw new HttpError(400, 'De foto is te groot of onleesbaar');
+      await redis(['SET', FOTO + recept.id, buf.toString('base64')]);
+      recept.foto = Date.now();
+    } else if (body.foto === null) {
+      await redis(['DEL', FOTO + recept.id]);
+      recept.foto = 0;
+    }
     await redis(['HSET', KEY, recept.id, JSON.stringify(recept)]);
-    if (ID.test(body.nieuwId || '')) await redis(['HDEL', NIEUW, body.nieuwId]);
+    if (ID.test(body.nieuwId || '') && body.nieuwId !== recept.id) {
+      await redis(['HDEL', NIEUW, body.nieuwId]);
+      await redis(['DEL', FOTO + body.nieuwId]);
+    }
     return res.status(200).json({ recept });
   } catch (err) {
     return sendError(res, err);

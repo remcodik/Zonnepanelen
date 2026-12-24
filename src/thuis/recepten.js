@@ -1,6 +1,6 @@
 // Recepten uit de eigen opslag (privé, alleen ingelogd). Eén keer laden, delen tussen Huis en Recepten.
 import { useCallback, useEffect, useState } from "react";
-import { getJson, postJson, delJson } from "./api.js";
+import { appKey, getJson, postJson, delJson } from "./api.js";
 
 const PAD = "/api/thuis/recepten";
 let cache = null;
@@ -17,8 +17,8 @@ export function useRecepten() {
     return () => document.removeEventListener("visibilitychange", zicht);
   }, [laad]);
 
-  const bewaar = async (recept, nieuwId) => {
-    const { recept: b } = await postJson(PAD, { recept, nieuwId });
+  const bewaar = async (recept, nieuwId, foto) => {
+    const { recept: b } = await postJson(PAD, { recept, nieuwId, foto });
     const c = cache || { recepten: [], nieuw: [] };
     const er = c.recepten.some((x) => x.id === b.id);
     zet({ ...c, recepten: er ? c.recepten.map((x) => (x.id === b.id ? b : x)) : [b, ...c.recepten], nieuw: c.nieuw.filter((n) => n.id !== nieuwId) });
@@ -36,4 +36,34 @@ export function useRecepten() {
 }
 
 export const naarBoodschappen = (boodschappen) => postJson(PAD, { boodschappen });
+export const fotoUrl = (r) => (r.foto ? `${PAD}?foto=${r.id}&v=${r.foto}` : "");
+
+// Foto verkleinen tot wat het scherm nodig heeft; scheelt opslag en er gaat geen locatie uit de foto mee.
+export async function maakKlein(blob) {
+  const adres = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = adres;
+    await img.decode().catch(() => { throw new Error("Deze foto is niet te lezen"); });
+    for (const [zijde, kwaliteit] of [[1000, 0.75], [800, 0.6], [600, 0.5]]) {
+      const k = Math.min(1, zijde / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff"; // doorzichtige PNG
+      x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      const url = c.toDataURL("image/jpeg", kwaliteit);
+      if (url.length < 390000) return url;
+    }
+    throw new Error("Deze foto is te groot");
+  } finally { URL.revokeObjectURL(adres); }
+}
+export async function haalFoto(adres) {
+  // Eigen adres = foto die de iPhone meestuurde; anders haalt de server hem van de site.
+  const r = await (adres.startsWith(PAD) ? fetch(adres, { headers: { "x-app-key": appKey() } }) : fetch(PAD, { method: "POST", headers: { "x-app-key": appKey(), "Content-Type": "application/json" }, body: JSON.stringify({ haalFoto: adres }) }));
+  if (!r.ok) throw new Error("De foto is niet op te halen");
+  return maakKlein(await r.blob());
+}
 export const haalRecept = (haalLink) => postJson(PAD, { haalLink });
