@@ -253,5 +253,8 @@ Huis > Recepten (`#recepten`): eigen recepten met tags, opmerkingen, omrekenen n
 De auto staat vandaag altijd in beeld (`plekAuto` in `src/thuis/horizon/model.js`): thuis naast het huis, "weg" of
 "onbekend" vaag en verder ervandaan. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
 terwijl de locatie ontbreekt of terwijl hij
-vandaag al aan de eigen meter laadde. De live-verdeling telt 7% laadverlies bij het vermogen dat de auto meldt. Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
+vandaag al aan de eigen meter laadde. De live-verdeling telt 7% laadverlies bij het vermogen dat de auto meldt. Staat de zone Thuis
+in Home Assistant verkeerd, dan leert de app de plek zelf (`api/_lib/autothuis.js`): waar de auto stond terwijl hij
+minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:autothuis`, coördinaten gaan niet naar de app).
+Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.

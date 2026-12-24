@@ -69,7 +69,8 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return { states, devices: discoverDevices(list, new Set([...wanted, ...Object.values(map)])), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
+  const tracker = list.find((s) => s.entity_id === toActual(map, DEVICES.skoda.position)); // met coördinaten, alleen voor de server
+  return { states, tracker, devices: discoverDevices(list, new Set([...wanted, ...Object.values(map)])), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
 }
 
 // HA antwoordt wel, maar bijna leeg: net opgestart of koppelingen uitgevallen. Dan geen cijfers tonen
