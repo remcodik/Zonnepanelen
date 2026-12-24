@@ -3,7 +3,7 @@
 import { sendError, HttpError } from '../enphase.js';
 import { requireRead, requireControl, loginRequired } from '../auth.js';
 import { haConfigured, haFetch, HA_MIN, haLeegTekst } from '../ha.js';
-import { sourceGroups, allEntities, HINTS, MATCH, COMPUTED, isCarState } from '../thuis-config.js';
+import { sourceGroups, allEntities, HINTS, MATCH, COMPUTED, firstWord, carWord } from '../thuis-config.js';
 import { getMap, setMappings, toActual } from '../entitymap.js';
 import { getRoute } from '../route.js';
 import { getSettings } from '../settings.js';
@@ -11,10 +11,6 @@ import { getSettings } from '../settings.js';
 const env = (k) => Boolean(process.env[k]);
 const STOP = new Set(['hue', 'light', 'lamp', 'sensor', 'switch', 'the', 'de', 'het']);
 const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w));
-
-// Alle entities van de auto beginnen met dezelfde naam; de laadstatus verraadt welke dat is.
-const firstWord = (s) => s.entity_id.split('.')[1].split('_')[0];
-const carWord = (all) => { const s = all.find(isCarState); return s ? firstWord(s) : null; };
 
 // Precies één zekere treffer: die mag met één tik gekoppeld worden.
 const sureOf = (c) => (c[0]?.sure && !c[1]?.sure ? c[0].id : null);

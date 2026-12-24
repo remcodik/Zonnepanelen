@@ -4,8 +4,8 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER } from './thuis-config.js';
-import { getMap, toActual, reverse } from './entitymap.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER, DEVICES, vindLaadvermogen } from './thuis-config.js';
+import { getMap, setMappings, toActual, reverse } from './entitymap.js';
 import { haBase, haRequest } from './ha-net.js';
 
 export function haConfigured() {
@@ -24,7 +24,7 @@ export async function haFetch(path, init = {}) {
 }
 
 // De app rekent in W; de Envoy-integratie geeft vermogen vaak in kW.
-const POWER_IDS = new Set(Object.values(POWER));
+const POWER_IDS = new Set([...Object.values(POWER), DEVICES.skoda.power]);
 export function toWatt(id, s) {
   const unit = s.attributes?.unit_of_measurement;
   const v = Number(s.state);
@@ -32,10 +32,20 @@ export function toWatt(id, s) {
   return { state: String(Math.round(v * 1000)), unit: 'W' };
 }
 
+// Het laadvermogen van de auto koppelt zichzelf: de naam verschilt per auto en per taal.
+async function koppelLaadvermogen(list, map) {
+  const canon = DEVICES.skoda.power;
+  if (map[canon] || list.some((s) => s.entity_id === canon)) return map;
+  const actual = vindLaadvermogen(list);
+  if (!actual) return map;
+  return setMappings([{ canon, actual }]).catch(() => ({ ...map, [canon]: actual }));
+}
+
 // Alleen de entiteiten uit thuis-config.js, compact.
 export async function getStates() {
   const wanted = allEntities();
-  const [list, map] = await Promise.all([haFetch('/api/states'), getMap()]);
+  const [list, bekend] = await Promise.all([haFetch('/api/states'), getMap()]);
+  const map = await koppelLaadvermogen(list, bekend);
   const rev = reverse(map);
   const states = {};
   for (const s of list) {
@@ -59,7 +69,7 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return { states, devices: discoverDevices(list, wanted), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
+  return { states, devices: discoverDevices(list, new Set([...wanted, ...Object.values(map)])), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
 }
 
 // HA antwoordt wel, maar bijna leeg: net opgestart of koppelingen uitgevallen. Dan geen cijfers tonen
