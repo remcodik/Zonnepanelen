@@ -19,6 +19,7 @@
 //   /api/thuis/dag     vermogen van vandaag per 5 minuten (zon, net, auto) uit Home Assistant
 //   /api/thuis/verbruik verbruik per dag en uur, gesplitst in huis en auto (plus gas)
 //   /api/thuis/roomba  op welke dagen de Roomba deze week al zoog
+//   /api/thuis/herinneringen open herinneringen uit HA, en afvinken (alleen ingelogd)
 //   /api/thuis/zon     alleen zonnecijfers, openbaar (Claude-widgets op de iPhone)
 import { sendError, HttpError } from '../_lib/enphase.js';
 import { loginRequired, isAuthed, login, logout } from '../_lib/auth.js';
@@ -41,6 +42,7 @@ import knoppen from '../_lib/thuis/knoppen.js';
 import dag from '../_lib/thuis/dag.js';
 import verbruik from '../_lib/thuis/verbruik.js';
 import roomba from '../_lib/thuis/roomba.js';
+import herinneringen from '../_lib/thuis/herinneringen.js';
 
 async function auth(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -61,7 +63,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, verbruik, roomba, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, verbruik, roomba, herinneringen, zon: zonPublic };
 
 // Home Assistant via Funnel kan 25 s nodig hebben om te verbinden.
 export const config = { maxDuration: 60 };

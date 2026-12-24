@@ -227,3 +227,15 @@ Niet herkend wordt voorverwarmen aan de kabel zonder dat de accu oploopt; dat te
 De sensor voor het laadvermogen koppelt de app zelf (`vindLaadvermogen`). "Laadt nu" gebruikt dezelfde regels (`laadNu`).
 Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
 en blijven bewaard als Home Assistant opnieuw begint.
+
+## Herinneringen op Dag (24 dec)
+
+Apple geeft een website geen toegang tot Herinneringen. De Home Assistant-app op de iPhone kan wel één lijst
+gelijk houden met een takenlijst in Home Assistant (Reminders Sync, twee kanten op). De app leest die takenlijst.
+
+- Eenmalig: Lokale takenlijst "Herinneringen" in HA (`todo.herinneringen`, `TAKEN` in `thuis-config.js`), dan de
+  lijst koppelen in de HA-app. Stappen: Instellingen > Herinneringen. Andere naam: kies hem bij Aansluiten.
+- `GET /api/thuis/herinneringen` geeft de open herinneringen, `POST { uid, klaar }` vinkt af of zet weer open. Alleen
+  ingelogd; er wordt niets opgeslagen in Redis. Titels gaan nooit mee in `/api/thuis/state`, alleen het aantal.
+- Dag toont één regel (te laat en vandaag eerst); tik klapt de lijst uit. Niets open of niet gekoppeld: geen regel.
+- Grens: staat de HA-app dicht, dan bepaalt iOS wanneer hij ververst. Prioriteit, labels, subtaken en herhaling gaan niet mee.

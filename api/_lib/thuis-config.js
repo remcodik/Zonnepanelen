@@ -161,6 +161,10 @@ export const DAILY = {
   afval: 'sensor.afval_volgende',
 };
 
+// Herinneringen: een takenlijst in HA (integratie Lokale takenlijst, naam "Herinneringen") die de
+// Home Assistant-app op de iPhone gelijk houdt met één lijst uit Herinneringen (Reminders Sync).
+export const TAKEN = 'todo.herinneringen';
+
 // Slimme regels = HA-automations (aan/uit te zetten vanuit de app).
 export const RULES = [
   { id: 'vaat', entity: 'automation.vaatwasser_op_zon', t: 'Vaatwasser draait op zon', s: 'Een uur lang meer dan 1,5 kW over → vaatwasser start', c: 'var(--sunf)', def: true },
@@ -192,6 +196,7 @@ export function allEntities() {
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
+  out.add(TAKEN);
   return out;
 }
 
@@ -215,6 +220,7 @@ export function sourceGroups() {
     { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: APPLIANCES.map((a) => ({ e: a.meter, t: a.name })) },
     { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
+    { key: 'herinneringen', label: 'Herinneringen (iPhone)', how: 'Stappen staan in Instellingen > Herinneringen.', items: [{ e: TAKEN, t: 'Takenlijst' }] },
     { key: 'regels', label: 'Slimme regels', how: 'Komen mee met het HA-pakket (packages/), na installatie aanwezig.', items: RULES.map((r) => ({ e: r.entity, t: r.t })) },
   ];
 }
