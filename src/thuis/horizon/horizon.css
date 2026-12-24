@@ -345,6 +345,14 @@
 .rc .rc-fotoknop label.pill{position:relative;flex-direction:row;color:var(--ink);overflow:hidden}
 .rc-fotoknop label.pill input{position:absolute;inset:0;width:100%;opacity:0;font-size:16px;cursor:pointer}
 .rc-fotoknop label.pill:focus-within{outline:2px solid var(--sunf);outline-offset:1px}
+.rc-groep{margin:12px 0 0;font-size:16px;font-weight:700;line-height:22px}
+.rc-let{display:grid;gap:10px;justify-items:start;padding:14px 16px;border-radius:16px;background:var(--card,rgba(127,140,200,.16))}
+.rc-let p{margin:0;font-size:16px;line-height:22px}
+.rc-tekst summary{min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:600;color:var(--grid);cursor:pointer;list-style:none}
+.rc-tekst summary::-webkit-details-marker{display:none}
+.rc-tekst summary::after{content:"▾";margin-left:8px}
+.rc-tekst[open] summary::after{content:"▴"}
+.rc-tekst .note{margin:0 0 8px}
 .rc-fout{font-size:16px;line-height:23px;color:var(--bad);font-weight:600}
 .rc .rc-bron{align-self:flex-start;text-decoration:none}
 .rc label:not(.rc-kop){display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mute)}
