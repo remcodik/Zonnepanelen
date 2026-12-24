@@ -284,7 +284,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   const finalSoc = Math.min(car.target, car.soc + (charged / CAR.batteryKwh) * 100);
   const pvTotal = slots.reduce((a, s) => a + s.pv * s.frac, 0);
   return {
-    slots, need, sun, grid, charged, active, money, pvTotal,
+    maxKw, slots, need, sun, grid, charged, active, money, pvTotal,
     sunShare: charged > 0 ? Math.round((sun / charged) * 100) : 0,
     short: Math.max(0, left), finalSoc,
     first: active[0]?.ts ?? null,
