@@ -29,6 +29,12 @@ function VoegToe({ label, hint, voeg }) {
   );
 }
 
+// Naar de post of pagina zelf. Een Instagram-link opent op de iPhone de Instagram-app, als die erop staat.
+function NaarBron({ link }) {
+  if (!/^https?:\/\//i.test(link || "")) return null;
+  return <a className="pill rc-bron" href={link} target="_blank" rel="noreferrer">{isInsta(link) ? "Open in Instagram ›" : "Open het origineel ›"}</a>;
+}
+
 // Bord in kleur van de tags: herkenbaar zonder foto (Instagram geeft de foto niet mee).
 const BORD = [["Vis", "#F07F5A"], ["Kip", "#E0A860"], ["Vlees", "#A9503A"], ["Nagerecht", "#A9744F"], ["Vega", "#4C9A57"]];
 function Bord({ tags }) {
@@ -91,6 +97,7 @@ function Recept({ d, r, rc, go }) {
   return (
     <div className="rc">
       <h2 className="rc-naam">{r.naam}</h2>
+      <NaarBron link={r.link} />
       {r.tags.length > 0 && <Chips label="Tags, tik om te filteren" tags={r.tags} aan={[]} tik={(t) => { sessionStorage.setItem("thuis:recepttag", t); go("recepten"); }} />}
       <section>
         <div className="rc-kop"><h3>Ingrediënten</h3>
@@ -114,7 +121,6 @@ function Recept({ d, r, rc, go }) {
         {r.stap.length ? <ol className="rc-stap">{r.stap.map((s, i) => <li key={i}>{s}</li>)}</ol> : <p className="note">Nog geen stappen. Voeg ze toe via Wijzig recept{r.link ? ", of kijk in de video" : ""}.</p>}
       </section>
       <section className="rc-knoppen">
-        {r.link && <a className="pill" href={r.link} target="_blank" rel="noreferrer">{r.link.includes("instagram.com") ? "Bekijk op Instagram" : "Bekijk het origineel"}</a>}
         <button className="pill" onClick={() => go("recepten", `wijzig-${r.id}`)}>Wijzig recept</button>
         {!weg ? <button className="act-link" onClick={() => setWeg(true)}>Verwijder recept</button>
           : <span className="rc-weg"><button className="pill" onClick={() => setWeg(false)}>Toch houden</button><button className="pill fout" disabled={bezig} onClick={() => probeer(() => rc.verwijder(r.id), "Recept verwijderd").then((ok) => ok && location.replace("#recepten"))}>Ja, verwijder</button></span>}
@@ -170,6 +176,7 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
       <label>Bereiding, één stap per regel<textarea rows="6" value={stap} onChange={(e) => setStap(e.target.value)} /></label>
       <label>Mijn opmerkingen<textarea rows="3" value={r.notitie} onChange={(e) => zet({ notitie: e.target.value })} placeholder="Bijv. minder zout, kinderen vonden dit lekker" /></label>
       <label>Link<input inputMode="url" autoCapitalize="none" value={r.link} onChange={(e) => zet({ link: e.target.value })} placeholder="https://www.instagram.com/…" /></label>
+      <NaarBron link={r.link} />
       <button className="rc-groot" disabled={bezig} onClick={bewaar}>{bezig ? "Bewaren…" : "Bewaar recept"}</button>
       {onTerug && <button className="act-link" onClick={onTerug}>‹ Terug</button>}
     </div>
@@ -218,6 +225,7 @@ function Nieuw({ d, rc, id, go }) {
     <div className="rc">
       <p className="rc-zin">{id && !tekst && isInsta(link) ? "De link is binnen. Deel nu een schermafdruk van de tekst, of plak de tekst hieronder." : "Plak de link van een receptensite, of de tekst onder een Instagram-post. De app haalt er de ingrediënten en stappen uit."}</p>
       <label>Link<input inputMode="url" autoCapitalize="none" value={link} onPaste={plak} onChange={(e) => wijzig(tekst, e.target.value)} placeholder="https://…" /></label>
+      <NaarBron link={adres} />
       {fout && <p className="rc-fout" role="alert">{fout}</p>}
       <label>Tekst van het recept<textarea rows="11" value={tekst} onPaste={plak} onChange={(e) => wijzig(e.target.value, link)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
       {gelezen && !bezig && <p className="note" role="status">Tot nu toe gevonden: {gelezen.ing.length} {gelezen.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {gelezen.stap.length} {gelezen.stap.length === 1 ? "stap" : "stappen"}. Ontbreekt er iets, plak het er dan onder.</p>}
