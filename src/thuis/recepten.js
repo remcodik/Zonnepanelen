@@ -61,7 +61,8 @@ export async function maakKlein(blob) {
   } finally { URL.revokeObjectURL(adres); }
 }
 export async function haalFoto(adres) {
-  const r = await fetch(PAD, { method: "POST", headers: { "x-app-key": appKey(), "Content-Type": "application/json" }, body: JSON.stringify({ haalFoto: adres }) });
+  // Eigen adres = foto die de iPhone meestuurde; anders haalt de server hem van de site.
+  const r = await (adres.startsWith(PAD) ? fetch(adres, { headers: { "x-app-key": appKey() } }) : fetch(PAD, { method: "POST", headers: { "x-app-key": appKey(), "Content-Type": "application/json" }, body: JSON.stringify({ haalFoto: adres }) }));
   if (!r.ok) throw new Error("De foto is niet op te halen");
   return maakKlein(await r.blob());
 }

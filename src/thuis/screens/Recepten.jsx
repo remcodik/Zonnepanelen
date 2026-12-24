@@ -143,8 +143,8 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
   useEffect(() => {
     if (!adres) return;
     let weg = false;
-    setFotoMeld("Foto van de site ophalen…");
-    haalFoto(adres).then((f) => { if (!weg && !zelf.current) { setFoto(f); setFotoMeld(""); } }, () => { if (!weg && !zelf.current) setFotoMeld("De site geeft de foto niet mee. Kies er zelf een."); });
+    setFotoMeld("Foto ophalen…");
+    haalFoto(adres).then((f) => { if (!weg && !zelf.current) { setFoto(f); setFotoMeld(""); } }, () => { if (!weg && !zelf.current) setFotoMeld("De foto ophalen lukt niet. Kies er zelf een."); });
     return () => { weg = true; };
   }, [adres]);
   const kies = async (e) => {
@@ -229,13 +229,14 @@ function Nieuw({ d, rc, id, go }) {
   const ontleed = (t, l) => ({ adres: (l.match(LINK) || t.match(LINK) || [""])[0], kaal: t.replace(new RegExp(LINK, "gi"), "").trim() });
   const { adres, kaal } = ontleed(tekst, link);
   const gelezen = kaal ? leesRecept(kaal) : null;
+  const vanTelefoon = stuk?.foto ? fotoUrl(stuk) : "";
   const lees = async (t, l) => {
     const { adres: a, kaal: k } = ontleed(t, l);
     setFout("");
-    if (k) setR({ ...leesRecept(k), link: a });
+    if (k) setR({ ...leesRecept(k), link: a, fotoAdres: vanTelefoon });
     else {
       setBezig(true);
-      try { setR(vanPagina(await haalRecept(a), a)); } catch (e) { setLink(a); setTekst(""); setFout(e.message); return; } finally { setBezig(false); }
+      try { const p = vanPagina(await haalRecept(a), a); setR({ ...p, fotoAdres: p.fotoAdres || vanTelefoon }); } catch (e) { setLink(a); setTekst(""); setFout(e.message); return; } finally { setBezig(false); }
     }
     window.scrollTo(0, 0);
   };
@@ -252,39 +253,40 @@ function Nieuw({ d, rc, id, go }) {
   if (r) return <Formulier d={d} rc={rc} r0={r} nieuwId={id} onTerug={() => setR(null)} onKlaar={(b) => { localStorage.removeItem(DRAFT); location.replace(`#recepten/${b.id}`); window.scrollTo(0, 0); }} />;
   return (
     <div className="rc">
-      <p className="rc-zin">{id && !tekst && isInsta(link) ? "De link is binnen. Deel nu een schermafdruk van de tekst, of plak de tekst hieronder." : "Plak de link van een receptensite, of de tekst onder een Instagram-post. De app haalt er de ingrediënten en stappen uit."}</p>
+      <p className="rc-zin">{id && !tekst && isInsta(link) ? "De link is binnen, de tekst nog niet. Maak schermafdrukken van de tekst en deel de post nog eens, of plak de tekst hieronder." : "Plak de link van een receptensite, of de tekst onder een Instagram-post. De app haalt er de ingrediënten en stappen uit."}</p>
       <label>Link<input inputMode="url" autoCapitalize="none" value={link} onPaste={plak} onChange={(e) => wijzig(tekst, e.target.value)} placeholder="https://…" /></label>
       <NaarBron link={adres} />
       {fout && <p className="rc-fout" role="alert">{fout}</p>}
       <label>Tekst van het recept<textarea rows="11" value={tekst} onPaste={plak} onChange={(e) => wijzig(e.target.value, link)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
       {gelezen && !bezig && <p className="note" role="status">Tot nu toe gevonden: {gelezen.ing.length} {gelezen.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {gelezen.stap.length} {gelezen.stap.length === 1 ? "stap" : "stappen"}. Ontbreekt er iets, plak het er dan onder.</p>}
       <button className="rc-groot" disabled={bezig || (!kaal && !adres)} onClick={() => lees(tekst, link)}>{bezig ? "Recept ophalen…" : kaal || !adres ? "Haal het recept eruit" : "Haal het recept op"}</button>
-      <button className="act-link" onClick={() => { setR({ naam: "", pers: 2, ing: [], stap: [], tags: [], notitie: "", link: adres }); window.scrollTo(0, 0); }}>Zonder tekst, zelf invullen ›</button>
+      <button className="act-link" onClick={() => { setR({ naam: "", pers: 2, ing: [], stap: [], tags: [], notitie: "", link: adres, fotoAdres: vanTelefoon }); window.scrollTo(0, 0); }}>Zonder tekst, zelf invullen ›</button>
       {id && stuk && <button className="act-link" onClick={() => rc.gooiWeg(id).then(() => location.replace("#recepten")).catch((e) => d.say(e.message))}>Gooi dit weg</button>}
       {!id && <button className="act-link" onClick={() => go("recepten", "instellen")}>Delen vanaf je iPhone instellen ›</button>}
     </div>
   );
 }
 
-const promptLink = (url) => `Maak een opdracht met de naam Bewaar recept.
+const promptDeel = (url) => `Maak een opdracht met de naam Bewaar recept.
 1. Zet "Toon in deelpaneel" aan. De opdracht ontvangt alleen URL's en tekst uit het deelpaneel. Als er geen invoer is: gebruik het klembord.
-2. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "link" dat de opdrachtinvoer bevat:
+2. Zoek in Foto's alle schermafdrukken die in de laatste 10 minuten zijn gemaakt, oudste eerst.
+3. Haal de tekst uit al die afbeeldingen en voeg alles samen tot één tekst, met een nieuwe regel ertussen.
+4. Neem de eerste schermafdruk, wijzig de breedte naar 800 pixels, zet hem om naar JPEG en codeer hem met base64.
+5. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met drie tekstvelden: "link" met de opdrachtinvoer, "tekst" met de samengevoegde tekst van stap 3 en "foto" met de base64 van stap 4:
 ${url}
-3. Haal uit het antwoord de waarde van "melding" en toon die als melding.`;
-const promptTekst = (url) => `Maak een opdracht met de naam Recept tekst.
-1. Zet "Toon in deelpaneel" aan. De opdracht ontvangt alleen afbeeldingen uit het deelpaneel. Als er geen invoer is: vraag om foto's.
-2. Haal de tekst uit elke afbeelding en voeg alles samen tot één tekst.
-3. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "tekst" dat die tekst bevat:
-${url}
-4. Haal uit het antwoord de waarde van "melding" en toon die als melding.`;
+6. Haal uit het antwoord de waarde van "melding" en toon die als melding.
+Zijn er geen schermafdrukken, stuur dan alleen de link.`;
 
 const DELEN = [
-  ["Kopieer prompt 1 en open Opdrachten", "Maak een nieuwe opdracht en plak de prompt bij Beschrijf een opdracht."],
-  ["Doe hetzelfde met prompt 2", "Je hebt nu Bewaar recept (voor de post) en Recept tekst (voor de schermafdruk)."],
-  ["Kijk of ze in het deelmenu staan", "Staat er bovenaan in een opdracht \"uit Nergens\"? Tik daarop en zet Toon in deelpaneel (of deelblad) aan. Zonder dat zie je de opdracht niet in Instagram."],
-  ["Kijk de verzending na", "Tik op het pijltje bij Haal inhoud van. De methode is POST en de hoofdtekst JSON, met één tekstveld: link bij Bewaar recept, tekst bij Recept tekst."],
-  ["Probeer het in Instagram", "Tik bij een recept op Deel, dan Delen via, en kies Bewaar recept."],
-  ["Deel daarna de tekst", "Klap de tekst onder de post helemaal open, maak een schermafdruk en deel die met Recept tekst. Past het niet op één scherm? Deel meerdere schermafdrukken tegelijk vanuit Foto's."],
+  ["Verwijder je oude opdrachten", "Bewaar recept en Recept tekst zijn niet meer nodig. Er komt één nieuwe voor in de plaats."],
+  ["Kopieer de prompt en open Opdrachten", "Maak een nieuwe opdracht en plak de prompt bij Beschrijf een opdracht."],
+  ["Kijk of hij in het deelmenu staat", "Staat er bovenaan \"uit Nergens\"? Tik daarop en zet Toon in deelpaneel (of deelblad) aan."],
+  ["Kijk de verzending na", "Tik op het pijltje bij Haal inhoud van. De methode is POST en de hoofdtekst JSON, met de velden link, tekst en foto."],
+];
+const GEBRUIK = [
+  ["Maak schermafdrukken", "Eerst van het gerecht: die wordt de foto. Dan van de tekst, helemaal opengeklapt. Bewaar ze in Foto's."],
+  ["Deel de post", "Binnen 10 minuten: tik op Deel en kies Bewaar recept. Vraagt je iPhone om toegang tot Foto's, sta dat dan toe."],
+  ["Kijk het na", "Open Recepten. Link, tekst en foto staan bij elkaar. Pas aan wat niet klopt en bewaar."],
 ];
 const BOODSCHAP = [
   ["Maak een takenlijst in Home Assistant", "Tik op de knop hieronder en noem de lijst precies Boodschappen."],
@@ -296,15 +298,16 @@ function Instellen({ d, rc }) {
   return (
     <div className="rc">
       <section>
-        <h3>Delen vanuit Instagram</h3>
-        <p className="note">Instagram geeft alleen de link van een post door, niet de tekst. Daarom deel je twee keer.</p>
+        <h3>Delen vanuit Instagram of AH</h3>
+        <p className="note">Instagram geeft alleen de link van een post door, niet de tekst. Daarom maak je eerst schermafdrukken. De opdracht stuurt ze daarna in één keer mee met de link.</p>
+        <Steps steps={GEBRUIK} />
+        <h3>Eén keer instellen</h3>
         <Steps steps={DELEN} />
         {rc.deelUrl ? <>
-          <button className="pill" onClick={() => kopieer(promptLink(rc.deelUrl), "Prompt 1")}>Kopieer prompt 1: Bewaar recept</button>
-          <button className="pill" onClick={() => kopieer(promptTekst(rc.deelUrl), "Prompt 2")}>Kopieer prompt 2: Recept tekst</button>
+          <button className="pill" onClick={() => kopieer(promptDeel(rc.deelUrl), "Prompt")}>Kopieer de prompt</button>
         </> : <p className="note">{rc.fout || "Laden…"}</p>}
         {rc.recepten && <p className={rc.laatst && !rc.laatst.ok ? "rc-fout" : "note"}>{rc.laatst ? `Laatst van je iPhone, ${new Date(rc.laatst.at).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })}: ${rc.laatst.melding}` : "Er is nog niets van je iPhone binnengekomen."}</p>}
-        <p className="note">In de prompts staat je eigen sleutel. Die kan alleen iets toevoegen, niet je recepten lezen. Deel de prompts met niemand.</p>
+        <p className="note">In de prompt staat je eigen sleutel. Die kan alleen iets toevoegen, niet je recepten lezen. Deel de prompt met niemand.</p>
       </section>
       <section>
         <h3>Boodschappenlijst in Herinneringen</h3>
