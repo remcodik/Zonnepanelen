@@ -1,0 +1,101 @@
+// Recept uit losse tekst halen (onderschrift of schermafdruk). Vaste regels, geen AI-dienst nodig.
+// Ingrediënt = { q: aantal of null, q2: bovengrens of null, u: eenheid, n: naam }.
+export const TAGS = ["Voorgerecht", "Hoofdgerecht", "Nagerecht", "Vega", "Vis", "Vlees", "Kip", "Snel"];
+
+const EENH = "kilogram|kilo|kg|gram|gr|g|milliliter|ml|cl|dl|liter|l|eetlepels?|el|theelepels?|tl|tbsp|tsp|tablespoons?|teaspoons?|cups?|teentjes?|tenen|teen|cloves?|blikjes?|blikken|blik|bosjes?|bos|zakjes?|zak|plakjes?|plakken|plak|stuks?|snufjes?|snuf|handjes?|handvol|pakjes?|pak|potjes?|pot|scheutjes?|scheut|takjes?|oz|lbs?";
+const BREUK = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
+const AANTAL = "(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?\\s*[½¼¾⅓⅔]?|[½¼¾⅓⅔])";
+const VOOR = new RegExp(`^(?:ca\\.?|circa|ongeveer|\\+/-|±)?\\s*${AANTAL}(?:\\s*(?:[-–]|tot|à)\\s*${AANTAL})?\\s*(?:(${EENH})(?![\\p{L}])\\.?)?\\s*(.+)$`, "iu");
+const ACHTER = new RegExp(`^(\\p{L}.*?)[\\s:,(–-]+${AANTAL}\\s*(${EENH})(?![\\p{L}])\\.?\\)?$`, "iu");
+
+function getal(s) {
+  if (!s) return null;
+  let t = 0;
+  const rest = s.replace(/[½¼¾⅓⅔]/g, (c) => { t += BREUK[c]; return " "; }).trim();
+  for (const p of rest.split(/\s+/).filter(Boolean)) {
+    const [a, b] = p.split("/");
+    t += b ? Number(a) / Number(b) : Number(p.replace(",", "."));
+  }
+  return Number.isFinite(t) && t > 0 ? t : null;
+}
+
+export function leesIngredient(s) {
+  const r = String(s).trim();
+  const v = r.match(VOOR);
+  if (v && getal(v[1])) return { q: getal(v[1]), q2: getal(v[2]), u: (v[3] || "").toLowerCase(), n: v[4].trim() };
+  const a = r.match(ACHTER);
+  if (a && getal(a[2])) return { q: getal(a[2]), q2: null, u: a[3].toLowerCase(), n: a[1].trim() };
+  return { q: null, q2: null, u: "", n: r };
+}
+
+function mooi(q) {
+  const h = Math.floor(q + 0.02);
+  const f = [[0.5, "½"], [0.25, "¼"], [0.75, "¾"], [1 / 3, "⅓"], [2 / 3, "⅔"]].find(([x]) => Math.abs(q - h - x) < 0.02);
+  if (f) return `${h || ""}${f[1]}`;
+  return String(Math.round(q * 100) / 100).replace(".", ",");
+}
+// Omgerekend naar meer of minder personen: afronden op wat je kunt afmeten.
+const rond = (q) => (q >= 100 ? Math.round(q / 5) * 5 : q >= 20 ? Math.round(q) : Math.max(0.25, Math.round(q * 4) / 4));
+export function toonIngredient(i, k = 1) {
+  if (i.q == null) return i.n;
+  const maat = (q) => mooi(k === 1 ? q : rond(q * k));
+  const enkel = (i.q2 || i.q) * k <= 1;
+  const u = enkel ? i.u.replace(/(je|cup|stuk|lepel|clove|spoon)s$/, "$1") : i.u;
+  return [i.q2 ? `${maat(i.q)}-${maat(i.q2)}` : maat(i.q), u, i.n].filter(Boolean).join(" ");
+}
+
+const KOP_ING = /^(ingredi[eë]nten|ingredients|dit heb je nodig|wat heb je nodig|je hebt nodig|benodigdheden|boodschappen|you need|what you need)/i;
+const KOP_STAP = /^(bereiding|bereidingswijze|zo maak je|aan de slag|instructies|instructions|method|directions|preparation|steps|werkwijze|stappen)\b/i;
+// Regels van Instagram zelf die op een schermafdruk meekomen.
+const RUIS = /^(\d{1,2}[:.]\d{2}|volgen|volgend|follow(ing)?|berichten|reels?|posts|meer|more|minder|less|reageren|beantwoorden|antwoorden|reply|vertaling (bekijken|weergeven)|see translation|bewerkt|edited|origineel geluid.*|original audio.*|voeg een reactie toe.*|add a comment.*|(vind ik leuk|liked by|geliket door).*|[\d.,]+\s*(k|m|mln|d\.?)?\s*(likes?|vind-ik-leuks|reacties|comments|views|weergaven)?|(\d+\s*(uur|u|min|dagen|d|w|weken)\s*(geleden)?))$/i;
+const RECLAME = /^(volg |follow |bewaar (dit|deze|voor)|save (this|for)|tag |link in|sla (dit|deze)|deel (dit|deze)|reageer|comment )/i;
+const TIJD = /^\d+(\s*[-–]\s*\d+)?\s*(min(uten|uut)?|uur|uren|hours?|mins?|graden|°|personen|persoon|pers\b|porties|servings|kcal|calorie)/i;
+
+const schoon = (r) => r.replace(/#[\p{L}\d_]+/gu, "").replace(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\u{20E3}/gu, "").replace(/^[\s•▪◦●○*·‣\-–—□☐✓✔]+/u, "").trim();
+
+function raadTags(tekst) {
+  const t = tekst.toLowerCase(), uit = [];
+  if (/zalm|garna|tonijn|kabeljauw|\bvis(filet|saus)?\b|salmon|shrimp|prawn|tuna|mossel|forel/.test(t)) uit.push("Vis");
+  if (/\bkip|chicken/.test(t)) uit.push("Kip");
+  if (/gehakt|\bspek|rund|biefstuk|varken|\bham\b|beef|pork|bacon|chorizo|worst/.test(t)) uit.push("Vlees");
+  if (/\bvega|veggie|vegetarian/.test(t)) uit.push("Vega");
+  if (/toetje|dessert|nagerecht|taart|\bcake|tiramisu|brownie/.test(t)) uit.push("Nagerecht");
+  else if (/voorgerecht|starter\b|borrelhap/.test(t)) uit.push("Voorgerecht");
+  else if (/hoofdgerecht|avondeten|\bdinner/.test(t)) uit.push("Hoofdgerecht");
+  if (/\b(klaar in|ready in|in|binnen|slechts)\s*(5|10|15|20)\s*min/.test(t)) uit.push("Snel");
+  return uit;
+}
+
+export function leesRecept(tekst) {
+  const regels = String(tekst || "").split(/\r?\n/).map(schoon).filter((r) => r && !RUIS.test(r));
+  // Schermafdruk begint vaak met de accountnaam: één woord zonder spaties.
+  while (regels.length > 3 && /^@?[a-z0-9._]+$/.test(regels[0])) regels.shift();
+  let deel = "", naam = "", pers = 0;
+  const ing = [], stap = [], rest = [];
+  for (const r of regels) {
+    const p = r.match(/(\d+)(?:\s*[-–]\s*\d+)?\s*(?:pers|porties|servings|people)/i) || r.match(/(?:serves|voor)\s*:?\s*(\d+)\s*(?:$|pers)/i);
+    if (p && !pers) pers = Number(p[1]);
+    if (KOP_ING.test(r)) {
+      deel = "i";
+      const achter = r.split(/:/).slice(1).join(":").trim(); // "Ingrediënten: ui, knoflook, 200 g rijst"
+      if (achter && !/pers/i.test(achter)) achter.split(/,(?!\d)/).map((x) => x.trim()).filter(Boolean).forEach((x) => ing.push(leesIngredient(x)));
+      continue;
+    }
+    if (KOP_STAP.test(r) && r.length < 40) { deel = "s"; continue; }
+    if (RECLAME.test(r)) continue;
+    const i = leesIngredient(r);
+    const isIng = i.q != null && !TIJD.test(r) && r.length < 90 && !/^\d+[.)]\s/.test(r);
+    if (!naam && !isIng && !/^\d+[.)]\s/.test(r)) { naam = r.replace(/[!.:\s]+$/, "").slice(0, 80); continue; }
+    if (p && r.length < 30) continue;
+    if (deel === "s" || /^\d+[.)]\s/.test(r) || /^stap \d/i.test(r)) {
+      deel = "s";
+      const kaal = r.replace(/^(\d+[.)]|stap \d+[:.)]?)\s*/i, "");
+      // Een schermafdruk breekt zinnen af: gaat de regel met een kleine letter verder, dan hoort hij bij de vorige.
+      if (kaal === r && stap.length && /^\p{Ll}/u.test(r) && !/[.!?]$/.test(stap.at(-1))) stap[stap.length - 1] += ` ${r}`;
+      else if (kaal) stap.push(kaal);
+    } else if (isIng) ing.push(i);
+    else if (deel === "i" && r.length < 70 && !/[.:!?]$/.test(r)) r.split(/,|\sen\s/).map((x) => x.trim()).filter(Boolean).forEach((x) => ing.push(leesIngredient(x)));
+    else if (!TIJD.test(r) && r.length > 12) rest.push(r); // niet stil weggooien: de app laat ze zien
+  }
+  return { naam, pers: Math.min(50, pers) || 2, ing, stap, rest, tags: raadTags(String(tekst || "")), notitie: "", link: "" };
+}

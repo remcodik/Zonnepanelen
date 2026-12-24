@@ -153,6 +153,8 @@ export const DAILY = {
 // Herinneringen: een takenlijst in HA (integratie Lokale takenlijst, naam "Herinneringen") die de
 // Home Assistant-app op de iPhone gelijk houdt met één lijst uit Herinneringen (Reminders Sync).
 export const TAKEN = 'todo.herinneringen';
+// Boodschappen uit een recept: tweede lokale takenlijst, op dezelfde manier gelijk met de iPhone.
+export const BOODSCHAPPEN = 'todo.boodschappen';
 
 // Slimme regels = HA-automations (aan/uit te zetten vanuit de app).
 export const RULES = [
@@ -186,6 +188,7 @@ export function allEntities() {
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
   out.add(TAKEN);
+  out.add(BOODSCHAPPEN);
   return out;
 }
 
@@ -210,6 +213,7 @@ export function sourceGroups() {
     { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
     { key: 'herinneringen', label: 'Herinneringen (iPhone)', how: 'Stappen staan in Instellingen > Herinneringen.', items: [{ e: TAKEN, t: 'Takenlijst' }] },
+    { key: 'boodschappen', label: 'Boodschappen (iPhone)', how: 'Stappen staan in Huis > Recepten > iPhone instellen.', items: [{ e: BOODSCHAPPEN, t: 'Boodschappenlijst' }] },
     { key: 'regels', label: 'Slimme regels', how: 'Komen mee met het HA-pakket (packages/), na installatie aanwezig.', items: RULES.map((r) => ({ e: r.entity, t: r.t })) },
   ];
 }

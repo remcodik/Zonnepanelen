@@ -1,0 +1,158 @@
+// /api/thuis/recepten — recepten van Remco, privé (alleen ingelogd).
+//   GET                      { recepten, nieuw, deelUrl }
+//   POST ?t=<receptsleutel>  { link } of { tekst } vanaf de iPhone-opdracht: komt in `nieuw`, kan verder niets
+//   POST { recept, nieuwId } opslaan (nieuwId = het binnengekomen stuk dat daarmee klaar is)
+//   POST { boodschappen: [tekst] } op de takenlijst Boodschappen in Home Assistant
+//   DELETE ?id= of ?nieuw=   verwijderen
+// Opslag: Redis-hashes, één veld per recept. Blijft dus staan bij een nieuwe versie van de app.
+import crypto from 'node:crypto';
+import { redis, sendError, HttpError } from '../enphase.js';
+import { loginRequired, isAuthed, requireRead, receptToken, receptTokenValid } from '../auth.js';
+import { haConfigured, haFetch } from '../ha.js';
+import { BOODSCHAPPEN } from '../thuis-config.js';
+import { getMap, toActual } from '../entitymap.js';
+
+const KEY = 'thuis:recepten';
+const NIEUW = 'thuis:recepten:nieuw';
+const MAX = 500, MAX_NIEUW = 20;
+const SAMEN_MS = 30 * 60000; // tekst binnen een half uur na de link hoort bij die link
+
+const str = (v, n) => String(v ?? '').trim().slice(0, n);
+const lijst = (v, n) => (Array.isArray(v) ? v : []).slice(0, n);
+const getal = (v) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 1e5 ? Number(v) : null);
+const ID = /^[\w-]{1,40}$/;
+
+// Eerste https-link uit gedeelde tekst; bij Instagram zonder volgcode (?igsh=...).
+export function schoneLink(tekst) {
+  const m = String(tekst || '').match(/https?:\/\/[^\s<>"']+/i);
+  if (!m) return '';
+  try {
+    const u = new URL(m[0]);
+    if (/(^|\.)instagram\.com$/i.test(u.hostname)) return `https://www.instagram.com${u.pathname}`.slice(0, 500);
+    return u.href.slice(0, 500);
+  } catch {
+    return '';
+  }
+}
+
+export function cleanRecept(r) {
+  const ing = lijst(r?.ing, 80).map((i) => ({ q: getal(i?.q), q2: getal(i?.q2), u: str(i?.u, 20), n: str(i?.n, 200) })).filter((i) => i.n);
+  return {
+    id: ID.test(r?.id || '') ? r.id : crypto.randomUUID(),
+    naam: str(r?.naam, 120) || 'Recept zonder naam',
+    tags: [...new Set(lijst(r?.tags, 20).map((t) => str(t, 24)).filter(Boolean))],
+    pers: Math.min(50, Math.max(1, Math.round(Number(r?.pers)) || 2)),
+    ing,
+    stap: lijst(r?.stap, 60).map((s) => str(s, 1500)).filter(Boolean),
+    notitie: str(r?.notitie, 4000),
+    link: schoneLink(r?.link),
+    gemaakt: Number(r?.gemaakt) || Date.now(),
+  };
+}
+
+async function alles(key) {
+  const flat = (await redis(['HGETALL', key])) || [];
+  const out = [];
+  for (let i = 1; i < flat.length; i += 2) {
+    try { out.push(JSON.parse(flat[i])); } catch { /* kapotte regel overslaan */ }
+  }
+  return out;
+}
+
+// Link en tekst komen los binnen. Een link begint een nieuw stuk; tekst hoort bij de laatste link.
+export function voegToe(stukken, { link, tekst }, now) {
+  const laatste = stukken.reduce((a, b) => (!a || b.at > a.at ? b : a), null);
+  const zelfde = link && stukken.find((s) => s.link === link);
+  const bij = zelfde || (!link && laatste?.link && now - laatste.at < SAMEN_MS ? laatste : null);
+  if (!bij) return { id: crypto.randomUUID(), link: link || '', tekst, at: now };
+  // Twee keer dezelfde schermafdruk delen verdubbelt niets.
+  const samen = !tekst || bij.tekst.includes(tekst) ? bij.tekst : [bij.tekst, tekst].filter(Boolean).join('\n');
+  return { ...bij, tekst: samen.slice(0, 12000), at: now };
+}
+
+async function vanIphone(body) {
+  const rauw = Array.isArray(body.tekst) ? body.tekst.join('\n') : body.tekst;
+  const link = schoneLink(body.link);
+  const tekst = str(rauw, 8000);
+  if (!link && !tekst) throw new HttpError(400, 'Geen link of tekst gevonden');
+  const stukken = await alles(NIEUW);
+  const stuk = voegToe(stukken, { link, tekst }, Date.now());
+  if (stukken.length >= MAX_NIEUW && !stukken.some((s) => s.id === stuk.id)) throw new HttpError(409, 'Er wachten al 20 recepten. Kijk die eerst na in de app.');
+  await redis(['HSET', NIEUW, stuk.id, JSON.stringify(stuk)]);
+  return { ok: true, melding: stuk.tekst ? 'Recept staat klaar in de Thuis-app' : 'Link bewaard. Deel nu een schermafdruk van de tekst.' };
+}
+
+const status = (id) => haFetch(`/api/states/${id}`).catch((e) => {
+  if (/status 404/.test(e.message)) return null;
+  throw e;
+});
+
+async function boodschappen(items) {
+  const wil = [...new Set(lijst(items, 80).map((x) => str(x, 200)).filter(Boolean))];
+  if (!wil.length) throw new HttpError(400, 'Niets gekozen');
+  if (!haConfigured()) throw new HttpError(409, 'Home Assistant is nog niet gekoppeld');
+  const id = toActual(await getMap(), BOODSCHAPPEN);
+  const st = await status(id);
+  if (!st || st.state === 'unavailable') throw new HttpError(409, 'De lijst Boodschappen is nog niet gekoppeld');
+  const r = await haFetch('/api/services/todo/get_items?return_response', { method: 'POST', body: JSON.stringify({ entity_id: id, status: ['needs_action'] }) });
+  const er = new Set((r?.service_response?.[id]?.items || []).map((x) => x.summary));
+  const nieuw = wil.filter((x) => !er.has(x));
+  // Eén voor één: zo blijft de volgorde van het recept staan en klopt het aantal bij een storing.
+  let n = 0;
+  try {
+    for (const item of nieuw) {
+      await haFetch('/api/services/todo/add_item', { method: 'POST', body: JSON.stringify({ entity_id: id, item }) });
+      n++;
+    }
+  } catch (e) {
+    throw new HttpError(502, n ? `${n} van ${nieuw.length} toegevoegd, daarna viel Home Assistant weg. Tik nog eens, dubbele worden overgeslagen.` : e.message);
+  }
+  return { toegevoegd: n, alOpLijst: wil.length - nieuw.length };
+}
+
+export default async function recepten(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    let body = {};
+    if (req.method === 'POST') {
+      try {
+        body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+      } catch {
+        throw new HttpError(400, 'Onleesbaar verzoek');
+      }
+    }
+    if (req.method === 'POST' && req.query?.t !== undefined) {
+      if (!receptTokenValid(req.query.t)) throw new HttpError(401, 'Sleutel klopt niet');
+      return res.status(200).json(await vanIphone(body));
+    }
+    // Zonder inlog op de server zouden recepten openbaar zijn: dan liever niets.
+    if (!loginRequired()) throw new HttpError(403, 'Recepten werken alleen met inlog (APP_PASSWORD)');
+    if (req.method === 'GET') {
+      if (!requireRead(req, res)) return;
+      const [r, n] = await Promise.all([alles(KEY), alles(NIEUW)]);
+      const host = req.headers?.['x-forwarded-host'] || req.headers?.host;
+      return res.status(200).json({
+        recepten: r.sort((a, b) => b.gemaakt - a.gemaakt),
+        nieuw: n.sort((a, b) => b.at - a.at),
+        deelUrl: `https://${host}/api/thuis/recepten?t=${receptToken()}`,
+      });
+    }
+    if (!isAuthed(req)) throw new HttpError(401, 'Niet ingelogd');
+    if (req.method === 'DELETE') {
+      const { id, nieuw } = req.query || {};
+      if (!ID.test(id || nieuw || '')) throw new HttpError(400, 'Onbekend recept');
+      await redis(['HDEL', id ? KEY : NIEUW, id || nieuw]);
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method !== 'POST') throw new HttpError(405, 'Alleen GET, POST of DELETE');
+    if (body.boodschappen) return res.status(200).json(await boodschappen(body.boodschappen));
+    if (!body.recept) throw new HttpError(400, 'Geen recept');
+    const recept = cleanRecept(body.recept);
+    if (!(await redis(['HEXISTS', KEY, recept.id])) && Number(await redis(['HLEN', KEY])) >= MAX) throw new HttpError(409, `Er passen ${MAX} recepten in de app`);
+    await redis(['HSET', KEY, recept.id, JSON.stringify(recept)]);
+    if (ID.test(body.nieuwId || '')) await redis(['HDEL', NIEUW, body.nieuwId]);
+    return res.status(200).json({ recept });
+  } catch (err) {
+    return sendError(res, err);
+  }
+}

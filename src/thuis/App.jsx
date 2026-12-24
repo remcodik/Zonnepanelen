@@ -3,7 +3,7 @@ import { useThuis } from "./useThuis.js";
 import { applyTheme } from "./main.jsx";
 import Horizon from "./horizon/Horizon.jsx";
 
-const SCHERMEN = ["nu", "lampen", "inzicht", "laden", "huis", "acties", "instellingen", "wand"];
+const SCHERMEN = ["nu", "lampen", "inzicht", "laden", "huis", "recepten", "acties", "instellingen", "wand"];
 
 sessionStorage.removeItem("thuis:intern"); // na openen of herladen: terug gaat naar Dag
 

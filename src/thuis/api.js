@@ -34,3 +34,11 @@ export async function postJson(path, data) {
 }
 
 export const haService = (domain, service, entity_id, data) => postJson("/api/thuis/service", { domain, service, entity_id, data });
+
+export async function delJson(path) {
+  const res = await fetch(path, { method: "DELETE", headers: { "x-app-key": appKey() } });
+  const body = await res.json().catch(() => ({}));
+  unauth(res, body);
+  if (!res.ok) throw new Error(body.error || `Fout ${res.status}`);
+  return body;
+}
