@@ -1,9 +1,9 @@
 // Huis > Recepten: bewaren uit Instagram, tags, opmerkingen en boodschappen.
 //   #recepten · #recepten/<id> · #recepten/wijzig-<id> · #recepten/nieuw(-<id van de iPhone>) · #recepten/instellen
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
-import { useRecepten, naarBoodschappen } from "../recepten.js";
-import { TAGS, leesRecept, leesIngredient, toonIngredient } from "../recept.js";
+import { useRecepten, naarBoodschappen, haalRecept } from "../recepten.js";
+import { TAGS, LINK, isInsta, leesRecept, leesIngredient, toonIngredient, vanPagina } from "../recept.js";
 import { Steps } from "./Wekker.jsx";
 
 const om = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
@@ -49,7 +49,7 @@ function Lijst({ rc, go }) {
       <button className="rc-groot" onClick={() => go("recepten", "nieuw")}>+ Nieuw recept</button>
       {rc.nieuw.map((n) => (
         <button key={n.id} className="rc-klaar" onClick={() => go("recepten", `nieuw-${n.id}`)}>
-          <span><b>{(n.tekst && leesRecept(n.tekst).naam) || "Nieuw van je iPhone"}</b><small>{n.tekst ? "Kijk na en bewaar" : "Alleen de link. De tekst ontbreekt nog."}</small></span>
+          <span><b>{(n.tekst && leesRecept(n.tekst).naam) || "Nieuw van je iPhone"}</b><small>{n.tekst ? "Kijk na en bewaar" : isInsta(n.link) ? "Alleen de link. De tekst ontbreekt nog." : "Tik om het recept op te halen"}</small></span>
           <i aria-hidden="true">›</i>
         </button>
       ))}
@@ -171,7 +171,7 @@ function Formulier({ d, r0, rc, nieuwId, onKlaar, onTerug }) {
       <label>Mijn opmerkingen<textarea rows="3" value={r.notitie} onChange={(e) => zet({ notitie: e.target.value })} placeholder="Bijv. minder zout, kinderen vonden dit lekker" /></label>
       <label>Link<input inputMode="url" autoCapitalize="none" value={r.link} onChange={(e) => zet({ link: e.target.value })} placeholder="https://www.instagram.com/…" /></label>
       <button className="rc-groot" disabled={bezig} onClick={bewaar}>{bezig ? "Bewaren…" : "Bewaar recept"}</button>
-      {onTerug && <button className="act-link" onClick={onTerug}>‹ Terug naar de tekst</button>}
+      {onTerug && <button className="act-link" onClick={onTerug}>‹ Terug</button>}
     </div>
   );
 }
@@ -186,15 +186,43 @@ function Nieuw({ d, rc, id, go }) {
   const binnen = stuk?.tekst;
   useEffect(() => { if (binnen) setTekst((t) => t || binnen); }, [binnen]);
   useEffect(() => { if (!id) localStorage.setItem(DRAFT, tekst); }, [id, tekst]);
-  const lees = () => { setR({ ...leesRecept(tekst), link }); window.scrollTo(0, 0); };
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState("");
+  const geplakt = useRef(false);
+  // Een link mag in beide vakken geplakt zijn. Staat er verder geen tekst, dan haalt de server de pagina op.
+  const ontleed = (t, l) => ({ adres: (l.match(LINK) || t.match(LINK) || [""])[0], kaal: t.replace(new RegExp(LINK, "gi"), "").trim() });
+  const { adres, kaal } = ontleed(tekst, link);
+  const gelezen = kaal ? leesRecept(kaal) : null;
+  const lees = async (t, l) => {
+    const { adres: a, kaal: k } = ontleed(t, l);
+    setFout("");
+    if (k) setR({ ...leesRecept(k), link: a });
+    else {
+      setBezig(true);
+      try { setR(vanPagina(await haalRecept(a), a)); } catch (e) { setLink(a); setTekst(""); setFout(e.message); return; } finally { setBezig(false); }
+    }
+    window.scrollTo(0, 0);
+  };
+  // Na plakken gaat het vanzelf: een link ophalen, of een tekst waar ingrediënten én stappen in staan.
+  const wijzig = (t, l) => {
+    setTekst(t); setLink(l); setFout("");
+    if (!geplakt.current || bezig) return;
+    geplakt.current = false;
+    const { adres: a, kaal: k } = ontleed(t, l);
+    const g = k && leesRecept(k);
+    if (g ? g.ing.length > 1 && g.stap.length : a) lees(t, l);
+  };
+  const plak = () => { geplakt.current = true; setTimeout(() => { geplakt.current = false; }, 300); };
   if (r) return <Formulier d={d} rc={rc} r0={r} nieuwId={id} onTerug={() => setR(null)} onKlaar={(b) => { localStorage.removeItem(DRAFT); location.replace(`#recepten/${b.id}`); window.scrollTo(0, 0); }} />;
   return (
     <div className="rc">
-      <p className="rc-zin">{id && !tekst ? "De link is binnen. Deel nu een schermafdruk van de tekst, of plak de tekst hieronder." : "Plak de tekst onder de post. De app haalt er de ingrediënten en stappen uit."}</p>
-      <label>Link<input inputMode="url" autoCapitalize="none" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.instagram.com/…" /></label>
-      <label>Tekst van het recept<textarea rows="11" value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
-      <button className="rc-groot" disabled={!tekst.trim()} onClick={lees}>Haal het recept eruit</button>
-      <button className="act-link" onClick={() => { setR({ naam: "", pers: 2, ing: [], stap: [], tags: [], notitie: "", link }); window.scrollTo(0, 0); }}>Zonder tekst, zelf invullen ›</button>
+      <p className="rc-zin">{id && !tekst && isInsta(link) ? "De link is binnen. Deel nu een schermafdruk van de tekst, of plak de tekst hieronder." : "Plak de link van een receptensite, of de tekst onder een Instagram-post. De app haalt er de ingrediënten en stappen uit."}</p>
+      <label>Link<input inputMode="url" autoCapitalize="none" value={link} onPaste={plak} onChange={(e) => wijzig(tekst, e.target.value)} placeholder="https://…" /></label>
+      {fout && <p className="rc-fout" role="alert">{fout}</p>}
+      <label>Tekst van het recept<textarea rows="11" value={tekst} onPaste={plak} onChange={(e) => wijzig(e.target.value, link)} placeholder={"Naam van het gerecht\n200 g pasta\n1 ui\n1. Kook de pasta"} /></label>
+      {gelezen && !bezig && <p className="note" role="status">Tot nu toe gevonden: {gelezen.ing.length} {gelezen.ing.length === 1 ? "ingrediënt" : "ingrediënten"} en {gelezen.stap.length} {gelezen.stap.length === 1 ? "stap" : "stappen"}. Ontbreekt er iets, plak het er dan onder.</p>}
+      <button className="rc-groot" disabled={bezig || (!kaal && !adres)} onClick={() => lees(tekst, link)}>{bezig ? "Recept ophalen…" : kaal || !adres ? "Haal het recept eruit" : "Haal het recept op"}</button>
+      <button className="act-link" onClick={() => { setR({ naam: "", pers: 2, ing: [], stap: [], tags: [], notitie: "", link: adres }); window.scrollTo(0, 0); }}>Zonder tekst, zelf invullen ›</button>
       {id && stuk && <button className="act-link" onClick={() => rc.gooiWeg(id).then(() => location.replace("#recepten")).catch((e) => d.say(e.message))}>Gooi dit weg</button>}
       {!id && <button className="act-link" onClick={() => go("recepten", "instellen")}>Delen vanaf je iPhone instellen ›</button>}
     </div>

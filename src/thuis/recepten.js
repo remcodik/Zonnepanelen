@@ -36,3 +36,4 @@ export function useRecepten() {
 }
 
 export const naarBoodschappen = (boodschappen) => postJson(PAD, { boodschappen });
+export const haalRecept = (haalLink) => postJson(PAD, { haalLink });

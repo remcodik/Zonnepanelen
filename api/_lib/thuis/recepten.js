@@ -2,6 +2,7 @@
 //   GET                      { recepten, nieuw, deelUrl }
 //   POST ?t=<receptsleutel>  { link } of { tekst } vanaf de iPhone-opdracht: komt in `nieuw`, kan verder niets
 //   POST { recept, nieuwId } opslaan (nieuwId = het binnengekomen stuk dat daarmee klaar is)
+//   POST { haalLink }        recept ophalen van een website (bewaart nog niets)
 //   POST { boodschappen: [tekst] } op de takenlijst Boodschappen in Home Assistant
 //   DELETE ?id= of ?nieuw=   verwijderen
 // Opslag: Redis-hashes, één veld per recept. Blijft dus staan bij een nieuwe versie van de app.
@@ -11,6 +12,7 @@ import { loginRequired, isAuthed, requireRead, receptToken, receptTokenValid } f
 import { haConfigured, haFetch } from '../ha.js';
 import { BOODSCHAPPEN } from '../thuis-config.js';
 import { getMap, toActual } from '../entitymap.js';
+import { receptVanLink } from './receptlink.js';
 
 const KEY = 'thuis:recepten';
 const NIEUW = 'thuis:recepten:nieuw';
@@ -79,7 +81,7 @@ async function vanIphone(body) {
   const stuk = voegToe(stukken, { link, tekst }, Date.now());
   if (stukken.length >= MAX_NIEUW && !stukken.some((s) => s.id === stuk.id)) throw new HttpError(409, 'Er wachten al 20 recepten. Kijk die eerst na in de app.');
   await redis(['HSET', NIEUW, stuk.id, JSON.stringify(stuk)]);
-  return { ok: true, melding: stuk.tekst ? 'Recept staat klaar in de Thuis-app' : 'Link bewaard. Deel nu een schermafdruk van de tekst.' };
+  return { ok: true, melding: stuk.tekst ? 'Recept staat klaar in de Thuis-app' : /instagram\.com/.test(stuk.link) ? 'Link bewaard. Deel nu een schermafdruk van de tekst.' : 'Link bewaard. Open Recepten in de Thuis-app om het op te halen.' };
 }
 
 const status = (id) => haFetch(`/api/states/${id}`).catch((e) => {
@@ -145,6 +147,7 @@ export default async function recepten(req, res) {
       return res.status(200).json({ ok: true });
     }
     if (req.method !== 'POST') throw new HttpError(405, 'Alleen GET, POST of DELETE');
+    if (body.haalLink !== undefined) return res.status(200).json(await receptVanLink(schoneLink(body.haalLink)));
     if (body.boodschappen) return res.status(200).json(await boodschappen(body.boodschappen));
     if (!body.recept) throw new HttpError(400, 'Geen recept');
     const recept = cleanRecept(body.recept);

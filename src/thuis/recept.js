@@ -45,7 +45,10 @@ export function toonIngredient(i, k = 1) {
 }
 
 const KOP_ING = /^(ingredi[eë]nten|ingredients|dit heb je nodig|wat heb je nodig|je hebt nodig|benodigdheden|boodschappen|you need|what you need)/i;
-const KOP_STAP = /^(bereiding|bereidingswijze|zo maak je|aan de slag|instructies|instructions|method|directions|preparation|steps|werkwijze|stappen)\b/i;
+const KOP_STAP = /^(bereiding|bereiden|bereidingswijze|zo maak je|aan de slag|instructies|instructions|method|directions|preparation|steps|werkwijze|stappen)\b/i;
+// Op een receptenpagina komt na het recept nog van alles mee. Dat hoort er niet bij.
+const KOP_EIND = /^(voedingswaarden?|voedingsinformatie|keukenspullen|keukengerei|reviews?|beoordelingen|lees ook|ook lekker|meer recepten|andere recepten|gerelateerde?|vergelijkbare|nutrition|related)\b/i;
+const LOS_AANTAL = new RegExp(`^${AANTAL}(?:\\s*[-–]\\s*${AANTAL})?\\s*(?:${EENH})?\\.?$`, "iu");
 // Regels van Instagram zelf die op een schermafdruk meekomen.
 const RUIS = /^(\d{1,2}[:.]\d{2}|volgen|volgend|follow(ing)?|berichten|reels?|posts|meer|more|minder|less|reageren|beantwoorden|antwoorden|reply|vertaling (bekijken|weergeven)|see translation|bewerkt|edited|origineel geluid.*|original audio.*|voeg een reactie toe.*|add a comment.*|(vind ik leuk|liked by|geliket door).*|[\d.,]+\s*(k|m|mln|d\.?)?\s*(likes?|vind-ik-leuks|reacties|comments|views|weergaven)?|(\d+\s*(uur|u|min|dagen|d|w|weken)\s*(geleden)?))$/i;
 const RECLAME = /^(volg |follow |bewaar (dit|deze|voor)|save (this|for)|tag |link in|sla (dit|deze)|deel (dit|deze)|reageer|comment )/i;
@@ -53,21 +56,37 @@ const TIJD = /^\d+(\s*[-–]\s*\d+)?\s*(min(uten|uut)?|uur|uren|hours?|mins?|gra
 
 const schoon = (r) => r.replace(/#[\p{L}\d_]+/gu, "").replace(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\u{20E3}/gu, "").replace(/^[\s•▪◦●○*·‣\-–—□☐✓✔]+/u, "").trim();
 
-function raadTags(tekst) {
-  const t = tekst.toLowerCase(), uit = [];
-  if (/zalm|garna|tonijn|kabeljauw|\bvis(filet|saus)?\b|salmon|shrimp|prawn|tuna|mossel|forel/.test(t)) uit.push("Vis");
-  if (/\bkip|chicken/.test(t)) uit.push("Kip");
-  if (/gehakt|\bspek|rund|biefstuk|varken|\bham\b|beef|pork|bacon|chorizo|worst/.test(t)) uit.push("Vlees");
-  if (/\bvega|veggie|vegetarian/.test(t)) uit.push("Vega");
-  if (/toetje|dessert|nagerecht|taart|\bcake|tiramisu|brownie/.test(t)) uit.push("Nagerecht");
+const VIS = /zalm|garna|tonijn|kabeljauw|\bvis(?!ite)|ansjovis|salmon|shrimp|prawn|\btuna|mossel|forel|makreel|haring|koolvis|pangasius|tilapia|scampi|gamba|inktvis|calamari|\bkrab/;
+const KIP = /\bkip(?!ferl)|kipfilet|chicken/;
+const VLEES = /gehakt|\bspek|\brund|biefstuk|\bbief|\bvarken|\bham\b|hamblok|\bbeef|\bpork|bacon|chorizo|worst(?!el)|salami|pancetta|prosciutto|\blams|\bkalf|kalkoen|\beend(en)?(borst|bout)|shoarma|carpaccio|slavink|\bvlees(?!toma)|entrecote|procureur/;
+
+// Tags die er vanzelf bij komen. `ing` = naam en ingrediënten, `rond` = de tekst eromheen. Remco kan ze nog wijzigen.
+function raadTags(ing, rond = "", aantal = 0) {
+  const i = ing.toLowerCase(), t = `${i}\n${rond.toLowerCase()}`, uit = [];
+  const vega = /\bvega\b|\bvegan|veganis|veggie|vegetari/.test(t);
+  if (!vega) {
+    if (VIS.test(i)) uit.push("Vis");
+    if (KIP.test(i)) uit.push("Kip");
+    if (VLEES.test(i)) uit.push("Vlees");
+  }
+  // Zonder vlees, kip of vis tussen de ingrediënten is het vega (pas bij een echte lijst, niet bij twee regels).
+  if (vega || (aantal >= 3 && !uit.length && !/gelatine|visbouillon/.test(i))) uit.push("Vega");
+  if (/toetje|dessert|nagerecht|taart(?!vorm)|\bcake|tiramisu|brownie|cheesecake|\bkoekjes|mousse/.test(t) && !/hartige taart/.test(t)) uit.push("Nagerecht");
   else if (/voorgerecht|starter\b|borrelhap/.test(t)) uit.push("Voorgerecht");
-  else if (/hoofdgerecht|avondeten|\bdinner/.test(t)) uit.push("Hoofdgerecht");
-  if (/\b(klaar in|ready in|in|binnen|slechts)\s*(5|10|15|20)\s*min/.test(t)) uit.push("Snel");
+  else if (/hoofdgerecht|avondeten|\bdinner|main course/.test(t) || (aantal >= 3 && /pasta|spaghetti|tagliatelle|penne|macaroni|lasagne|noedels|\brijst|risotto|aardappel|krieltjes|couscous|curry|wraps?\b|pizza/.test(i))) uit.push("Hoofdgerecht");
+  if (/(klaar in|ready in|binnen|slechts|bereidingstijd:?|total time:?)\s*(5|10|15|20)\s*min|\b(5|10|15|20)\s*min(uten|\.)?\s*(bereiden|bereidingstijd)/.test(t)) uit.push("Snel");
   return uit;
 }
 
 export function leesRecept(tekst) {
-  const regels = String(tekst || "").split(/\r?\n/).map(schoon).filter((r) => r && !RUIS.test(r));
+  const ruw = String(tekst || "").split(/\r?\n/).map(schoon).filter(Boolean);
+  // Kopieer je van een website, dan staat "300 g" vaak op een eigen regel boven "spaghetti".
+  // Een kaal getal telt alleen onder het kopje Ingrediënten: op Instagram is dat het aantal likes.
+  const kop = ruw.findIndex((r) => KOP_ING.test(r));
+  for (let i = 0; i < ruw.length - 1; i++) {
+    if (LOS_AANTAL.test(ruw[i]) && (/\p{L}/u.test(ruw[i]) || (kop >= 0 && i > kop)) && /^\p{L}/u.test(ruw[i + 1]) && !KOP_ING.test(ruw[i + 1]) && !KOP_STAP.test(ruw[i + 1])) ruw.splice(i, 2, `${ruw[i]} ${ruw[i + 1]}`);
+  }
+  const regels = ruw.filter((r) => !RUIS.test(r));
   // Schermafdruk begint vaak met de accountnaam: één woord zonder spaties.
   while (regels.length > 3 && /^@?[a-z0-9._]+$/.test(regels[0])) regels.shift();
   let deel = "", naam = "", pers = 0;
@@ -82,7 +101,8 @@ export function leesRecept(tekst) {
       continue;
     }
     if (KOP_STAP.test(r) && r.length < 40) { deel = "s"; continue; }
-    if (RECLAME.test(r)) continue;
+    if ((ing.length || stap.length) && KOP_EIND.test(r) && r.length < 40) { deel = "x"; continue; }
+    if (deel === "x" || RECLAME.test(r)) continue;
     const i = leesIngredient(r);
     const isIng = i.q != null && !TIJD.test(r) && r.length < 90 && !/^\d+[.)]\s/.test(r);
     if (!naam && !isIng && !/^\d+[.)]\s/.test(r)) { naam = r.replace(/[!.:\s]+$/, "").slice(0, 80); continue; }
@@ -97,5 +117,13 @@ export function leesRecept(tekst) {
     else if (deel === "i" && r.length < 70 && !/[.:!?]$/.test(r)) r.split(/,|\sen\s/).map((x) => x.trim()).filter(Boolean).forEach((x) => ing.push(leesIngredient(x)));
     else if (!TIJD.test(r) && r.length > 12) rest.push(r); // niet stil weggooien: de app laat ze zien
   }
-  return { naam, pers: Math.min(50, pers) || 2, ing, stap, rest, tags: raadTags(String(tekst || "")), notitie: "", link: "" };
+  return { naam, pers: Math.min(50, pers) || 2, ing, stap, rest, tags: raadTags([naam, ...ing.map((i) => i.n)].join("\n") + (ing.length ? "" : `\n${tekst || ""}`), regels.filter((r) => !stap.includes(r)).join("\n"), ing.length), notitie: "", link: "" };
+}
+
+export const LINK = /https?:\/\/[^\s<>"']+/i;
+export const isInsta = (link) => /^https?:\/\/([^/]*\.)?instagram\.com\//i.test(link);
+
+// Wat de server uit een receptpagina haalde ({ naam, pers, ing: [tekst], stap, soort }) naar een recept voor het formulier.
+export function vanPagina(p, link) {
+  return { naam: p.naam, pers: Math.min(50, p.pers) || 2, ing: p.ing.map(leesIngredient), stap: p.stap, rest: [], tags: raadTags([p.naam, ...p.ing].join("\n"), `${p.soort}\n${p.min ? `klaar in ${Math.max(5, Math.ceil(p.min / 5) * 5)} min` : ""}`, p.ing.length), notitie: "", link };
 }
