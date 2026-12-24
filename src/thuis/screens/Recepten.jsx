@@ -230,12 +230,12 @@ function Nieuw({ d, rc, id, go }) {
 }
 
 const promptLink = (url) => `Maak een opdracht met de naam Bewaar recept.
-1. De opdracht staat in het deelblad en ontvangt URL's en tekst.
+1. Zet "Toon in deelpaneel" aan. De opdracht ontvangt alleen URL's en tekst uit het deelpaneel. Als er geen invoer is: gebruik het klembord.
 2. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "link" dat de opdrachtinvoer bevat:
 ${url}
 3. Haal uit het antwoord de waarde van "melding" en toon die als melding.`;
 const promptTekst = (url) => `Maak een opdracht met de naam Recept tekst.
-1. De opdracht staat in het deelblad en ontvangt afbeeldingen.
+1. Zet "Toon in deelpaneel" aan. De opdracht ontvangt alleen afbeeldingen uit het deelpaneel. Als er geen invoer is: vraag om foto's.
 2. Haal de tekst uit elke afbeelding en voeg alles samen tot één tekst.
 3. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met één tekstveld "tekst" dat die tekst bevat:
 ${url}
@@ -244,6 +244,8 @@ ${url}
 const DELEN = [
   ["Kopieer prompt 1 en open Opdrachten", "Maak een nieuwe opdracht en plak de prompt bij Beschrijf een opdracht."],
   ["Doe hetzelfde met prompt 2", "Je hebt nu Bewaar recept (voor de post) en Recept tekst (voor de schermafdruk)."],
+  ["Kijk of ze in het deelmenu staan", "Staat er bovenaan in een opdracht \"uit Nergens\"? Tik daarop en zet Toon in deelpaneel (of deelblad) aan. Zonder dat zie je de opdracht niet in Instagram."],
+  ["Kijk de verzending na", "Tik op het pijltje bij Haal inhoud van. De methode is POST en de hoofdtekst JSON, met één tekstveld: link bij Bewaar recept, tekst bij Recept tekst."],
   ["Probeer het in Instagram", "Tik bij een recept op Deel, dan Delen via, en kies Bewaar recept."],
   ["Deel daarna de tekst", "Klap de tekst onder de post helemaal open, maak een schermafdruk en deel die met Recept tekst. Past het niet op één scherm? Deel meerdere schermafdrukken tegelijk vanuit Foto's."],
 ];
