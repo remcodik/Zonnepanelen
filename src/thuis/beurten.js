@@ -1,0 +1,106 @@
+// Beurten van vaatwasser en wasmachine: noteren, ophalen, kosten. Het rekenwerk staat in
+// api/_lib/beurten.js. Eén gedeelde stand, zodat de knoppen en het scherm hetzelfde laten zien.
+import { useEffect, useState } from "react";
+import { getJson, postJson, delJson } from "./api.js";
+import { nlDate, time } from "./format.js";
+import { tariffFor, zonWaarde } from "../calc.js";
+import { APPARATEN as SPEC, meetBeurt, MIN, STAP, RAND } from "../../api/_lib/beurten.js";
+
+export const APPARATEN = {
+  vaat: { ...SPEC.vaat, kleur: "var(--gas)", kort: "vaatwas" },
+  was: { ...SPEC.was, kleur: "var(--grid)", kort: "was" },
+};
+const PAD = "/api/thuis/beurten";
+
+let stand = { beurten: null, demo: false, fout: null };
+const subs = new Set();
+const zet = (n) => { stand = { ...stand, ...n }; subs.forEach((f) => f(stand)); };
+const sorteer = (l) => [...l].sort((a, b) => b.start - a.start);
+
+// ---- Voorbeeld zonder Home Assistant: nagebootste meter, echte berekening ----
+const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]] };
+function demoMeet(b, now) {
+  const punten = [];
+  for (let t = Math.floor((b.start - RAND) / STAP) * STAP; t < Math.min(now, b.eind + RAND + STAP); t += STAP) {
+    const m = (t - b.start) / MIN, golf = Math.sin(t / 7e5 + b.start / 1e7);
+    const extra = VERWARM[b.app].reduce((n, [van, tot, w]) => n + (w * Math.max(0, Math.min(tot, m + 5) - Math.max(van, m))) / 5, 0) * (b.f || 1);
+    const kook = b.kook && m >= 45 && m < 75 ? 2900 : 0;
+    punten.push({ t, net: 330 + 45 * golf + extra + kook, auto: 0, huis: 330 + 45 * golf + extra + kook });
+  }
+  return meetBeurt(punten, b, [], now);
+}
+function voorbeeld(now) {
+  const op = (dagen, uur, min) => { const x = new Date(now - dagen * 86400000); x.setHours(uur, min, 0, 0); return x.getTime(); };
+  return [["was", 1, 10, 5, 1.05], ["vaat", 1, 20, 15, 1], ["vaat", 3, 19, 40, 1.06], ["was", 4, 9, 30, 0.7], ["vaat", 5, 17, 50, 1, true], ["vaat", 7, 20, 30, 0.95]]
+    .map(([app, d, u, m, f, kook], i) => { const start = op(d, u, m); return { id: `v${i}`, app, start, eind: start + SPEC[app].duur * MIN, f, kook }; });
+}
+const demoLijst = (l, now = Date.now()) => sorteer(l).map((b) => ({ ...b, uit: demoMeet(b, now) }));
+
+let bezig = false;
+async function laad() {
+  if (bezig) return;
+  bezig = true;
+  try {
+    const r = await getJson(PAD);
+    if (r.mode === "demo") zet({ demo: true, beurten: demoLijst(stand.demo && stand.beurten ? stand.beurten : voorbeeld(Date.now())), fout: null });
+    else zet({ demo: false, beurten: r.beurten, fout: r.fout || null });
+  } catch (e) { zet({ fout: e.message }); }
+  bezig = false;
+}
+
+export async function bewaar(b) {
+  if (stand.demo) {
+    if (stand.beurten.some((x) => x.id !== b.id && x.app === b.app && x.start < b.eind && x.eind > b.start)) throw new Error(`${SPEC[b.app].naam} staat in die tijd al genoteerd`);
+    return zet({ beurten: demoLijst([...stand.beurten.filter((x) => x.id !== b.id), { ...b, id: b.id || `d${Date.now()}` }]) });
+  }
+  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind });
+  zet({ beurten: sorteer([...(stand.beurten || []).filter((x) => x.id !== beurt.id), { ...beurt, uit: null }]) });
+  laad();
+}
+export async function verwijder(id) {
+  if (!stand.demo) await delJson(`${PAD}?id=${id}`);
+  zet({ beurten: stand.beurten.filter((x) => x.id !== id) });
+}
+
+// Loopt nu, of staat klaar om later te starten.
+export const lopend = (app, now = Date.now()) => (stand.beurten || []).find((b) => b.app === app && b.eind > now) || null;
+// Hoe lang duurde hij de vorige keer? Dat is de beste gok voor nu.
+export const duurVan = (app) => {
+  const b = (stand.beurten || []).find((x) => x.app === app && x.eind - x.start >= 30 * MIN); // korter was een vergissing
+  return b ? Math.round((b.eind - b.start) / MIN / 5) * 5 : SPEC[app].duur;
+};
+export const begin = (app) => { const start = Date.now(); return bewaar({ app, start, eind: start + duurVan(app) * MIN }); };
+export const klaarNu = (b) => bewaar({ ...b, eind: Math.max(Date.now(), b.start + 5 * MIN) });
+
+// Knop voor de knoppenrijen: noteert alleen, zet het apparaat zelf niet aan.
+export function beurtKnop(app, say) {
+  const a = APPARATEN[app], l = lopend(app), loopt = l && l.start <= Date.now();
+  const doe = (p, tekst) => p.then(() => say(tekst)).catch((e) => say(e.message));
+  return {
+    k: loopt ? `${a.kort === "was" ? "Was" : "Vaatwas"} klaar` : `Meet ${a.kort}`, t: `${a.naam} meten`, on: Boolean(loopt),
+    s: l ? (loopt ? `Loopt sinds ${time(l.start)}. Tik als hij klaar is` : `Begint om ${time(l.start)}`) : "Tik als je hem aanzet. De app schat het verbruik",
+    run: () => (loopt ? doe(klaarNu(l), `${a.naam} klaar. De schatting komt over ruim een uur`)
+      : l ? say(`${a.naam} staat genoteerd voor ${time(l.start)}`)
+      : doe(begin(app), `${a.naam} genoteerd om ${time(Date.now())}`)),
+  };
+}
+
+export function useBeurten() {
+  const [s, setS] = useState(stand);
+  useEffect(() => {
+    subs.add(setS);
+    if (subs.size === 1) laad(); else setS(stand);
+    const zicht = () => document.visibilityState === "visible" && subs.values().next().value === setS && laad();
+    const t = setInterval(zicht, 5 * MIN);
+    document.addEventListener("visibilitychange", zicht);
+    return () => { subs.delete(setS); clearInterval(t); document.removeEventListener("visibilitychange", zicht); };
+  }, []);
+  return s;
+}
+
+// Kosten: wat van het net kwam tegen het stroomtarief, eigen zon tegen wat terugleveren had opgebracht.
+export function kosten(b, tariffs, kwh = b.uit?.kwh) {
+  const dag = nlDate(b.start), t = tariffFor(tariffs, dag), net = b.uit?.net ?? 1;
+  if (kwh == null || t?.stroom == null) return null;
+  return kwh * (net * t.stroom + (1 - net) * (zonWaarde(t, dag) ?? 0));
+}

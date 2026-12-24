@@ -384,3 +384,44 @@ button.rc-ing{cursor:pointer}
 .rc-weg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rc-rest{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .rc-rest p{grid-column:1/-1;font-size:16px;line-height:22px;overflow-wrap:anywhere}
+
+/* Verbruik per beurt */
+.bt{display:flex;flex-direction:column;gap:14px;max-width:620px}
+.bt>section:not(.card){display:flex;flex-direction:column;gap:14px}
+.rc-rij .bt-ic{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#2DD4BF;color:#0F1430}
+.bt-start{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.bt-start button{min-height:112px;border:0;border-radius:20px;background:color-mix(in srgb,var(--bc) 18%,var(--bg));color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:14px 16px;text-align:left;cursor:pointer}
+.bt-start svg{color:var(--bc);margin-bottom:6px}
+.bt-start b{font-size:18px;line-height:23px;font-weight:650}
+.bt-start small,.bt-kop small{font-size:14px;line-height:19px;color:var(--mute);font-weight:500}
+.bt-eerder{min-height:44px;align-self:flex-start;color:var(--grid);font-size:15px;font-weight:600}
+.bt-loopt{border-radius:20px;background:color-mix(in srgb,var(--bc) 12%,var(--bg));padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.bt-loopt svg{color:var(--bc)}
+.bt-kop{width:100%;display:flex;align-items:center;gap:12px;border:0;background:none;color:inherit;padding:0;text-align:left}
+button.bt-kop{padding:12px 0;min-height:60px;cursor:pointer}
+.bt-kop svg{flex:none}
+.bt-kop span{display:flex;flex-direction:column;min-width:0}
+.bt-kop span:nth-last-child(2),.bt-loopt .bt-kop span:first-of-type{flex:1}
+.bt-kop b{font-size:17px;line-height:22px;font-weight:600}
+.bt-kop .bt-kwh{flex:none;align-items:flex-end;font-size:17px;line-height:22px;font-weight:600}
+.bt-kwh.vaag{color:var(--mute)}
+.bt-rij{border-top:1px solid var(--line)}
+.bt h2+.bt-rij{margin-top:8px}
+.bt-in,.bt-form{display:flex;flex-direction:column;gap:12px;padding-bottom:16px}
+.bt-duur{display:flex;align-items:center;gap:8px;font-size:16px}
+.bt-duur span{flex:1;display:flex;flex-direction:column}
+.bt-duur small{font-size:14px;color:var(--mute)}
+.bt-duur b{min-width:78px;text-align:center;font-weight:600}
+.bt-duur button{width:44px;height:44px;border:0;border-radius:14px;background:var(--chip);color:inherit;font-size:22px;cursor:pointer}
+.bt-duur button:disabled{opacity:.4}
+.bt-loopt .pill:not(.on),.bt-loopt .bt-duur button{background:var(--bg)}
+.bt-tijd{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.bt-tijd label{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mute);min-width:0}
+.bt-tijd input{width:100%;min-width:0;height:46px;box-sizing:border-box;border:1px solid var(--bar);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;font-weight:500;padding:0 12px;-webkit-appearance:none;appearance:none}
+.hz-main .pill.bt-weg{background:var(--bad);color:var(--bg)}
+.bt-beeld{margin:0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.bt-beeld svg{width:100%;height:110px;display:block;border-bottom:1px solid var(--line)}
+.bt-as{position:relative;height:18px;color:var(--mute);font-size:13px}
+.bt-as span{position:absolute;transform:translateX(-50%)}
+.bt-beeld figcaption{display:flex;gap:14px;color:var(--mute)}
+.bt-beeld figcaption i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}

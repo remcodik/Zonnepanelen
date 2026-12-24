@@ -228,11 +228,11 @@ function Prijzen({ d }) {
   );
 }
 
-export default function Inzicht({ d, sub }) {
+export default function Inzicht({ d, sub, go }) {
   const vb = useVerbruik(d);
   return (
     <>
-      {sub === "zuinig" && <Zuinig d={d} vb={vb} />}
+      {sub === "zuinig" && <Zuinig d={d} vb={vb} go={go} />}
       {sub === "zon" && <Zon d={d} />}
       {sub === "prijzen" && <Prijzen d={d} />}
       {sub === "verbanden" && <Verbanden d={d} vb={vb} />}
