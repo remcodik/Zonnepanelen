@@ -32,7 +32,7 @@ export function useRecepten() {
     await delJson(`${PAD}?nieuw=${id}`);
     zet({ ...cache, nieuw: cache.nieuw.filter((x) => x.id !== id) });
   };
-  return { recepten: r?.recepten || null, nieuw: r?.nieuw || [], deelUrl: r?.deelUrl, fout, bewaar, verwijder, gooiWeg };
+  return { recepten: r?.recepten || null, nieuw: r?.nieuw || [], deelUrl: r?.deelUrl, laatst: r?.laatst || null, fout, bewaar, verwijder, gooiWeg };
 }
 
 export const naarBoodschappen = (boodschappen) => postJson(PAD, { boodschappen });

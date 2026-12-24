@@ -266,6 +266,7 @@ function Instellen({ d, rc }) {
           <button className="pill" onClick={() => kopieer(promptLink(rc.deelUrl), "Prompt 1")}>Kopieer prompt 1: Bewaar recept</button>
           <button className="pill" onClick={() => kopieer(promptTekst(rc.deelUrl), "Prompt 2")}>Kopieer prompt 2: Recept tekst</button>
         </> : <p className="note">{rc.fout || "Laden…"}</p>}
+        {rc.recepten && <p className={rc.laatst && !rc.laatst.ok ? "rc-fout" : "note"}>{rc.laatst ? `Laatst van je iPhone, ${new Date(rc.laatst.at).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })}: ${rc.laatst.melding}` : "Er is nog niets van je iPhone binnengekomen."}</p>}
         <p className="note">In de prompts staat je eigen sleutel. Die kan alleen iets toevoegen, niet je recepten lezen. Deel de prompts met niemand.</p>
       </section>
       <section>

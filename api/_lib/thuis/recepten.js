@@ -16,6 +16,7 @@ import { receptVanLink } from './receptlink.js';
 
 const KEY = 'thuis:recepten';
 const NIEUW = 'thuis:recepten:nieuw';
+const LAATST = 'thuis:recepten:laatst'; // wanneer de iPhone iets stuurde en hoe dat afliep (geen inhoud)
 const MAX = 500, MAX_NIEUW = 20;
 const SAMEN_MS = 30 * 60000; // tekst binnen een half uur na de link hoort bij die link
 
@@ -74,12 +75,12 @@ export function voegToe(stukken, { link, tekst }, now) {
 
 async function vanIphone(body) {
   // Een opdracht op de iPhone vult het veld soms onder een andere naam of als lijst in. Neem dan wat er wel staat.
-  const vlak = (v) => (Array.isArray(v) ? v.join('\n') : typeof v === 'string' ? v : '');
+  const vlak = (v) => (Array.isArray(v) ? v.map(vlak).filter(Boolean).join('\n') : v && typeof v === 'object' ? vlak(Object.values(v)) : typeof v === 'string' ? v : '');
   const rauw = vlak(body.tekst) || (body.link ? '' : Object.values(body).map(vlak).find(Boolean) || '');
   const alleenLink = /^\s*https?:\/\/\S+\s*$/i.test(rauw);
   const link = schoneLink(vlak(body.link) || (alleenLink ? rauw : ''));
   const tekst = alleenLink ? '' : str(rauw, 8000);
-  if (!link && !tekst) throw new HttpError(400, 'Er kwam niets binnen. Kijk in de opdracht of het veld gevuld is met Opdrachtinvoer.');
+  if (!link && !tekst) throw new HttpError(400, 'Er kwam niets binnen. Kijk in de opdracht of het tekstveld bij Haal inhoud van gevuld is.');
   const stukken = await alles(NIEUW);
   const stuk = voegToe(stukken, { link, tekst }, Date.now());
   if (stukken.length >= MAX_NIEUW && !stukken.some((s) => s.id === stuk.id)) throw new HttpError(409, 'Er wachten al 20 recepten. Kijk die eerst na in de app.');
@@ -123,17 +124,23 @@ export default async function recepten(req, res) {
       try {
         body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
       } catch {
-        throw new HttpError(400, 'Onleesbaar verzoek');
+        if (req.query?.t === undefined) throw new HttpError(400, 'Onleesbaar verzoek');
+        body = { tekst: String(typeof req.body === 'string' ? req.body : '') }; // de opdracht stuurde kale tekst in plaats van JSON
       }
     }
     if (req.query?.t !== undefined) {
       // De opdracht toont alleen `melding`: zet daar ook in wat er misgaat, anders blijft de melding leeg.
+      const klopt = receptTokenValid(req.query.t);
+      const onthoud = (ok, melding) => klopt && redis(['SET', LAATST, JSON.stringify({ at: Date.now(), ok, melding })]).catch(() => {});
       try {
-        if (!receptTokenValid(req.query.t)) throw new HttpError(401, 'De sleutel klopt niet. Kopieer de prompt opnieuw uit de Thuis-app.');
+        if (!klopt) throw new HttpError(401, 'De sleutel klopt niet. Kopieer de prompt opnieuw uit de Thuis-app.');
         if (req.method !== 'POST') throw new HttpError(405, 'Zet in de opdracht de methode op POST.');
-        return res.status(200).json(await vanIphone(body && typeof body === 'object' ? body : {}));
+        const uit = await vanIphone(body && typeof body === 'object' ? body : {});
+        await onthoud(true, uit.melding);
+        return res.status(200).json(uit);
       } catch (e) {
         if (!(e instanceof HttpError)) throw e;
+        await onthoud(false, e.message);
         return res.status(e.status || 400).json({ error: e.message, melding: e.message });
       }
     }
@@ -141,11 +148,14 @@ export default async function recepten(req, res) {
     if (!loginRequired()) throw new HttpError(403, 'Recepten werken alleen met inlog (APP_PASSWORD)');
     if (req.method === 'GET') {
       if (!requireRead(req, res)) return;
-      const [r, n] = await Promise.all([alles(KEY), alles(NIEUW)]);
+      const [r, n, l] = await Promise.all([alles(KEY), alles(NIEUW), redis(['GET', LAATST])]);
+      let laatst = null;
+      try { laatst = l ? JSON.parse(l) : null; } catch { /* onleesbaar: dan niets tonen */ }
       const host = req.headers?.['x-forwarded-host'] || req.headers?.host;
       return res.status(200).json({
         recepten: r.sort((a, b) => b.gemaakt - a.gemaakt),
         nieuw: n.sort((a, b) => b.at - a.at),
+        laatst,
         deelUrl: `https://${host}/api/thuis/recepten?t=${receptToken()}`,
       });
     }
