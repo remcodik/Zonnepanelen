@@ -36,11 +36,13 @@ export function Steps({ steps }) {
 
 // Controle in Klok: twee prompts om te plakken, dan weet het startscherm of de wekker echt aan staat.
 function KlokKoppelen({ url, copy }) {
-  const t = klokTekst(useKlok());
+  const k = useKlok();
+  const t = klokTekst(k);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Controleren of de wekker echt aan staat</b>
       {t && <span style={{ fontSize: 14 }}>{t.kop}{t.sub && <span className="mute">, {t.sub}</span>}</span>}
+      {k?.lijst && <span className="mute" style={{ fontSize: 14, lineHeight: 1.45 }}>Doorgegeven door je iPhone: {k.lijst.length ? k.lijst.map((w) => (w.label ? `${w.hm} (${w.label})` : w.hm)).join(", ") : "geen wekker aan"}.</span>}
       <span className="mute" style={{ fontSize: 12, lineHeight: 1.45 }}>Plak de prompt in Opdrachten &gt; Automatisering &gt; +. De eerste controleert elke avond. De tweede kijkt opnieuw zodra je Klok sluit, dus ook als je een wekker uitzet.</span>
       <button className="pill" onClick={() => copy(klokPrompt(url, "elke dag om 21:05"), "Prompt")}>Kopieer prompt 1: elke avond</button>
       <button className="pill" onClick={() => copy(klokPrompt(url, "elke keer als ik de app Klok sluit"), "Prompt")}>Kopieer prompt 2: na Klok sluiten</button>
