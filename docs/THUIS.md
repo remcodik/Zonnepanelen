@@ -142,6 +142,11 @@ Het startscherm toont dan de echte wektijd met de controletijd (`api/_lib/klok.j
 - "Staat aan" alleen als de laatste controle een wekker vond die op tijd is voor je werkdag.
 - Is de controle ouder dan 26 uur, of na 21:15 nog van vóór 21:00, dan "Wekker niet zeker".
 - Eenmalige wekkers tellen alleen tot ze zijn afgegaan. Een onbekende herhaling telt niet als zeker.
+- Elke controle vervangt de vorige. Een leeg veld of `{}` betekent geen wekker aan; een onleesbaar verzoek
+  wist de oude lijst ook ("Wekkerlijst is onleesbaar").
+- Komt de app weer in beeld, dan kijkt hij meteen en daarna nog 5 keer in een minuut, want de opdracht is
+  na het sluiten van Klok vaak nog bezig (`src/thuis/terug.js`, ook voor de andere gegevens op Dag).
+- Instellingen > Werkweek en wekker toont welke wekkers de iPhone het laatst doorgaf.
 - Niet te zien: een wekker die je na de laatste controle uitzet, een overgeslagen herhaling, en
   waarschijnlijk de slaapwekker uit Gezondheid.
 

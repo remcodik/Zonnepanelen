@@ -1,5 +1,6 @@
 // Beurten van vaatwasser, wasmachine en oven, plus korte proeven: noteren, ophalen, kosten. Het rekenwerk staat in
 // api/_lib/beurten.js. Eén gedeelde stand, zodat de knoppen en het scherm hetzelfde laten zien.
+import { bijTerugkomst } from "./terug.js";
 import { useEffect, useState } from "react";
 import { getJson, postJson, delJson } from "./api.js";
 import { nlDate, time } from "./format.js";
@@ -111,8 +112,8 @@ export function useBeurten() {
     if (subs.size === 1) laad(); else setS(stand);
     const zicht = () => document.visibilityState === "visible" && subs.values().next().value === setS && laad();
     const t = setInterval(zicht, 5 * MIN);
-    document.addEventListener("visibilitychange", zicht);
-    return () => { subs.delete(setS); clearInterval(t); document.removeEventListener("visibilitychange", zicht); };
+    const klaar = bijTerugkomst(zicht);
+    return () => { subs.delete(setS); clearInterval(t); klaar(); };
   }, []);
   return s;
 }
