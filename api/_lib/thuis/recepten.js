@@ -85,7 +85,22 @@ export function voegToe(stukken, { link, tekst }, now) {
   return { ...bij, tekst: plus(bij.tekst), ruw: ruw.includes(tekst) ? ruw : plus(ruw), at: now };
 }
 
-async function vanIphone(body) {
+// Wat het script van de opdracht "Lees recept" op een open webpagina vond (src/thuis/pagina-lezer.js).
+function vanPaginaLezer(body) {
+  for (const v of Object.values(body)) {
+    if (typeof v !== 'string' || !/^\s*\{\s*"thuis"/.test(v)) continue;
+    try {
+      const p = JSON.parse(v);
+      return { link: str(p.link, 500), tekst: str(p.tekst, 20000), fotoLink: schoneLink(p.fotoLink) };
+    } catch { /* afgekapt: dan als gewone tekst */ }
+  }
+  return null;
+}
+
+async function vanIphone(invoer) {
+  const pagina = vanPaginaLezer(invoer);
+  if (pagina && !pagina.tekst) throw new HttpError(422, 'Op deze pagina staat geen recept dat de app kan lezen. Selecteer de tekst van het recept en deel opnieuw.');
+  const body = pagina || invoer;
   // Een opdracht op de iPhone vult het veld soms onder een andere naam of als lijst in. Neem dan wat er wel staat.
   const vlak = (v) => (Array.isArray(v) ? v.map(vlak).filter(Boolean).join('\n') : v && typeof v === 'object' ? vlak(Object.values(v)) : typeof v === 'string' ? v : '');
   const rauw = vlak(body.tekst) || (body.link ? '' : Object.entries(body).filter(([k]) => k !== 'foto').map(([, v]) => vlak(v)).find(Boolean) || '');
@@ -96,6 +111,7 @@ async function vanIphone(body) {
   const stukken = await alles(NIEUW);
   const stuk = voegToe(stukken, { link, tekst }, Date.now());
   if (stukken.length >= MAX_NIEUW && !stukken.some((s) => s.id === stuk.id)) throw new HttpError(409, 'Er wachten al 20 recepten. Kijk die eerst na in de app.');
+  if (pagina?.fotoLink) stuk.fotoLink = pagina.fotoLink;
   // Een foto die niet lukt, houdt de link en de tekst niet tegen.
   const b64 = (Array.isArray(body.foto) ? vlak(body.foto[0]) : vlak(body.foto)).replace(/^data:[^,]*,/, '');
   let foto = '';

@@ -5,6 +5,7 @@ import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
 import { useRecepten, naarBoodschappen, haalRecept, haalFoto, maakKlein, fotoUrl } from "../recepten.js";
 import { TAGS, LINK, isInsta, leesRecept, herlees, zonderScherm, schoonOp, leesIngredient, toonIngredient, vanPagina } from "../recept.js";
 import { Steps } from "./Wekker.jsx";
+import paginaLezer from "../pagina-lezer.js?raw";
 
 const om = (l, x) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]);
 const alleTags = (recepten) => [...new Set([...TAGS, ...(recepten || []).flatMap((r) => r.tags)])];
@@ -262,7 +263,7 @@ function Nieuw({ d, rc, id, go }) {
     const c = id && leesConcept(id);
     if (!c) return null;
     if (!stuk || c.at < stuk.at) { zetConcept(id, null); return null; }
-    return { ...c.r, stap: c.stap.split("\n").filter(Boolean), rest: c.rest, tekst: c.tekst, fotoAdres: stuk.foto ? fotoUrl(stuk) : "" };
+    return { ...c.r, stap: c.stap.split("\n").filter(Boolean), rest: c.rest, tekst: c.tekst, fotoAdres: stuk.foto ? fotoUrl(stuk) : stuk.fotoLink || "" };
   });
   // De schermafdruk kan binnenkomen terwijl dit scherm al open staat.
   const binnen = stuk?.tekst;
@@ -277,7 +278,7 @@ function Nieuw({ d, rc, id, go }) {
   const ontleed = (t, l) => ({ adres: (l.match(LINK) || t.match(LINK) || [""])[0], kaal: t.replace(new RegExp(LINK, "gi"), "").trim() });
   const { adres, kaal } = ontleed(tekst, link);
   const gelezen = kaal ? leesRecept(kaal) : null;
-  const vanTelefoon = stuk?.foto ? fotoUrl(stuk) : "";
+  const vanTelefoon = stuk?.foto ? fotoUrl(stuk) : stuk?.fotoLink || "";
   const lees = async (t, l) => {
     const { adres: a, kaal: k } = ontleed(t, l);
     setFout("");
@@ -338,6 +339,12 @@ const GEBRUIK = [
   ["Deel de post", "Binnen 10 minuten: tik op Deel en kies Bewaar recept. Vraagt je iPhone om toegang tot Foto's, sta dat dan toe."],
   ["Kijk het na", "Open Recepten. Link, tekst en foto staan bij elkaar. Pas aan wat niet klopt en bewaar."],
 ];
+const LEES = [
+  ["Sta scripts toe", "Open Instellingen, zoek Opdrachten, kies Geavanceerd en zet Sta uitvoeren van scripts toe aan."],
+  ["Maak een opdracht met de naam Lees recept", "Voeg de actie Voer JavaScript uit op webpagina toe, haal de voorbeeldtekst weg en plak het script."],
+  ["Voeg Haal inhoud van URL op toe", "Plak het adres. Kies methode POST en hoofdtekst JSON. Voeg één tekstveld toe met de naam tekst en als waarde het resultaat van het script."],
+  ["Voeg Toon resultaat toe", "Dan zie je of het gelukt is. Zet bij de informatie van de opdracht Toon in deelpaneel aan, met alleen Safari-webpagina's."],
+];
 const BOODSCHAP = [
   ["Maak een takenlijst in Home Assistant", "Tik op de knop hieronder en noem de lijst precies Boodschappen."],
   ["Koppel hem in de Home Assistant-app", "Instellingen > Companion-app > Reminders Sync > voeg een lijst toe. Kies links je boodschappenlijst uit Herinneringen, rechts Boodschappen, en richting twee kanten op."],
@@ -358,6 +365,12 @@ function Instellen({ d, rc }) {
         </> : <p className="note">{rc.fout || "Laden…"}</p>}
         {rc.recepten && <p className={rc.laatst && !rc.laatst.ok ? "rc-fout" : "note"}>{rc.laatst ? `Laatst van je iPhone, ${new Date(rc.laatst.at).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })}: ${rc.laatst.melding}` : "Er is nog niets van je iPhone binnengekomen."}</p>}
         <p className="note">In de prompt staat je eigen sleutel. Die kan alleen iets toevoegen, niet je recepten lezen. Deel de prompt met niemand.</p>
+      </section>
+      <section>
+        <h3>AH en andere sites, zonder schermafdrukken</h3>
+        <p className="note">Open het recept in Safari, tik op Deel en kies Lees recept. Je iPhone leest dan de pagina die jij open hebt. Lukt dat niet, selecteer dan eerst de tekst van het recept.</p>
+        <Steps steps={LEES} />
+        {rc.deelUrl && <div className="rc-fotoknop"><button className="pill" onClick={() => kopieer(paginaLezer, "Script")}>Kopieer het script</button><button className="pill" onClick={() => kopieer(rc.deelUrl, "Adres")}>Kopieer het adres</button></div>}
       </section>
       <section>
         <h3>Boodschappenlijst in Herinneringen</h3>
