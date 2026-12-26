@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { TAKEN } from "../../api/_lib/thuis-config.js";
 import { getJson, postJson } from "./api.js";
 import { nlDate, time } from "./format.js";
+import { bijTerugkomst } from "./terug.js";
 
 const dagVan = (due) => (due.length === 10 ? due : nlDate(Date.parse(due)));
 
@@ -39,7 +40,8 @@ export function useHerinneringen(d, open) {
       .catch((e) => { if (!weg) setFout(e.message); });
     laad();
     const t = setInterval(laad, 5 * 60000);
-    return () => { weg = true; clearInterval(t); };
+    const klaar = bijTerugkomst(laad);
+    return () => { weg = true; clearInterval(t); klaar(); };
   }, [stand]);
 
   // Dichtgeklapt en ook in Home Assistant klaar: niet meer onthouden.

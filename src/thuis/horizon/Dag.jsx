@@ -9,6 +9,7 @@ import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
 import Herinneringen from "./Herinneringen.jsx";
 import { useKlok, WekkerStand } from "../klok.jsx";
+import { bijTerugkomst } from "../terug.js";
 import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
@@ -25,8 +26,8 @@ function useLog(live) {
     const load = () => document.visibilityState === "visible" && getJson("/api/thuis/dag").then(setLog).catch(() => {});
     load();
     const t = setInterval(load, 5 * 60000);
-    document.addEventListener("visibilitychange", load);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", load); };
+    const klaar = bijTerugkomst(load);
+    return () => { clearInterval(t); klaar(); };
   }, [live]);
   return log;
 }

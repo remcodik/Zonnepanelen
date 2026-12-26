@@ -3,15 +3,24 @@
 import { useEffect, useState } from "react";
 import { getJson } from "./api.js";
 import { nlDate, addDays, time } from "./format.js";
+import { bijTerugkomst } from "./terug.js";
 
 export function useKlok() {
   const [k, setK] = useState(null);
   useEffect(() => {
-    const load = () => document.visibilityState === "visible" && getJson("/api/thuis/klok").then(setK).catch(() => setK({ verdict: "weg" }));
+    let straks = [];
+    const zet = (n) => setK((oud) => (JSON.stringify(oud) === JSON.stringify(n) ? oud : n));
+    const load = () => document.visibilityState === "visible" && getJson("/api/thuis/klok").then(zet).catch(() => zet({ verdict: "weg" }));
+    // Kom je net uit Klok, dan is de opdracht vaak nog bezig: kijk daarom kort daarna nog een paar keer.
+    const open = () => {
+      straks.forEach(clearTimeout);
+      load();
+      straks = [3000, 8000, 15000, 30000, 60000].map((ms) => setTimeout(load, ms));
+    };
     load();
+    const klaar = bijTerugkomst(open);
     const t = setInterval(load, 2 * 60000);
-    document.addEventListener("visibilitychange", load);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", load); };
+    return () => { clearInterval(t); straks.forEach(clearTimeout); klaar(); };
   }, []);
   return k;
 }

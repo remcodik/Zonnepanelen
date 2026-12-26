@@ -8,6 +8,7 @@ import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } 
 import { DEMO_LAMPS, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
 import { useScenes, sceneTargets } from "./scenes.js";
+import { bijTerugkomst } from "./terug.js";
 import { lampCaps } from "./caps.js";
 import { laadNu } from "../../api/_lib/verbruik.js";
 
@@ -142,32 +143,29 @@ export function useThuis() {
   }, [errMap, loadCore]);
 
   // Eén verzoek tegelijk. Een hapering laat de laatste echte cijfers nog 5 minuten staan.
-  const haBusy = useRef(false);
-  const loadHa = useCallback(async () => {
-    if (haBusy.current) return;
-    haBusy.current = true;
+  // Terug uit de achtergrond (opnieuw = true) telt een oud verzoek niet meer mee: dat kan voorgoed blijven hangen.
+  const haBusy = useRef(null);
+  const loadHa = useCallback(async (opnieuw) => {
+    if (haBusy.current && !opnieuw) return;
+    const ik = {};
+    haBusy.current = ik;
     try {
       const r = await getJson("/api/thuis/state");
+      if (haBusy.current !== ik) return;
       setHa(r);
       setOverride({});
     } catch (e) {
+      if (haBusy.current !== ik) return;
       setHa((h) => (h.mode === "live" && Date.now() - h.fetched_at < 5 * 60000 ? h : { mode: "fout", error: e.message }));
     } finally {
-      haBusy.current = false;
+      if (haBusy.current === ik) haBusy.current = null;
     }
   }, []);
 
   useEffect(() => {
     loadCore();
     loadHa();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        loadCore();
-        loadHa();
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    return bijTerugkomst(() => { loadCore(); loadHa(true); });
   }, [loadCore, loadHa]);
 
   // Een scherm dat altijd aan staat (iPad): zon, prijzen, verwachting en regen elk kwartier verversen.
