@@ -368,7 +368,7 @@ function Instellen({ d, rc }) {
       </section>
       <section>
         <h3>AH en andere sites, zonder schermafdrukken</h3>
-        <p className="note">Open het recept in Safari, tik op Deel en kies Lees recept. Je iPhone leest dan de pagina die jij open hebt. Lukt dat niet, selecteer dan eerst de tekst van het recept.</p>
+        <p className="note">Open het recept in Safari, tik op Deel en kies Lees recept. Je iPhone leest dan de pagina die jij open hebt. Voor Instagram werkt dit niet: gebruik daar schermafdrukken. Lukt het op een andere site niet, selecteer dan eerst de tekst van het recept.</p>
         <Steps steps={LEES} />
         {rc.deelUrl && <div className="rc-fotoknop"><button className="pill" onClick={() => kopieer(paginaLezer, "Script")}>Kopieer het script</button><button className="pill" onClick={() => kopieer(rc.deelUrl, "Adres")}>Kopieer het adres</button></div>}
       </section>
