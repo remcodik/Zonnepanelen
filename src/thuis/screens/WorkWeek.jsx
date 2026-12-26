@@ -1,6 +1,6 @@
 // Vaste werkweek: herhaalt elke week, rekent terug vanaf "op werk om 07:30".
 import { useEffect, useState } from "react";
-import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, comingHolidays, HOME } from "../werkweek.js";
+import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, comingHolidays, weekday, HOME } from "../werkweek.js";
 import DestPicker from "./DestPicker.jsx";
 import { mapsLinks } from "../../../api/_lib/maps.js";
 import { time, nf } from "../format.js";
@@ -85,6 +85,21 @@ function QuickDest({ n, week, onMore }) {
       <button style={{ ...chip(false), background: "transparent", color: "var(--grid)" }} onClick={onMore}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></svg>{favs.length ? "Andere" : "Kies bestemming"}
       </button>
+    </div>
+  );
+}
+
+// Een tik op Thuis of een plaats geldt alleen voor die datum. Zeg dat, en maak "elke week" één tik ver:
+// anders krijg je de week erna toch weer een wekker.
+function Geldt({ n, week }) {
+  const wd = weekday(n.date);
+  const los = Boolean(week.destOn?.[n.date]) && week.dest?.[wd]?.id !== n.dest?.id;
+  if (!los && !n.home) return null;
+  const dag = new Date(`${n.date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" });
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "0 0 12px", marginTop: -4 }}>
+      <span className="mute" style={{ fontSize: 12 }}>{los ? `Alleen deze ${dag}` : `Elke ${dag}`}{n.home ? ", geen wekker" : ""}</span>
+      {los && <button className="badge" style={{ border: 0, cursor: "pointer", flex: "none" }} onClick={() => chooseDest(n.date, n.dest, true)}>Maak elke {dag}</button>}
     </div>
   );
 }
@@ -182,10 +197,10 @@ export default function WorkWeek({ d, setup, go }) {
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {n.google ? `${n.travel} min rijden · ${nf(n.km, 1)} km met verwacht verkeer` : `${n.travel} min reistijd (schatting)`}
                       </span>
-                      {week.destOn?.[n.date] && <span className="badge" style={{ marginLeft: "auto", flex: "none" }}>alleen deze dag</span>}
                     </div>
                   )}
                 </>)}
+                {picking !== n.date && <Geldt n={n} week={week} />}
               </div>
             ))}
             {holidays.map((h) => (
