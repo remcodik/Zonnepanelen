@@ -97,10 +97,14 @@ function estimateFor(s) {
     if (/(droog|dryer)/i.test(naam)) return { kind: 'droger', w: on ? 1000 : 0 };
     if (/(oven)/i.test(naam)) return { kind: 'oven', w: on ? 1200 : 0 };
   }
+  // Een kookplaat geeft via Home Connect soms alleen een aan/uit-schakelaar. Aan = er wordt waarschijnlijk gekookt,
+  // maar niet hoe hard: daarom een laag vermogen. Het kinderslot en andere schakelaars tellen niet.
+  if (id.startsWith('switch.') && /(kook|inducti|fornuis|cooktop|hob)/i.test(id) && /(power|voeding|stroom|vermogen|aan.?uit)/i.test(`${id} ${a.friendly_name || ''}`)) return { kind: 'kookplaat', w: st === 'on' ? 50 : 0, terugval: true };
   return null;
 }
 export function discoverDevices(list, wanted = new Set()) {
   const out = [];
+  const kookStatus = list.some((s) => s.entity_id.startsWith('sensor.') && estimateFor(s)?.kind === 'kookplaat' && !['unavailable', 'unknown'].includes(s.state));
   for (const s of list) {
     const id = s.entity_id, a = s.attributes || {};
     if (INVERTER_RE.test(id) || SKIP_RE.test(id)) continue;
@@ -116,7 +120,7 @@ export function discoverDevices(list, wanted = new Set()) {
       continue;
     }
     const e = estimateFor(s);
-    if (e) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$/i, ''), w: e.w, how: 'geschat', kind: e.kind, at: s.last_reported || s.last_updated });
+    if (e && !(e.terugval && kookStatus)) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$| +(power|voeding|stroom|vermogen)$/i, ''), w: e.w, how: 'geschat', kind: e.kind, at: s.last_reported || s.last_updated });
   }
   return out;
 }
