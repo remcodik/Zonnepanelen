@@ -1,11 +1,12 @@
 // GET /api/thuis/wake?t=<sleutel>  — wektijd voor de iPhone-opdracht, als platte tekst.
 //   "06:05"  → zet een wekker om 06:05 (eerstvolgende werkdag, binnen 24 uur)
-//   "geen"   → morgen geen werkdag, geen wekker
+//              thuiswerkdag: begintijd werk min de speling
+//   "geen"   → morgen geen werkdag (of thuiswerken met de wekker uit), geen wekker
 // &format=route geeft de Google Maps-link van de rit van vandaag, of "geen" (zie todayRoute).
 // &format=json geeft de hele berekening. Werkt ook ingelogd (cookie) zonder sleutel.
 import { getJson, sendError, HttpError, nlDate, addDays } from '../enphase.js';
 import { isAuthed, loginRequired, wakeTokenValid } from '../auth.js';
-import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor, dayPlan, toMin, fromMin } from '../week.js';
+import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor, dayPlan, toMin, fromMin, homeWakeOn } from '../week.js';
 import { getRoute, travelFor } from '../route.js';
 import { nlTs } from '../nltime.js';
 import { WEEK_KEY } from './week.js';
@@ -21,7 +22,13 @@ export async function nextWake(now = Date.now()) {
   const today = nlDate(now);
   for (let i = 0; i < 2; i++) {
     const date = addDays(today, i);
-    if (!isWorkday(week, date) || isHomeDay(week, date)) continue;
+    if (!isWorkday(week, date)) continue;
+    if (isHomeDay(week, date)) {
+      // Thuiswerken: begintijd min de speling, zonder vertrek en dus ook zonder routemelding.
+      const hm = homeWakeOn(week, date), ts = hm && nlTs(date, hm);
+      if (!hm || ts <= now || ts - now > 24 * 3600000) continue;
+      return { wake: hm, date, depart: null, home: true, dest: null, destObj: null };
+    }
     const dest = destFor(week, date);
     let travel = null;
     if (dest && route.home) {

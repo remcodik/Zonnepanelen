@@ -5,7 +5,7 @@
 import { calibrate } from "../../calc.js";
 import { nlDate, nlHour, addDays, nf, TZ } from "../format.js";
 import { rainSummary } from "../rain.js";
-import { fromMin, toMin } from "../werkweek.js";
+import { fromMin, toMin, homeWakeOn } from "../werkweek.js";
 import { CAR } from "../derive.js";
 
 export const KM_PER_PCT = 3.25; // Enyaq 85, winter en snelweg: 325 km vol (ev-database.org)
@@ -165,6 +165,9 @@ function events(d, ctx, { date, offset, sun, laad }) {
     if (echt?.date !== date) add(uur(w.depart) - (ctx.wakeMin ?? 30) / 60, "Opstaan", null, ["laden"]);
     add(uur(w.depart), "Vertrek", `Tijd om te gaan, dan ben je om ${w.arrive} bij ${w.dest?.name || "je werk"}.`, ["laden"]);
   }
+  // Thuiswerken: wel opstaan, geen vertrek.
+  const thuis = ctx?.week ? homeWakeOn(ctx.week, date) : null;
+  if (thuis && echt?.date !== date) add(uur(thuis), "Opstaan", "Opstaan, je werkt vandaag thuis.", ["instellingen", "werk"]);
   const a = d.daily?.afval;
   if (a?.live && a.days === offset) add(7.5, `${a.what} opgehaald`, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["huis"]);
   if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten zetten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["huis"]);

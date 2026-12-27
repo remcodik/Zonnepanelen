@@ -14,6 +14,7 @@ export const WEEK_DEFAULT = {
   destOn: {}, // afwijkende bestemming op één datum
   places: [], // favorieten (laatst gebruikt eerst)
   wake: 30, // wekker zoveel minuten vóór vertrek
+  homeWake: true, // ook een wekker op een thuiswerkdag: `wake` minuten vóór de begintijd
   fallbackMin: 30, // reistijd als Google (nog) niets weet
 };
 
@@ -58,9 +59,14 @@ export function isWorkday(week, date) {
 
 export const destFor = (week, date) => week.destOn?.[date] || week.dest?.[weekday(date)] || null;
 
-// Thuiswerken: werkdag zonder rit (geen rijtijd, geen voorverwarmen, geen wekker, laden zonder deadline).
+// Thuiswerken: werkdag zonder rit (geen rijtijd, geen voorverwarmen, laden zonder deadline), wel een wekker (homeWake).
 export const HOME = { id: "thuis", name: "Thuiswerken", sub: "", home: true };
 export const isHomeDay = (week, date) => Boolean(destFor(week, date)?.home);
+
+// Wektijd op een thuiswerkdag, of null (kantoordag, vrij of wekker uit).
+// Dezelfde speling als vóór vertrek, maar dan vóór de begintijd van het werk.
+export const homeWakeTime = (week) => (week.homeWake ? fromMin(toMin(week.arrive) - week.wake) : null);
+export const homeWakeOn = (week, date) => (isWorkday(week, date) && isHomeDay(week, date) ? homeWakeTime(week) : null);
 
 // Terugrekenen vanaf aankomst. Vertrek afgerond naar beneden op 5 minuten.
 export function dayPlan(week, travelMin) {
@@ -88,6 +94,7 @@ export function cleanWeek(w = {}) {
     preheat: int(w.preheat, 0, 60, d.preheat),
     readyBefore: int(w.readyBefore, 0, 180, d.readyBefore),
     wake: int(w.wake, 5, 180, d.wake),
+    homeWake: Boolean(w.homeWake ?? d.homeWake),
     fallbackMin: int(w.fallbackMin, 1, 240, d.fallbackMin),
     offUntil: DATE.test(w.offUntil || "") ? w.offUntil : null,
     skip: (Array.isArray(w.skip) ? w.skip : []).filter((x) => DATE.test(x)).slice(0, 60),

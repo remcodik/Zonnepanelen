@@ -51,7 +51,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
   const [intro, setIntro] = useState(null);
   const minuut = Math.floor(now / 30000);
-  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, d.agenda, ctx.plan, ctx.wk, klok, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, d.agenda, ctx.plan, ctx.wk, ctx.week, klok, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = kies ?? intro ?? D.nu ?? 12;
   const f = D.at(t), v = verdeling(f);
   const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
@@ -155,7 +155,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
   const uitX = (e) => { const r = root.current.getBoundingClientRect(); zet(((e.clientX - r.left) / r.width) * 24); };
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
 
-  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, ctx.week, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
   const afspraken = d.agenda?.items ? komende(d.agenda.items, now).slice(0, 2) : null;
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));

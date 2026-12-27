@@ -1,6 +1,6 @@
 // Vaste werkweek: herhaalt elke week, rekent terug vanaf "op werk om 07:30".
 import { useEffect, useState } from "react";
-import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, comingHolidays, weekday, HOME } from "../werkweek.js";
+import { useWerkweek, useTravel, setWeek, upcoming, toMin, fromMin, chooseDest, comingHolidays, weekday, HOME, homeWakeTime } from "../werkweek.js";
 import DestPicker from "./DestPicker.jsx";
 import { mapsLinks } from "../../../api/_lib/maps.js";
 import { time, nf } from "../format.js";
@@ -98,7 +98,7 @@ function Geldt({ n, week }) {
   const dag = new Date(`${n.date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" });
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "0 0 12px", marginTop: -4 }}>
-      <span className="mute" style={{ fontSize: 12 }}>{los ? `Alleen deze ${dag}` : `Elke ${dag}`}{n.home ? ", geen wekker" : ""}</span>
+      <span className="mute" style={{ fontSize: 12 }}>{los ? `Alleen deze ${dag}` : `Elke ${dag}`}{!n.home ? "" : week.homeWake ? `, wekker ${homeWakeTime(week)}` : ", geen wekker"}</span>
       {los && <button className="badge" style={{ border: 0, cursor: "pointer", flex: "none" }} onClick={() => chooseDest(n.date, n.dest, true)}>Maak elke {dag}</button>}
     </div>
   );
@@ -174,6 +174,13 @@ export default function WorkWeek({ d, setup, go }) {
       )}
       {week.on && setup && (
         <>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontSize: 15, fontWeight: 500 }}>Wekker bij thuiswerken{week.homeWake ? `: ${homeWakeTime(week)}` : ""}</span>
+              <span className="mute" style={{ fontSize: 12 }}>{week.homeWake ? `${week.wake} min voor ${week.arrive}, net als voor vertrek` : "Uit"}</span>
+            </span>
+            <button className="switch" aria-label="Wekker bij thuiswerken aan" aria-pressed={week.homeWake} onClick={() => setWeek({ homeWake: !week.homeWake })}><span /></button>
+          </div>
           <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Komende werkdagen: bestemming, vrij, vakantie</b>
 
           <div style={{ display: "flex", flexDirection: "column", borderTop: "1px solid var(--line)" }}>

@@ -121,7 +121,7 @@ export function usePlanCtx(d) {
   })();
   const manual = (h, n) => { setSrc("hand"); setHhmm(h); setDay(n); };
   return {
-    source, wk: wkOk ? wk : null, wakeMin: week.wake, readyBy,
+    source, wk: wkOk ? wk : null, wakeMin: week.wake, week, readyBy,
     setSource: (v) => { if (v === "hand") manual(depHhmm, depDay); else setSrc(v); },
     fromAgenda: source === "agenda",
     setFromAgenda: (on) => (on ? setSrc("agenda") : manual(depHhmm, depDay)),
