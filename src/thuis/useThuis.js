@@ -164,7 +164,9 @@ export function useThuis() {
       setOverride({});
     } catch (e) {
       if (haBusy.current !== ik) return;
-      setHa((h) => (h.mode === "live" && Date.now() - h.fetched_at < 5 * 60000 ? h : { mode: "fout", error: e.message }));
+      // fetch zelf mislukt (TypeError) = deze telefoon kwam niet bij de app; anders gaf de server een fout.
+      const net = e instanceof TypeError;
+      setHa((h) => (h.mode === "live" && Date.now() - h.fetched_at < 5 * 60000 ? { ...h, hapert: { net } } : { mode: "fout", net, error: net ? "geen internet" : e.message }));
     } finally {
       if (haBusy.current === ik) haBusy.current = null;
     }

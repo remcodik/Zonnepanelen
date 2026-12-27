@@ -23,6 +23,7 @@ import Beurten from "../screens/Beurten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
 import { useRecepten } from "../recepten.js";
 import { countOn } from "../screens/Lampen.jsx";
+import { liveStand } from "./stand.js";
 import Dag from "./Dag.jsx";
 import Licht from "./Licht.jsx";
 import Accu from "./Accu.jsx";
@@ -86,10 +87,17 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     return () => { clearTimeout(x); ["pointerdown", "keydown", "scroll"].forEach((n) => window.removeEventListener(n, tik)); };
   }, [wand, route.screen, route.sub]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Bolletje naast verversen: groen = live. Bij rood staat de reden ernaast; tik daarop voor Bronnen en status.
+  const stand = liveStand(d, now);
   // Rechtsboven: Instellingen, en op Dag ook verversen en de wandstand. Op de iPad staat de wandstand op elk scherm.
   const knoppen = (
     <div className="hz-knoppen">
-      {scherm === "nu" && <button onClick={d.reload} disabled={d.loading} aria-label={d.loading ? "Verversen…" : "Verversen"} className={d.loading ? "draait" : undefined}><Icon d={P.refresh} size={20} /></button>}
+      {scherm === "nu" && stand.kort && <button className="hz-stand" onClick={() => go("instellingen", "bronnen")} aria-label={`Niet live: ${stand.lang}. Tik voor de bronnen`}><i className="hz-live fout" /><span>{stand.kort}</span></button>}
+      {scherm === "nu" && (
+        <button className={`hz-ververs${d.loading ? " draait" : ""}`} onClick={d.reload} disabled={d.loading} aria-label={`${d.loading ? "Verversen…" : "Verversen"}, ${stand.lang}`}>
+          {!stand.kort && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
+        </button>
+      )}
       {(ipad || wand || scherm === "nu") && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
       <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Icon d={P.tandwiel} size={22} sw={1.6} /></button>
     </div>
@@ -105,7 +113,8 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   const soort = `${ipad ? " ipad-hz" : ""}${dwars ? " dwars" : ""}`;
 
   if (scherm === "nu" && !["alles", "agenda"].includes(route.sub)) {
-    const melding = fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
+    const melding = d.ha.mode === "fout" ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>Huis en net zijn nu voorbeelddata.</button>
+      : fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
       : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;
     return (
       <div className={`hz-app dag${soort}`}>

@@ -176,9 +176,8 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">
           <span className="hz-datum">{kies != null && dag === 0 ? SOORT[f.kind] : new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
-          {live || intro != null ? <button className="hz-ververs" onClick={d.reload} aria-label={`${SOORT[f.kind]}, tik om te verversen`}>{d.loading ? "Verversen…" : <><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</>}</button> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
+          {live || intro != null ? <WekkerStand k={klok} go={go} /> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
         </div>
-        <WekkerStand k={klok} go={go} className="hz-klok" />
         <Dagvak d={d} now={now} go={go} />
       </div>
       <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
