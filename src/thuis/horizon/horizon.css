@@ -240,6 +240,7 @@
 /* Wekker onder de datum, naast de klok: loopt een lange tekst door, dan over twee regels */
 .hz-meta .hz-klok{position:relative;max-width:100%;text-align:right;text-wrap:balance;font-size:13px;line-height:18px;letter-spacing:-.005em}
 .hz-klok::after{content:"";position:absolute;inset:-4px -8px -12px}
+.hz-klok svg{width:1.15em;height:1.15em;vertical-align:-.19em;margin-right:5px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .hz-klok b{font-weight:600}
 .hz-klok span{font-weight:500;opacity:.75;white-space:nowrap}
 .hz-meta .hz-klok.fout{background:#B3262B;color:#fff;border-radius:12px;padding:3px 10px;margin-right:-6px}.hz-klok.fout span{opacity:1}

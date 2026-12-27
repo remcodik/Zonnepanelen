@@ -88,14 +88,14 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   }, [wand, route.screen, route.sub]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bolletje naast verversen: groen = live. Bij rood staat de reden ernaast; tik daarop voor Bronnen en status.
-  const stand = liveStand(d, now);
+  const stand = liveStand(d, now), opDag = scherm === "nu" && !["alles", "agenda"].includes(route.sub);
   // Rechtsboven: Instellingen, en op Dag ook verversen en de wandstand. Op de iPad staat de wandstand op elk scherm.
   const knoppen = (
     <div className="hz-knoppen">
-      {scherm === "nu" && !route.sub && stand.kort && <button className="hz-stand" onClick={() => go("instellingen", "bronnen")} aria-label={`Niet live: ${stand.lang}. Tik voor de bronnen`}><i className={`hz-live ${stand.k}`} /><span>{stand.kort}</span></button>}
+      {opDag && stand.kort && <button className="hz-stand" onClick={() => go("instellingen", "bronnen")} aria-label={`Niet live: ${stand.lang}. Tik voor de bronnen`}><i className={`hz-live ${stand.k}`} /><span>{stand.kort}</span></button>}
       {scherm === "nu" && (
         <button className={`hz-ververs${d.loading ? " draait" : ""}`} onClick={d.reload} disabled={d.loading} aria-label={`${d.loading ? "Verversen…" : "Verversen"}, ${stand.lang}`}>
-          {(route.sub || !stand.kort) && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
+          {!(opDag && stand.kort) && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
         </button>
       )}
       {(ipad || wand || scherm === "nu") && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
@@ -112,7 +112,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   const zonFout = zonMelding(zonAlert(d));
   const soort = `${ipad ? " ipad-hz" : ""}${dwars ? " dwars" : ""}`;
 
-  if (scherm === "nu" && !["alles", "agenda"].includes(route.sub)) {
+  if (opDag) {
     const melding = d.ha.mode === "fout" ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>Huis en net zijn nu voorbeelddata.</button>
       : fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
       : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;

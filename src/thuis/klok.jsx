@@ -49,13 +49,14 @@ export function klokTekst(k) {
   }
 }
 
-// Kort, voor Dag: "Wekker 07:00 morgen (21:48)". Tussen haakjes: wanneer de iPhone de wekker voor het laatst doorgaf.
+// Kort, voor Dag: wekkertje + "morgen 07:00 (21:48)"; is er iets mis, dan in woorden. Tussen haakjes: wanneer de iPhone de wekker voor het laatst doorgaf.
 function klokKort(k) {
   const t = klokTekst(k);
   if (!t) return null;
   const n = k.next;
-  const kop = k.verdict === "ok" || (k.verdict === "geen" && n) ? `Wekker ${n.hm} ${wanneer(n.date)}`.trim() : t.kop;
-  return { ...t, kop, tijd: k.checkedAt ? `(${gezien(k.checkedAt)})` : "", lang: [t.kop, t.sub].filter(Boolean).join(", ") };
+  const icoon = k.verdict === "ok" || (k.verdict === "geen" && Boolean(n));
+  const kop = icoon ? `${wanneer(n.date)} ${n.hm}`.trim() : t.kop;
+  return { ...t, kop, icoon, tijd: k.checkedAt ? `(${gezien(k.checkedAt)})` : "", lang: [t.kop, t.sub].filter(Boolean).join(", ") };
 }
 
 export function WekkerStand({ k, go }) {
@@ -63,6 +64,7 @@ export function WekkerStand({ k, go }) {
   if (!t) return null;
   return (
     <button className={`hz-klok ${t.soort}`} onClick={() => go("laden", "week")} aria-label={t.lang}>
+      {t.icoon && <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 1.5M3 6.5L6.5 3.5M21 6.5l-3.5-3" /></svg>}
       <b>{t.kop}</b>{t.tijd && <> <span>{t.tijd}</span></>}
     </button>
   );
