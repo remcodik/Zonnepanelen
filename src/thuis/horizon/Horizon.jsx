@@ -30,7 +30,7 @@ import Accu from "./Accu.jsx";
 import Vergelijk from "./Vergelijk.jsx";
 
 const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht", "Inzicht"], ["huis", "Huis"]];
-const INZICHT = [["zuinig", "Verbruik"], ["zon", "Zon"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
+const INZICHT = [["zuinig", "Stroom"], ["gas", "Gas"], ["zon", "Zon"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
 // Onderdelen bovenaan Auto en Huis, met hun adres.
 const DELEN = {
   laden: [["laden", "Laden", ["laden"]], ["week", "Werkweek en wekker", ["laden", "week"]], ["opbrengst", "Opbrengst", ["laden", "opbrengst"]]],
@@ -144,7 +144,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {scherm !== "recepten" && stil && <div className="banner err">{stil}</div>}
         {scherm !== "recepten" && fouten.map((e) => <div key={e} className="banner err">{e}</div>)}
         {scherm === "inzicht" && (
-          <div className="seg hz-seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>
+          <div className="seg hz-seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(5,auto)" }}>
             {INZICHT.map(([k, l]) => <button key={k} aria-pressed={k === route.sub} onClick={() => go("inzicht", k)}>{l}</button>)}
           </div>
         )}

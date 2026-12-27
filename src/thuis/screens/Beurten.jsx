@@ -266,7 +266,7 @@ export default function Beurten({ d }) {
   );
 }
 
-// Regel op Huis en bij Inzicht > Verbruik.
+// Regel op Huis en bij Inzicht > Stroom.
 // Eén regel over wat er loopt of wat een beurt kost.
 export function useBeurtTekst(d, apps = APPS) {
   const { beurten, demo } = useBeurten();

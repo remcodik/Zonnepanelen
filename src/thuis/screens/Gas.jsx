@@ -1,0 +1,148 @@
+// Inzicht > Gas: per dag, week en maand in m³ en euro, per uur, en tegen de buitentemperatuur.
+// Bron: de gasteller achter de slimme meter, via de uurstatistieken van Home Assistant.
+import { useMemo, useState } from "react";
+import { nf, euro, hh, nlDate, nlHour, sinds } from "../format.js";
+import { tariffFor } from "../../calc.js";
+import { periodes, som, stooklijn, gasBijWeer, gasKosten } from "../verbruik.js";
+import { DeltaChip } from "../viz.jsx";
+import { Staven } from "./HuisAuto.jsx";
+import Uitklap from "./Uitklap.jsx";
+
+const SOORT = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"]];
+const TOEN = { week: "dan de week ervoor", maand: "dan de maand ervoor" };
+const DELEN = [["Nacht", "23 tot 6 uur", (h) => h >= 23 || h < 6], ["Ochtend", "6 tot 10 uur", (h) => h >= 6 && h < 10], ["Overdag", "10 tot 17 uur", (h) => h >= 10 && h < 17], ["Avond", "17 tot 23 uur", (h) => h >= 17 && h < 23]];
+const m3 = (v, dec = 1) => `${nf(v, dec)} m³`;
+const graad = (t) => `${nf(t, Math.abs(t) < 10 ? 1 : 0)} °C`;
+
+const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
+
+function PerUur({ g, dag, prijs }) {
+  const [uur, setUur] = useState(null);
+  const vakken = useMemo(() => {
+    const by = new Map(g.uren.filter(([t]) => nlDate(t) === dag).map(([t, v]) => [nlHour(t), v]));
+    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, label: i % 6 ? "" : hh(i), huis: by.get(i) ?? 0, auto: 0, norm: g.profiel?.[i], leeg: !by.has(i) })) : null;
+  }, [g, dag]);
+  if (!vakken) return null;
+  const s = vakken[uur] || vakken.reduce((a, b) => (b.huis > a.huis ? b : a));
+  const wat = (x) => (x.leeg ? "niet gemeten" : m3(x.huis, 2));
+  const fmt = (x) => `${hh(x.k)} tot ${hh(x.k + 1)} uur: ${wat(x)}${x.norm ? `, normaal ${nf(x.norm, 2)}` : ""}`;
+  return (
+    <div className="va-uur">
+      <div className="va-regel"><span>{hh(s.k)} tot {hh(s.k + 1)} uur{uur == null ? ", het meest" : ""}</span><b className="num">{wat(s)}</b>{prijs != null && !s.leeg && <small>{euro(s.huis * prijs)}</small>}</div>
+      <div className="gas-staven"><Staven vakken={vakken} sel={s.k} onKies={setUur} hoogte={128} dicht groep="Gas per uur" fmt={fmt} eenheid="m³" /></div>
+    </div>
+  );
+}
+
+function Weer({ g, lijn, demo }) {
+  const pts = g.dagen.filter((d) => d.vol && d.temp != null).slice(-180).map((d) => ({ t: d.temp, g: d.m3, date: d.date }));
+  const n = pts.filter((p) => p.t < 15).length;
+  const t0 = Math.min(0, ...pts.map((p) => p.t)) - 1, t1 = Math.max(15, ...pts.map((p) => p.t)) + 1, gm = Math.max(1, ...pts.map((p) => p.g)) * 1.08;
+  const X = (t) => (28 + ((t - t0) / (t1 - t0)) * 286).toFixed(1), Y = (v) => (150 - (Math.max(0, v) / gm) * 140).toFixed(1);
+  const tNul = lijn ? Math.min(t1, -lijn.b / lijn.a) : t1;
+  return (
+    <Uitklap titel="Gas en buitentemperatuur" open stil sub={`${lijn ? `Elke graad kouder kost ${m3(-lijn.a, 2)} per dag` : n < 8 ? `Nog ${8 - n} koude ${8 - n === 1 ? "dag" : "dagen"} meten voor het verband` : "Nog te weinig verschil in temperatuur"}${demo ? " · voorbeeld" : ""}`}>
+      {pts.length > 0 && (
+        <svg width="100%" viewBox="0 0 318 172" role="img" aria-label="Gas per dag tegen buitentemperatuur">
+          <path d="M28 150 H316 M28 8 V150" fill="none" style={{ stroke: "var(--line)" }} />
+          {pts.map((p) => <circle key={p.date} cx={X(p.t)} cy={Y(p.g)} r="4" style={{ fill: "var(--gas)" }} opacity=".7"><title>{`${p.date}: ${graad(p.t)}, ${m3(p.g)}`}</title></circle>)}
+          {lijn && <path d={`M${X(t0)} ${Y(lijn.a * t0 + lijn.b)} L${X(tNul)} ${Y(lijn.a * tNul + lijn.b)}`} fill="none" style={{ stroke: "var(--ink)" }} strokeWidth="2" strokeDasharray="5 4" />}
+          <g fontSize="11" style={{ fill: "var(--mute)" }}>
+            <text x="24" y="16" textAnchor="end">{nf(gm)}</text><text x="24" y="153" textAnchor="end">0</text>
+            <text x="28" y="167">{nf(t0)} °C</text><text x="316" y="167" textAnchor="end">{nf(t1)} °C</text>
+          </g>
+        </svg>
+      )}
+      <details className="va-uitleg"><summary>Uitleg</summary><p className="note">Elke stip is een hele dag: omhoog is meer gas in m³, naar rechts is warmer buiten. Zakt de lijn over de maanden, dan stook je zuiniger, los van het weer. De temperatuur komt van Open-Meteo.</p></details>
+    </Uitklap>
+  );
+}
+
+function Wanneer({ g, demo }) {
+  if (!g.profiel) return null;
+  const delen = DELEN.map(([naam, uur, f]) => ({ naam, uur, v: g.profiel.reduce((n, x, h) => n + (f(h) ? x : 0), 0) }));
+  const totaal = som(delen, (x) => x.v), top = delen.reduce((a, b) => (b.v > a.v ? b : a));
+  if (!(totaal > 0)) return null;
+  const pct = (x) => Math.round((x.v / totaal) * 100), n = Math.min(28, g.dagen.filter((d) => d.vol).length);
+  return (
+    <Uitklap titel="Wanneer je gas gebruikt" open stil sub={`Het meest ${top.naam === "Overdag" ? "overdag" : `in de ${top.naam.toLowerCase()}`}: ${pct(top)}%${demo ? " · voorbeeld" : ""}`}>
+      <div className="va-delen gas-staven">
+        {delen.map((x) => (
+          <div key={x.naam}>
+            <span>{x.naam}<small>{x.uur}</small></span>
+            <span className="baan"><i style={{ width: `${(x.v / top.v) * 100}%` }} /></span>
+            <b className="num">{pct(x)}%<small>{m3(x.v)}</small></b>
+          </div>
+        ))}
+      </div>
+      <details className="va-uitleg"><summary>Uitleg</summary><p className="note">Gemiddelde dag over {demo ? "28 dagen" : n === 1 ? "één gemeten dag" : `${n} gemeten dagen`}. De meter ziet alleen het totaal: verwarming en warm water zijn niet los te meten.</p></details>
+    </Uitklap>
+  );
+}
+
+function Overzicht({ g, tariffs, lijn }) {
+  const [soort, setSoort] = useState("dag");
+  const [kies, setKies] = useState(null);
+  const vakken = useMemo(() => periodes(g.dagen.map((d) => ({ ...d, huis: d.m3, auto: 0 })), soort)
+    .map((x) => ({ ...x, norm: soort === "dag" && x.list[0]?.vol ? gasBijWeer(lijn, x.list[0]) : null })), [g, soort, lijn]);
+  const met = vakken.filter((x) => x.dagen), vandaag = nlDate();
+  const sel = met.find((x) => x.k === kies) || (soort === "dag" ? met.findLast((x) => !x.loopt && x.list[0].vol) : null) || met.at(-1);
+  const vol = g.dagen.filter((d) => d.vol).slice(-7), n = vol.length, gem = n ? som(vol, (d) => d.m3) / n : null;
+  const kost = gasKosten(vol, tariffs), prijs = tariffFor(tariffs, vandaag)?.gas ?? null;
+  const nu = g.dagen.find((d) => d.date === vandaag);
+  const knop = <div className="seg" role="group" aria-label="Periode" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>{SOORT.map(([k, l]) => <button key={k} aria-pressed={k === soort} onClick={() => { setSoort(k); setKies(null); }}>{l}</button>)}</div>;
+  if (!sel) return <section className="card va">{knop}<p className="note">In deze periode is geen gas gemeten.</p></section>;
+
+  // Een dag tegen wat bij dit weer hoort (anders tegen het gemiddelde), een week of maand tegen de vorige. Alleen hele dagen.
+  const perDag = (list) => { const l = list.filter((d) => d.vol); return l.length ? som(l, (d) => d.m3) / l.length : null; };
+  const vorige = vakken[vakken.indexOf(sel) - 1]?.list || [], dag = soort === "dag" ? sel.list[0] : null;
+  const toen = dag ? sel.norm ?? (n >= 3 ? gem : null) : perDag(vorige), eigen = perDag(sel.list);
+  const pct = eigen != null && toen ? Math.round(((eigen - toen) / toen) * 100) : null;
+  const waarmee = dag ? (sel.norm != null ? "dan normaal bij dit weer" : "dan gemiddeld") : `per dag ${TOEN[soort]}`;
+  const stand = dag ? (!sel.loopt && !dag.vol ? `, ${dag.uren} uur gemeten` : "") : sel.loopt ? ", tot nu" : "";
+  const selKost = gasKosten(sel.list, tariffs);
+  const fmt = (x) => (x.dagen ? `${x.naam}: ${m3(x.huis)}` : `${x.naam}: niet gemeten`);
+  return (
+    <section className="card va">
+      <div className="va-cijfers">
+        {nu && <Cijfer naam="Vandaag" v={nf(nu.m3, 1)} eenheid="m³" sub={prijs == null ? "tarief ontbreekt" : euro(nu.m3 * prijs)} />}
+        {n > 0 && <Cijfer naam="Per dag" v={nf(gem, 1)} eenheid="m³" sub={kost == null ? "tarief ontbreekt" : euro(kost / n)} />}
+        {prijs != null && <Cijfer naam="Prijs" v={euro(prijs)} eenheid="" sub="per m³" />}
+      </div>
+      {knop}
+      <div className="gas-staven"><Staven vakken={vakken} sel={sel.k} onKies={setKies} hoogte={190} groep={`Gas per ${soort}`} fmt={fmt} eenheid="m³" /></div>
+      <div className="va-keus">
+        <div className="va-regel"><span className="va-naam">{sel.naam}{stand}</span><b className="num groot">{m3(sel.huis)}</b><small>{selKost == null ? "" : euro(selKost)}</small></div>
+        {(pct != null || dag?.temp != null) && <div className="va-verschil">{pct != null && (pct === 0 ? <span>Evenveel {waarmee.replace("dan", "als")}</span> : <><DeltaChip pct={pct} /><span>{waarmee}</span></>)}{dag?.temp != null && <span style={{ marginLeft: "auto" }}>{graad(dag.temp)} buiten</span>}</div>}
+      </div>
+      {dag && <PerUur key={sel.k} g={g} dag={sel.k} prijs={tariffFor(tariffs, sel.k)?.gas ?? null} />}
+      <details className="va-uitleg">
+        <summary>Uitleg</summary>
+        <p className="note">Per dag is het gemiddelde over de laatste {n === 1 ? "hele dag" : `${n || 7} hele dagen`}. De bedragen zijn m³ keer je gastarief, zonder vaste kosten.</p>
+        <p className="note">{lijn ? "Het streepje op een dag is wat je bij die buitentemperatuur normaal gebruikt, uit je eigen stookdagen. " : "Na ongeveer 8 koude dagen met verschil in temperatuur komt er een streepje bij: wat je normaal gebruikt bij dat weer. "}Per uur is het streepje je gemiddelde op dat uur.</p>
+      </details>
+    </section>
+  );
+}
+
+export default function Gas({ d, vb }) {
+  const { v, demo, fout } = vb, g = v?.gas, tariffs = d.settings?.tariffs;
+  const lijn = useMemo(() => (g ? stooklijn(g.dagen.filter((x) => x.vol && x.temp != null).slice(-180).map((x) => ({ t: x.temp, g: x.m3 }))) : null), [g]);
+  if (!v) return <div className={`banner${fout ? " err" : ""}`}>{fout ? `Gas komt nu niet binnen: ${fout}` : "Gas laden…"}</div>;
+  if (!g?.dagen.length) return (
+    <section className="card va">
+      <h2 className="hz-groot">Nog geen gas gemeten</h2>
+      <p className="note">Er zijn nog geen uurcijfers van de gasmeter uit Home Assistant. Staat "Gas meter" daar bij HomeWizard met een stand in m³, dan vindt de app hem zelf, meestal binnen een uur of twee.</p>
+    </section>
+  );
+  const oud = !demo && Date.now() - g.tot > 3 * 3600000;
+  return (
+    <>
+      {demo && <div className="banner">Voorbeeld, geen eigen metingen. Het wordt echt zodra Home Assistant meet.</div>}
+      {oud && <div className="banner err">Gas is voor het laatst gemeten tot {sinds(g.tot)}.</div>}
+      <Overzicht g={g} tariffs={tariffs} lijn={lijn} />
+      <Wanneer g={g} demo={demo} />
+      <Weer g={g} lijn={lijn} demo={demo} />
+    </>
+  );
+}

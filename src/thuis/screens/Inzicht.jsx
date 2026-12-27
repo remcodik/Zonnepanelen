@@ -7,6 +7,7 @@ import Verbanden from "./Verbanden.jsx";
 import { Panelen, ZonWaarde } from "./ZonExtra.jsx";
 import { Jaren, Maanden } from "./ZonJaren.jsx";
 import Zuinig from "./Zuinig.jsx";
+import Gas from "./Gas.jsx";
 import Dynamisch from "./Dynamisch.jsx";
 import Salderen from "./Salderen.jsx";
 import { getJson } from "../api.js";
@@ -185,6 +186,7 @@ export default function Inzicht({ d, sub, go }) {
   return (
     <>
       {sub === "zuinig" && <Zuinig d={d} vb={vb} go={go} />}
+      {sub === "gas" && <Gas d={d} vb={vb} />}
       {sub === "zon" && <Zon d={d} />}
       {sub === "prijzen" && <Prijzen d={d} />}
       {sub === "verbanden" && <Verbanden d={d} vb={vb} />}

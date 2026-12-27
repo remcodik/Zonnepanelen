@@ -42,8 +42,9 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
 | Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
-| Verbruik van het huis en de auto apart (Inzicht > Verbruik) | HA-uurstatistieken (`/api/thuis/verbruik`) | echt met HA; auto geschat uit het vermogen tot de paal of laadsessies gemeten zijn |
-| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
+| Verbruik van het huis en de auto apart (Inzicht > Stroom) | HA-uurstatistieken (`/api/thuis/verbruik`) | echt met HA; auto geschat uit het vermogen tot de paal of laadsessies gemeten zijn |
+| Gas per uur, dag, week en maand (Inzicht > Gas) | HA-uurstatistieken van de gasmeter achter de P1 + Open-Meteo | echt zodra HA een gasmeter doorgeeft; anders staat er dat hij ontbreekt |
+| Verbanden (eigen verbruik, laden op zon, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
 
 ## Home Assistant koppelen
@@ -253,6 +254,15 @@ De sensor voor het laadvermogen koppelt de app zelf (`vindLaadvermogen`). "Laadt
 Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
 en blijven bewaard als Home Assistant opnieuw begint.
 
+## Gas (27 dec)
+
+Inzicht > Gas (`#inzicht/gas`). De gasmeter hangt achter de slimme meter en komt via HomeWizard in Home Assistant als apparaat
+"Gas meter". `vindGas` (`api/_lib/uren.js`) zoekt zelf de m³-teller; geeft die geen uurcijfers, dan zoekt hij de volgende keer opnieuw.
+`gasOverzicht` (`api/_lib/verbruik.js`) telt per dag, los van zon en net: valt de Envoy weg, dan telt gas gewoon door.
+Euro = m³ x `gas`-tarief van die dag, zonder vaste kosten. Het streepje "normaal bij dit weer" komt uit een rechte lijn door
+de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. Verwarming en warm water zijn niet los te meten.
+Na een storing van de Pi valt het gemiste gas in het eerste uur daarna; de dag klopt dan, het uur niet.
+
 ## Herinneringen op Dag (24 dec)
 
 Apple geeft een website geen toegang tot Herinneringen. De Home Assistant-app op de iPhone kan wel één lijst
@@ -287,7 +297,7 @@ Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens too
 "accu onbekend" in plaats van een voorbeeldpercentage.
 
 ## Apparaten meten: vaatwasser, wasmachine, droger, oven, inductie en korte proeven (24 dec)
-Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
+Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Stroom, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
 Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.
 - `api/_lib/beurten.js`: per 5 minuten huis = zon + net - auto, min het normale verbruik (de lijn tussen de mediaan van het uur
   ervoor en het uur erna). Definitief 70 minuten na het einde, tot dan "voorlopig".
@@ -314,7 +324,7 @@ voeren hun andere stappen gewoon uit.
 - Huis en Auto hebben net als Inzicht onderdelen bovenaan (`DELEN` in `Horizon.jsx`). Huis: Knoppen (`#huis`), Apparaten met Meten (`#huis/apparaten`, `#huis/beurten`), Rond het huis (`#huis/rond`: afval, wie er thuis is, deurbel) en Recepten (`#recepten`). Auto: Laden (`#laden`), Werkweek en wekker (`#laden/week`, ook via de wekker onder de datum op Dag) en Opbrengst (`#laden/opbrengst`: wat laden oplevert, laadsessies, laadpaal). Op Dag staan verversen en de wandstand rechtsboven, naast het tandwiel. Slimme regels, iPhone-uitleg en "Nog niet gekoppeld" staan bij Instellingen.
 - Inzicht: het eerste onderdeel per tab staat open, de rest is ingeklapt met de conclusie onder de titel (`Uitklap`, `sub`). Uitleg staat achter "Hoe weet de app dit?" en dergelijke.
 - Staafgrafieken hebben een maatlijn op een rond getal (`Maatlijn` in `viz.jsx`). De beursprijs staat onder Inzicht > Prijzen, ingeklapt, met staven vanaf nul.
-- Inzicht opent op Verbruik. Elke staaf is gesplitst in "altijd aan" (laagste nachtuur van die dag maal de gemeten uren) en de rest. Per uur staat er een streepje op het gemiddelde van dat uur over 28 dagen. "Altijd aan, per nacht" vergelijkt de laatste nacht met de mediaan van de nachten ervoor; binnen 10 W heet dat "zoals normaal". Grafieken staan open, alle tekst zit achter "Uitleg".
+- Inzicht opent op Stroom (heette Verbruik). Elke staaf is gesplitst in "altijd aan" (laagste nachtuur van die dag maal de gemeten uren) en de rest. Per uur staat er een streepje op het gemiddelde van dat uur over 28 dagen. "Altijd aan, per nacht" vergelijkt de laatste nacht met de mediaan van de nachten ervoor; binnen 10 W heet dat "zoals normaal". Grafieken staan open, alle tekst zit achter "Uitleg".
 
 ## Nu aan en taken op Dag (27 dec)
 - Het rondje voor de eerste taak op Dag vinkt meteen af. De taak blijft 5 seconden doorgestreept staan; nog een tik zet hem terug. Mislukt het, dan komt hij terug met een melding. Tik op de tekst voor de hele lijst.

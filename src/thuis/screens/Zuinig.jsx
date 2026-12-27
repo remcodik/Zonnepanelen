@@ -1,4 +1,4 @@
-// Inzicht > Verbruik. Volgorde: wat gebruikt het huis (auto apart), waar zit dat in, hoe sta je ervoor
+// Inzicht > Stroom. Volgorde: wat gebruikt het huis (auto apart), waar zit dat in, hoe sta je ervoor
 // tegen je doel, en wat er nu aan staat. Doel en vergelijking gaan over het huis, nooit over de auto.
 import { useMemo, useState } from "react";
 import Uitklap from "./Uitklap.jsx";
