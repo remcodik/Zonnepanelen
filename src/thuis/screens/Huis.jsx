@@ -1,7 +1,5 @@
 // Huis: alle knoppen per apparaat, eigen knoppen, afval, wie er thuis is en onderaan ingeklapt de regels en wat nog niet werkt.
 import { useState } from "react";
-import { Icon, P } from "../icons.jsx";
-import { nf } from "../format.js";
 import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
 import Uitklap from "./Uitklap.jsx";
@@ -9,16 +7,6 @@ import { EigenKnoppen, IphoneUitleg, useAlles } from "./Acties.jsx";
 import Taken from "./Taken.jsx";
 import { ReceptenRij } from "./Recepten.jsx";
 import { useRoomba } from "../roomba.js";
-
-// Nog niet te bedienen vanuit de app, met wat ervoor nodig is.
-function Later({ icon, naam, status, children }) {
-  return (
-    <div className="ap-later">
-      <span className="ap-ic"><Icon d={icon} size={20} /></span>
-      <span><b>{naam}</b><small>{status}</small><small>{children}</small></span>
-    </div>
-  );
-}
 
 export default function Huis({ d, ctx, auth, go, sub }) {
   const { all } = useAlles(d, ctx);
@@ -61,12 +49,11 @@ export default function Huis({ d, ctx, auth, go, sub }) {
         ))}
       </Uitklap>
       <IphoneUitleg />
-      <Uitklap titel="Nog niet gekoppeld" sub={`${d.doorbell ? "" : "Deurbel, "}slot, thermostaat en iPad`}>
-        {!d.doorbell && <Later icon={P.info} naam="Deurbel" status="Wacht op de Ring in Home Assistant">Bij elke druk op de bel komt hier een foto, zonder abonnement, 30 dagen bewaard.</Later>}
-        <Later icon={P.weg} naam="Bold-slot" status="Deur achter de garage">Straks alleen kijken: wie er wanneer binnenkwam en of de batterij nog goed is. Openen blijft bewust in de Bold-app.</Later>
-        <Later icon={P.nefit} naam="Thermostaat" status="Oude Nefit zonder wifi">Pas te koppelen met een slimme thermostaat, bijvoorbeeld Nefit Easy of Tado.</Later>
-        <Later icon={P.ipad} naam="iPad aan de muur" status={`Woonkamer · accu ${nf(d.devices.ipad)}%`}>Zet de wandstand aan bij Instellingen: dan keert hij vanzelf terug naar Dag. Een slimme stekker laadt hem alleen tussen 20 en 80%.</Later>
-      </Uitklap>
+      {!d.doorbell && (
+        <Uitklap titel="Nog niet gekoppeld" sub="Ring-deurbel">
+          <p className="note">Wacht op de Ring in Home Assistant. Daarna komt hier bij elke druk op de bel een foto, zonder abonnement, 30 dagen bewaard.</p>
+        </Uitklap>
+      )}
       {auth?.required ? null : <p className="note" style={{ padding: "12px 0" }}>Inloggen staat nog uit. Zodra APP_PASSWORD in Vercel staat, vraagt de app om je wachtwoord en kan hij lampen en de auto bedienen.</p>}
     </>
   );

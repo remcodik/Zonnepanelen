@@ -30,7 +30,7 @@ export const DEMO_DAILY = {
   afval: { what: "GFT", days: 1, live: false },
 };
 
-export const DEMO_DEVICES = { roomba: "docked", tv: "off", vaat: "ready", ipad: 63, presence: "home" };
+export const DEMO_DEVICES = { roomba: "docked", tv: "off", vaat: "ready", presence: "home" };
 
 export const DEMO_SESSIONS = [
   { d: "Zo 13 dec", t: "01:00 – 04:10 · slim", kwh: "34,2 kWh", zon: "0% zon" },
