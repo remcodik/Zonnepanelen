@@ -18,6 +18,7 @@ import HerinneringenUitleg from "./Herinneringen.jsx";
 import { TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
 import { LaadSetup } from "./Planner.jsx";
+import Uitklap from "./Uitklap.jsx";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -261,8 +262,6 @@ function Menu({ d, go, auth, theme }) {
   const dagTxt = !week.on ? "uit" : dagen.join(" ");
   return (
     <>
-      <p className="note" style={{ padding: "0 4px" }}>Hier staat alles wat je één keer instelt. Wat je vaker aanpast, zoals laadmodus of scènes, staat bij de functie zelf (onderaan).</p>
-
       <span className="set-sec">Geld</span>
       <div className="card set-group">
         <Item icon="€" bg="var(--sunf)" title="Tarieven" onClick={() => go("instellingen", "tarieven")}
@@ -286,20 +285,21 @@ function Menu({ d, go, auth, theme }) {
         <Item icon="☑" bg="var(--chip)" title="Herinneringen" onClick={() => go("instellingen", "herinneringen")} sub={d.states?.[TAKEN] ? "Gekoppeld, staat op Dag" : "Lijst van je iPhone op Dag zetten"} />
       </div>
 
-      <span className="set-sec">Staat bij de functie</span>
+      <span className="set-sec">App</span>
       <div className="card set-group">
+        <Item icon={theme?.dark ? "☀" : "☾"} bg="var(--chip)" title={theme?.dark ? "Licht thema" : "Donker thema"} onClick={theme?.toggle} sub="Wissel tussen licht en donker" />
+        <Item icon="↻" bg="var(--chip)" title={d.loading ? "Verversen…" : "Alles verversen"} onClick={d.reload} sub="Haalt alle cijfers opnieuw op" />
+        <Item icon="▭" bg="var(--chip)" title="Wandstand" onClick={() => go("wand")} sub="iPad aan de muur: keert vanzelf terug naar Dag" />
+        <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Losse widgets voor beginscherm en pc, plus iPhone-widgets" />
+      </div>
+
+      <Uitklap titel="Elders in de app" sub="Vertrek, scènes, knoppen, doel, slimme regels">
         <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Auto: vertrektijd en laadadvies; Nu vol en Verwarm zijn knoppen" />
         <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen", "scenes")} sub="Licht: scènes maken, wijzigen en verbergen" />
         <Item icon="▦" bg="var(--chip)" title="Knoppen" onClick={() => go("acties", "indelen-dag")} sub="Welke knoppen bovenaan Dag, Licht, Auto, Huis en Acties staan" />
         <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Verbruik" />
-        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis")} sub="Huis: regels aan of uit" />
-      </div>
-
-      <span className="set-sec">App</span>
-      <div className="card set-group">
-        <Item icon={theme?.dark ? "☀" : "☾"} bg="var(--chip)" title={theme?.dark ? "Licht thema" : "Donker thema"} onClick={theme?.toggle} sub="Wissel tussen licht en donker" />
-        <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Losse widgets voor beginscherm en pc, plus iPhone-widgets" />
-      </div>
+        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis", "regels")} sub="Huis: regels aan of uit" />
+      </Uitklap>
 
       {auth?.required && <button onClick={logout} className="pill" style={{ alignSelf: "center", color: "var(--bad)" }}>Uitloggen</button>}
     </>

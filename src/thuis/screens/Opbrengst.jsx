@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { euro, nf, nlDate } from "../format.js";
 import { opbrengst } from "../sessies.js";
+import { Maatlijn } from "../viz.jsx";
 import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 
 const MAAND = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
@@ -71,6 +72,7 @@ export default function Opbrengst({ d, list, demo, go }) {
         <button aria-pressed={jaar} onClick={() => { setJaar(true); setGekozen(null); }}>Per jaar</button>
       </div>
       <div className="ob-staven" role="group" aria-label="Kies een periode">
+        <Maatlijn max={max} eenheid="kWh" onder={25} />
         {groep.map((g) => (
           <button key={g.k} aria-pressed={g === sel} aria-label={`${naam(g.k)}: ${nf(g.kwh, 0)} kWh, waarvan ${nf(g.sun, 0)} zon`} onClick={() => setGekozen(g.k)}>
             <span><i style={{ height: `${((g.kwh - g.sun) / max) * 100}%`, background: "var(--car)" }} /><i style={{ height: `${(g.sun / max) * 100}%`, background: "var(--sunf)" }} /></span>

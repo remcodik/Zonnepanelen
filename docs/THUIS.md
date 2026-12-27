@@ -6,7 +6,7 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 ## Ontwerp: de horizon (21 dec)
 - Tabs Dag, Licht, Auto, Inzicht, Huis; de schil staat in `src/thuis/horizon/`. Adressen: `#nu`, `#lampen`, `#laden`,
   `#inzicht`, `#huis`, `#acties`, `#instellingen` en `#wand`. Het eerdere ontwerp met tegels is op 22 december verwijderd (zie git).
-- Rechtsboven op elk scherm: ververs, wandstand, alle acties, instellingen. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
+- Rechtsboven op elk scherm: alle acties en het tandwiel (instellingen); op de iPad ook de wandstand. Verversen: tik op "Live gemeten" op Dag, of Instellingen > App. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
 - Licht: de kwast "Kies" selecteert een lamp zonder te schakelen; daarna stel je hem eronder precies in. Het cijfer bij de tab is het aantal lampen dat aan is.
 - Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
   (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Even vasthouden (350 ms) en dan slepen kijkt terug of vooruit; een losse tik doet niets.
@@ -280,3 +280,10 @@ Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. 
   met de 5 minuten ervoor en erna, uit de losse meetwaarden (HA-historie). De proef loopt tot Remco tikt dat het apparaat terug is; de uitkomst
   komt 6 minuten later. Onder 2,5 x de schommeling van het huis zegt de app "te klein om te zien" en noemt de grens. Geen kosten per dag of jaar:
   een koelkast slaat zelf aan en af. Vanaf 2 minuten; meerdere proeven met dezelfde naam geven samen de middelste (`perProef`).
+
+## Rustiger schermen (27 dec)
+- Dag toont geen beursprijs en geen zin meer. Bij slepen of "Morgen" staat er alleen iets als er op dat moment iets gebeurt (zon onder, vertrek).
+- Bediening staat per apparaat in `screens/Apparaten.jsx`: één regel met de stand en de belangrijkste knop, de rest klapt uit. Gebruikt op Acties (alles) en Huis (tv, Roomba, vaatwasser, wasmachine en oven). Een nieuwe actie in `actions()` komt vanzelf bij het apparaat waar de id mee begint (`tv-`, `roomba-`, `beurt-`), anders onderaan.
+- Adressen: `#acties/tv`, `#acties/roomba`, `#acties/vaat`, `#acties/auto`, `#acties/licht`, `#acties/meten` openen die regel; `#huis/regels` opent de slimme regels.
+- Inzicht: het eerste onderdeel per tab staat open, de rest is ingeklapt met de conclusie onder de titel (`Uitklap`, `sub`). Uitleg staat achter "Hoe weet de app dit?" en dergelijke.
+- Staafgrafieken hebben een maatlijn op een rond getal (`Maatlijn` in `viz.jsx`). De beursprijs staat onder Inzicht > Prijzen, ingeklapt, met staven vanaf nul.

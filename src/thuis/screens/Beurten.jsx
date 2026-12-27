@@ -267,12 +267,17 @@ export default function Beurten({ d }) {
 }
 
 // Regel op Huis en bij Inzicht > Verbruik.
-export function BeurtRij({ d, go }) {
+// Eén regel over wat er loopt of wat een beurt kost.
+export function useBeurtTekst(d, apps = APPS) {
   const { beurten, demo } = useBeurten();
-  const nu = Date.now(), bezig = beurten?.find((b) => b.start <= nu && loopt(b, nu));
-  const gem = beurten ? APPS.map((app) => [app, perBeurt(beurten, app)]).filter(([, g]) => g) : [];
-  const tekst = bezig ? (bezig.open ? `${bezig.naam} meten tot ${time(bezig.eind)}` : `${soort(bezig).naam} loopt, klaar rond ${time(bezig.eind)}`)
-    : gem.length ? `${demo ? "Voorbeeld: " : ""}${gem.map(([app, g]) => `${APPARATEN[app].kort} ${euro(kostPerBeurt(g, d.settings?.tariffs))}`).join(", ")}` : "Zie wat een beurt kost";
+  const nu = Date.now(), bezig = beurten?.find((b) => b.start <= nu && loopt(b, nu) && (b.open || apps.includes(b.app)));
+  const gem = beurten ? apps.map((app) => [app, perBeurt(beurten, app)]).filter(([, g]) => g) : [];
+  return bezig ? (bezig.open ? `${bezig.naam} meten tot ${time(bezig.eind)}` : `${soort(bezig).naam} loopt, klaar rond ${time(bezig.eind)}`)
+    : gem.length ? `${demo ? "Voorbeeld: " : ""}${gem.map(([app, g]) => `${APPARATEN[app].kort} ${euro(kostPerBeurt(g, d.settings?.tariffs))}`).join(", ")}` : null;
+}
+
+export function BeurtRij({ d, go }) {
+  const tekst = useBeurtTekst(d) || "Zie wat een beurt kost";
   return (
     <button className="rc-rij rc-huis" onClick={() => go("huis", "beurten")}>
       <span className="bt-ic"><Icon d={P.was} size={26} /></span>

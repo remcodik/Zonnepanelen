@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { nf, euro, hh, nlDate, nlHour, dayLabel } from "../format.js";
 import { tariffFor } from "../../calc.js";
 import { periodes, kostenVan, som, sluipNu } from "../verbruik.js";
-import { Q } from "../viz.jsx";
+import { Maatlijn, Q } from "../viz.jsx";
+import Uitklap from "./Uitklap.jsx";
 
 const k1 = (v) => nf(v, 1);
 const SOORT = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"]];
@@ -15,6 +16,7 @@ export function Staven({ vakken, metAuto, sel, onKies, hoogte = 150, dicht = fal
   const h = (v) => `${(v / max) * 100}%`;
   return (
     <div className={`va-staven${dicht ? " dicht" : ""}`} role="group" aria-label={groep} style={{ height: hoogte }}>
+      <Maatlijn max={max} eenheid="kWh" onder={32} />
       {vakken.map((x) => (
         <button key={x.k} aria-pressed={x.k === sel} aria-label={fmt(x)} title={fmt(x)} onClick={() => onKies(x.k)}>
           <span>
@@ -95,7 +97,7 @@ export default function HuisAuto({ v, demo, tariffs }) {
         <Groot stip="var(--car)" naam="Auto" kwh={sel.auto} q={demo ? "demo" : sel.auto > 0 ? autoQ : null} sub={sel.auto > 0 ? (vergoed ? `${euro(vergoed)} vergoed` : "vergoed") : "niet geladen"} />
       </div>
       {soort === "dag" && <PerUur key={sel.k} v={v} dag={sel.k} metAuto={metAuto} naam={sel.naam} />}
-      {!demo && autoQ === "geschat" && sel.auto > 0 && <p className="note">Je laadpaal wordt nog niet apart gemeten. De app gebruikt het laadvermogen dat de Škoda meldt en controleert dat met de slimme meter. Meldt de auto niets, dan telt het extra verbruik in uren waarin de accu opliep. Zo telt ook langzaam laden mee. Lees je laadsessies in onder Auto, dan tellen de gemeten kWh.</p>}
+      {!demo && autoQ === "geschat" && sel.auto > 0 && <details className="va-uitleg"><summary>Waarom is de auto geschat?</summary><p className="note">Je laadpaal wordt nog niet apart gemeten. De app gebruikt het laadvermogen dat de Škoda meldt en controleert dat met de slimme meter. Meldt de auto niets, dan telt het extra verbruik in uren waarin de accu opliep. Zo telt ook langzaam laden mee. Lees je laadsessies in onder Auto, dan tellen de gemeten kWh.</p></details>}
     </section>
   );
 }
@@ -116,15 +118,14 @@ export function WaarInHuis({ v, demo, tariffs }) {
   const top = delen.reduce((a, b) => (b.kwh > a.kwh ? b : a));
   const jaar = (kwh) => (stroom == null ? null : kwh * 365 * stroom);
   return (
-    <section className="card va">
-      <h2 className="h2b">{top.k === "basis" ? `${pct(top)}% van je huisverbruik staat altijd aan` : `De meeste huisstroom gaat op in de ${top.naam === "Overdag" ? "dag" : top.naam.toLowerCase()}: ${pct(top)}%`}</h2>
+    <Uitklap titel="Waar het in zit" sub={`${top.k === "basis" ? `${pct(top)}% staat altijd aan` : `De meeste stroom gaat op in de ${top.naam === "Overdag" ? "dag" : top.naam.toLowerCase()}: ${pct(top)}%`}${demo ? " · voorbeeld" : ""}`}>
       <div className="va-balk" role="img" aria-label={delen.map((x) => `${x.naam} ${pct(x)}%`).join(", ")}>{delen.filter((x) => x.kwh > 0.01).map((x) => <i key={x.k} style={{ flexGrow: x.kwh, background: x.c }} />)}</div>
       <div>
         {delen.map((x) => (
           <div key={x.k} className="va-rij"><span><i style={{ background: x.c }} />{x.naam}<small>{x.uitleg}</small></span><b className="num">{k1(x.kwh)} kWh<small>per dag</small></b><b className="num">{jaar(x.kwh) == null ? "" : euro(jaar(x.kwh), 0)}<small>{jaar(x.kwh) == null ? "" : "per jaar"}</small></b></div>
         ))}
       </div>
-      <p className="note">{demo ? "Voorbeeld. " : ""}Zonder de auto{demo ? "" : `, gemiddeld over ${Math.min(28, v.dagen.filter((d) => d.vol).length)} gemeten ${v.dagen.filter((d) => d.vol).length === 1 ? "dag" : "dagen"}`}. {stroom != null && <>Elke 10 W die je blijvend uitzet, scheelt {euro(0.01 * 8760 * stroom, 0)} per jaar.</>}</p>
-    </section>
+      <p className="note">Zonder de auto{demo ? "" : `, gemiddeld over ${Math.min(28, v.dagen.filter((d) => d.vol).length)} gemeten ${v.dagen.filter((d) => d.vol).length === 1 ? "dag" : "dagen"}`}. {stroom != null && <>Elke 10 W die je blijvend uitzet, scheelt {euro(0.01 * 8760 * stroom, 0)} per jaar.</>}</p>
+    </Uitklap>
   );
 }

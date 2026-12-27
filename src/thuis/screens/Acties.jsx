@@ -1,11 +1,12 @@
 // Knoppen: elke tab (Dag, Licht, Auto, Huis, Acties) heeft bovenaan een rij knoppen met "Wijzig ›".
 // Beheren gebeurt op één plek: Acties > Knoppen indelen (#acties/indelen-<scherm>).
-// Acties = alle knoppen van het huis, gegroepeerd, met de grote blokken ingeklapt eronder.
-import { useEffect, useState } from "react";
+// Acties = de vastgezette knoppen, daaronder alles per apparaat (Apparaten.jsx).
+import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES } from "../../../api/_lib/thuis-config.js";
-import Vaatwasser from "./Vaatwasser.jsx";
+import Tegel from "./Tegel.jsx";
+import Apparaten from "./Apparaten.jsx";
 import { useKnoppen, SCHERMEN, MAX, ZICHTBAAR } from "../knoppen.js";
 import Uitklap from "./Uitklap.jsx";
 import { useBeurten, beurtKnop, APPARATEN } from "../beurten.js";
@@ -51,9 +52,6 @@ async function runSteps(d, ctx, steps, label) {
   }
 }
 
-// Kamers uit de iRobot-kaart (i5+). Echte kamer-id's halen we op de Pi op; tot dan voorbeeld.
-const KAMERS = ["Woonkamer", "Keuken", "Eethoek", "Hal en gang"];
-
 // Alle eenknops-acties. on(d, ctx) = staat aan; run(d, ctx) = uitvoeren.
 // Alle knoppen die je op een scherm kunt zetten, met eigen namen toegepast. Scènes zijn knoppen "scene:<id>".
 export function actions(d, ctx, knoppen = [], namen = {}) {
@@ -62,7 +60,6 @@ export function actions(d, ctx, knoppen = [], namen = {}) {
   }));
   return [...basisActies(d, ctx, knoppen), ...scenes].map((a) => (namen[a.id] && !a.knop ? { ...a, k: namen[a.id], t: namen[a.id], standaard: a.t } : a));
 }
-export const ADVIES = ["laden-zon", "laden-goedkoop"];
 function basisActies(d, ctx, knoppen) {
   const live = d.live;
   const ha = async (fn, ok) => {
@@ -108,17 +105,7 @@ function basisActies(d, ctx, knoppen) {
 const GROEPEN = [["auto", "Auto"], ["huis", "Huis"], ["licht", "Lampscènes"], ["eigen", "Eigen knoppen"]];
 const NAAM = Object.fromEntries(SCHERMEN.map(([t, l]) => [t, l]));
 
-// Eén knop als tegel. Scènes tonen hun kleurbolletje.
-export function Tegel({ a }) {
-  return (
-    <button className={`act-tile${a.on ? " on" : ""}`} onClick={a.run} style={{ "--ac": a.c }} aria-pressed={a.on ? true : undefined}>
-      <span className="act-ic">{a.dot ? <i className="sc-dot groot" style={{ background: a.dot, boxShadow: `0 0 10px ${a.dot}` }} /> : <Icon d={a.icon} size={18} />}</span>
-      <span>{a.k || a.t}</span>
-    </button>
-  );
-}
-
-const useAlles = (d, ctx) => {
+export const useAlles = (d, ctx) => {
   const kn = useKnoppen(d.scenes);
   useBeurten();
   return { kn, all: actions(d, ctx, kn.knoppen, kn.namen) };
@@ -142,7 +129,6 @@ export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen" }) {
         {!list.length && <button className="act-tile more" onClick={() => go("acties", `indelen-${scherm}`)}><span className="act-ic">+</span><span>Knop kiezen</span></button>}
       </div>
       {extra.length > 0 && <button className="kr-meer" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Minder knoppen ▴" : `Meer knoppen (${extra.length}) ▾`}</button>}
-      {zicht.some((a) => ADVIES.includes(a.id)) && <p className="mute kr-noot">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>}
     </section>
   );
 }
@@ -265,7 +251,6 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
   );
   return (
     <>
-      <p className="mute" style={{ fontSize: 13, lineHeight: 1.45, margin: "0 4px" }}>Hier beheer je alle knoppen. Kies een scherm: bovenaan staat wat erop staat, daaronder wat je kunt toevoegen. De eerste {ZICHTBAAR} staan altijd in beeld, de rest klapt uit met "Meer knoppen".</p>
       <div className="seg hz-seg ind-seg" role="radiogroup" aria-label="Scherm">
         {SCHERMEN.map(([t, l]) => <button key={t} aria-pressed={t === scherm} onClick={() => kies(t)}>{l}<small>{kn.schermen[t].length}/{MAX[t]}</small></button>)}
       </div>
@@ -297,36 +282,20 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
   );
 }
 
-// Acties-tab: zelfde opbouw als de andere tabs. Knoppen bovenaan, dan alle knoppen per groep, onderaan ingeklapt de grote blokken.
+// Acties: vastgezette knoppen bovenaan, dan per apparaat één regel, eigen knoppen en onderaan de iPhone-uitleg.
 export default function Acties({ d, go, ctx, sub }) {
   useRoomba(d.live);
   const { kn, all } = useAlles(d, ctx);
-  useEffect(() => { if (sub && sub !== "zon") document.getElementById(`ak-${sub}`)?.scrollIntoView({ behavior: "smooth" }); }, [sub]);
   if (sub?.startsWith("indelen")) return <Indelen d={d} ctx={ctx} go={go} scherm={sub.split("-")[1]} />;
   return (
     <>
-      <KnopRij d={d} ctx={ctx} go={go} scherm="acties" />
-      {GROEPEN.map(([g, gl]) => {
-        const list = all.filter((a) => a.group === g);
-        if (!list.length && g !== "eigen") return null;
-        return (
-          <section key={g} className="hz-sec" id={`ak-${g}`}>
-            <div className="hz-sh"><h2>{gl}</h2>{g === "licht" ? <button className="act-link" onClick={() => go("lampen", "scenes")}>Scènes ›</button> : g === "eigen" ? <button className="act-link" onClick={() => go("acties", "indelen-acties")}>+ Eigen knop ›</button> : null}</div>
-            <div className="act-grid">{list.map((a) => <Tegel key={a.id} a={a} />)}</div>
-            {g === "eigen" && !kn.knoppen.length && <p className="mute" style={{ fontSize: 13 }}>Nog geen eigen knoppen.</p>}
-            {g === "auto" && <p className="mute kr-noot">Op zon en Goedkoopst veranderen alleen het laadadvies.</p>}
-          </section>
-        );
-      })}
-      <Uitklap titel="Roomba per kamer" sub="Voorbeeld tot de Pi" id="ak-roomba" open={sub === "roomba"}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, padding: "4px 0 6px" }}>
-          {KAMERS.map((k) => <button key={k} className="pill" style={{ fontSize: 13 }} onClick={() => d.say(`${k}: kamerknoppen werken zodra de kamers uit de Roomba zijn opgehaald`)}>{k}</button>)}
-        </div>
-        <span className="mute" style={{ fontSize: 12, lineHeight: 1.45 }}>De kamers komen uit de kaart van je i5+, die halen we via Home Assistant op.</span>
-      </Uitklap>
-      <Uitklap titel="Vaatwasser" sub="Nu, op zon of goedkoopst starten" id="ak-vaat" open={sub === "vaat"}>
-        <Vaatwasser d={d} />
-      </Uitklap>
+      <KnopRij d={d} ctx={ctx} go={go} scherm="acties" titel="Vastgezet" />
+      <Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} />
+      <section className="hz-sec">
+        <div className="hz-sh"><h2>Eigen knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-acties")}>+ Eigen knop ›</button></div>
+        {kn.knoppen.length > 0 ? <div className="act-grid">{all.filter((a) => a.group === "eigen").map((a) => <Tegel key={a.id} a={a} />)}</div>
+          : <p className="note">Bijvoorbeeld "Bedtijd": scène Nacht en de tv uit.</p>}
+      </section>
       <Uitklap titel="Op je iPhone" sub="Widgets en Opdrachten" id="ak-iphone">
         <div className="act-ios">
           <div><b>Kijken</b><span>Widgets op je beginscherm (Scriptable): zon, vertrek, afval, laden. Tik = deze app.</span></div>

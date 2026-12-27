@@ -1,6 +1,5 @@
 // Kleine visuele verdicts in plaats van zinnen: percentage groot, kleur zegt beter/slechter.
 import { useId } from "react";
-import { euro, hh } from "./format.js";
 
 const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±");
 // better: "lower" = minder is beter (verbruik), "higher" = meer is beter (opbrengst)
@@ -91,40 +90,17 @@ export function BeforeAfter({ a, b, la, lb, color = "var(--sunf)" }) {
   );
 }
 
-// Waar staat de prijs nu tussen goedkoopst en duurst? Kleurverloop groen → oranje → rood.
-export function PriceRange({ pr }) {
-  const span = Math.max(0.001, pr.hi - pr.lo);
-  const at = (p) => ((p - pr.lo) / span) * 100;
-  const save = pr.now ? pr.now.price - pr.min.price : null;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="mute" style={{ fontSize: 12 }}>Laagste beursprijs om {hh(pr.min.hour)}:00{pr.min.tomorrow ? " morgen" : ""}, tegen nu</span>
-          <span className="num" style={{ fontSize: 30, fontWeight: 600, lineHeight: 1, letterSpacing: "-.04em", color: save > 0.005 ? "var(--good)" : "var(--mute)" }}>
-            {save == null ? "–" : save > 0.005 ? `−${euro(save)}` : "nu al goedkoop"}
-          </span>
-        </span>
-        <span className="mute" style={{ fontSize: 12, textAlign: "right" }}>per kWh</span>
-      </div>
-      <div style={{ position: "relative", height: 16, marginTop: 14 }}>
-        <div style={{ position: "absolute", inset: 0, borderRadius: 8, background: "linear-gradient(90deg, var(--good), var(--sunf) 55%, var(--bad))", opacity: 0.9 }} />
-        {[["min", pr.min.price, "var(--good)"], ["max", pr.max.price, "var(--bad)"]].map(([k, p, c]) => (
-          <div key={k} style={{ position: "absolute", left: `${at(p)}%`, top: -3, bottom: -3, width: 3, marginLeft: -1.5, borderRadius: 2, background: "var(--card)", boxShadow: `0 0 0 1px ${c}` }} />
-        ))}
-        {pr.now && (
-          <div style={{ position: "absolute", left: `${at(pr.now.price)}%`, top: "50%", transform: "translate(-50%,-50%)" }}>
-            <div className="num" style={{ position: "absolute", bottom: 20, left: "50%", transform: "translateX(-50%)", fontSize: 11, fontWeight: 600, whiteSpace: "nowrap", padding: "2px 6px", borderRadius: 6, background: "var(--ink)", color: "var(--bg)" }}>nu {euro(pr.now.price)}</div>
-            <div style={{ width: 24, height: 24, borderRadius: 12, background: "var(--card)", border: "4px solid var(--ink)", boxShadow: "0 2px 8px rgba(0,0,0,.25)" }} />
-          </div>
-        )}
-      </div>
-      <div className="num mute" style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
-        <span style={{ color: "var(--good)" }}>{euro(pr.lo)}</span>
-        <span style={{ color: "var(--bad)" }}>{euro(pr.hi)}</span>
-      </div>
-    </div>
-  );
+// Maatlijn over een staafgrafiek: één stippellijn op een rond getal, zodat de hoogte iets zegt.
+// max = waarde bovenaan de grafiek; onder = pixels onder de nullijn (uurlabels e.d.).
+export function mooi(max) {
+  const p = 10 ** Math.floor(Math.log10(max * 0.92));
+  return [5, 2, 1].map((x) => x * p).find((x) => x <= max * 0.92) ?? p;
+}
+export function Maatlijn({ max, eenheid, onder = 0, fmt }) {
+  if (!(max > 0)) return null;
+  const v = mooi(max), f = v / max;
+  const tekst = fmt ? fmt(v) : `${v.toLocaleString("nl-NL")} ${eenheid}`;
+  return <span className="mt-lijn" aria-hidden="true" style={{ bottom: `calc(${onder}px + (100% - ${onder}px) * ${f.toFixed(4)})` }}><em>{tekst}</em></span>;
 }
 
 // Deel van de stroom in je huis die van de zon komt, als gestapelde balk.
