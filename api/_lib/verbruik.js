@@ -26,13 +26,27 @@ export const mediaan = (a) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+// Uren waarin Home Assistant stilstond: de tellers bewogen niet (0 af en 0 terug kan niet in een bewoond huis)
+// of het vermogen was een uur lang exact gelijk. Het uur ervoor is dan maar half gemeten, en in het uur erna
+// komt alles wat de meter intussen telde in één keer binnen. Dat laatste geldt ook na uren zonder enige meting.
+export function stilleUren(uren) {
+  const by = new Map(uren.map((u) => [u.t, u])), uit = new Set();
+  const eerste = Math.min(...uren.filter((u) => u.imp != null).map((u) => u.t));
+  for (const u of uren) {
+    if ((u.imp === 0 && u.exp === 0) || (u.netW != null && u.netW === u.netMax)) [-1, 0, 1].forEach((k) => uit.add(u.t + k * HOUR));
+    if (u.imp != null && u.t > eerste && by.get(u.t - HOUR)?.imp == null) uit.add(u.t);
+  }
+  return uit;
+}
+
 // uren: [{ t, imp, exp, zonW, netW, netMax, autoW, socMin, socMax, gas, laadW }], ontbrekend = null.
 // Geeft [{ t, date, hour, huis, auto, autoQ, zon, imp, exp, gas }]; uren zonder sluitende meting vallen weg.
 export function splits(uren, sessions = []) {
-  const rows = [];
+  const rows = [], stil = stilleUren(uren);
   for (const u of [...uren].sort((a, b) => a.t - b.t)) {
+    if (stil.has(u.t)) continue;
     const { date, hour } = nlParts(u.t);
-    const zon = u.zonW != null ? Math.max(0, u.zonW) / 1000 : hour >= 22 || hour < 5 ? 0 : null;
+    const zon = hour >= 22 || hour < 5 ? 0 : u.zonW != null ? Math.max(0, u.zonW) / 1000 : null; // 's nachts nooit zon, ook niet als de waarde bleef hangen
     const net = u.netW != null ? u.netW / 1000 : null;
     const imp = u.imp ?? (net == null ? null : Math.max(0, net));
     const exp = u.imp != null ? u.exp ?? 0 : net == null ? null : Math.max(0, -net);

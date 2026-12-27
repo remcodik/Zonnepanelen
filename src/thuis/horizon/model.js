@@ -86,7 +86,7 @@ export function buildDay(d, ctx, log, offset, now) {
     if (som > 0.05) schaal = clamp(dagKwh / som, 0, 6);
   }
 
-  const lg = offset === 0 && log?.mode === "live" && nlDate(log.start) === today ? log : null;
+  const lg = offset === 0 && log?.mode === "live" && nlDate(log.start) === today && log.net?.some((v) => v != null) ? log : null;
   const mZon = gemeten(lg?.zon, lg?.step), mNet = gemeten(lg?.net, lg?.step), mAuto = gemeten(lg?.auto, lg?.step);
   // Huisprofiel op maat: verhouding tussen wat vandaag gemeten is en het standaardverloop.
   let hs = 1;
@@ -109,28 +109,29 @@ export function buildDay(d, ctx, log, offset, now) {
   const plan = (t) => laad.find((s) => t >= s.van && t < s.tot)?.p ?? 0;
 
   const pv = new Float32Array(N + 1), hu = new Float32Array(N + 1), car = new Float32Array(N + 1);
-  // Pi weg en van dit moment is niets gemeten: dan ook geen geschat verloop tekenen.
-  const niets = (i) => Boolean(d.stil) && !echt[i];
   const echt = new Uint8Array(N + 1); // 1 = zon en net zijn op dat moment gemeten
+  const gat = new Uint8Array(N + 1); // 1 = toen is niets gemeten (Pi weg of stil): leeg laten, niet schatten
   for (let i = 0; i <= N; i++) {
     const t = i * STAP, past = nu != null && t < nu;
     pv[i] = verwacht(t) * (past ? schaal : 1);
     hu[i] = interp(PROFIEL, t) * hs;
     car[i] = past ? 0 : plan(t);
     if (past && lg) {
-      const z = mZon(i), n = mNet(i), c = mAuto(i);
+      const n = mNet(i), c = mAuto(i), z = mZon(i) ?? (n != null && alt(t) < -1 ? 0 : null); // in het donker meldt de omvormer soms niets
       if (z != null) pv[i] = z;
       if (c != null) car[i] = c;
       if (z != null && n != null) { hu[i] = Math.max(0, z + n - (c ?? 0)); echt[i] = 1; }
     }
-    if (past && niets(i)) hu[i] = 0;
+    // De statistiek loopt een paar minuten achter: het laatste stukje is wat er nu gemeten wordt.
+    if (past && lg && !echt[i] && !d.stil && nu - t < 0.35 && e.net != null) { pv[i] = Math.max(0, e.zon ?? 0) / 1000; hu[i] = Math.max(0, e.huis ?? 0) / 1000; car[i] = Math.max(0, e.auto ?? 0) / 1000; echt[i] = 1; }
+    if (past && !echt[i] && (lg || d.stil)) { gat[i] = 1; pv[i] = d.stil && !lg ? pv[i] : 0; hu[i] = 0; car[i] = 0; }
   }
   const lees = (a, t) => { const x = clamp(t / STAP, 0, N), i = Math.floor(x); return a[i] + ((a[i + 1] ?? a[i]) - a[i]) * (x - i); };
 
   const isNu = (t) => nu != null && Math.abs(t - nu) < 0.02;
   const at = (t) => {
     if (isNu(t)) return { pv: Math.max(0, e.zon ?? 0) / 1000, hu: Math.max(0, e.huis ?? 0) / 1000, car: Math.max(0, e.auto ?? 0) / 1000, kind: live ? "live" : "voorbeeld" };
-    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (echt[clamp(Math.floor(t / STAP), 0, N)] ? "gemeten" : niets(clamp(Math.floor(t / STAP), 0, N)) ? "niets" : "geschat") : "verwacht" };
+    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (echt[clamp(Math.floor(t / STAP), 0, N)] ? "gemeten" : gat[clamp(Math.floor(t / STAP), 0, N)] ? "niets" : "geschat") : "verwacht" };
   };
 
   // Bewolking voor de luchtkleur: verwachte instraling tegenover een heldere dag.
@@ -142,7 +143,7 @@ export function buildDay(d, ctx, log, offset, now) {
   const autoPlek = plekAuto(d, lg);
   // Aantal lampen dat nu brandt (echt of voorbeeld); voor de ramen van het huisje.
   const lampenAan = Array.isArray(d.lamps) ? d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0) : null;
-  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, autoPlek, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, gat, at, autoPlek, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
 }
 export { STAP, N };
 
