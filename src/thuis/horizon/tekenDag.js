@@ -44,12 +44,12 @@ export function tekenDag(g, L, D, t, f, ts) {
   // Heuvels: gemeten is vol, geschat iets lichter, na nu het lichtst (verwacht)
   const split = D.nu ?? 0, delen = [];
   for (let i = 0; i * STAP < split; i++) {
-    const m = D.echt[i] ? 1 : 0.7, van = i * STAP, tot = Math.min(split, van + STAP), v = delen.at(-1);
+    const m = D.echt[i] ? 1 : D.gat[i] && !D.pv[i] ? 0 : 0.7, van = i * STAP, tot = Math.min(split, van + STAP), v = delen.at(-1);
     if (v?.[2] === m) v[1] = tot; else delen.push([van, tot, m]);
   }
   delen.push([split, 24, 0.45]);
   const vlak = (top, bot, c, o) => delen.forEach(([q0, q1, m]) => {
-    if (q1 - q0 < 0.01) return;
+    if (q1 - q0 < 0.01 || !m) return;
     const i0 = Math.floor(q0 / STAP), i1 = Math.min(N, Math.ceil(q1 / STAP));
     g.save(); g.beginPath(); g.rect(X(q0), 0, X(q1) - X(q0), H); g.clip();
     g.beginPath();
@@ -60,6 +60,18 @@ export function tekenDag(g, L, D, t, f, ts) {
   vlak((i) => hy - u(D.pv[i]), () => hy, ZON, 0.92);
   vlak(() => hy, (i) => hy + u(D.hu[i]), HUIS, 0.9);
   if (D.car.some((v) => v > 0.05)) vlak((i) => hy + u(D.hu[i]), (i) => hy + u(D.hu[i] + D.car[i]), AUTO, 0.95);
+
+  // Niet gemeten overdag of 's avonds: een gat, met erbij waarom
+  g.font = `500 12px ${FONT}`; g.textAlign = "center";
+  const gaten = [];
+  for (let i = 0; i * STAP < split; i++) if (D.gat[i]) { if (gaten.at(-1)?.[1] === i) gaten.at(-1)[1] = i + 1; else gaten.push([i, i + 1]); }
+  gaten.filter(([a, z]) => (z - a) * STAP >= 0.4).forEach(([a, z]) => {
+    const x0 = X(a * STAP), x1 = X(Math.min(split, z * STAP));
+    g.save(); g.beginPath(); g.rect(x0, hy, x1 - x0, 12); g.clip(); g.strokeStyle = "rgba(226,232,250,.3)"; g.lineWidth = 1;
+    for (let q = x0 - 12; q < x1; q += 6) { g.beginPath(); g.moveTo(q, hy + 12); g.lineTo(q + 12, hy); g.stroke(); }
+    g.restore();
+    if (x1 - x0 > 30) { g.fillStyle = "rgba(226,232,250,.82)"; g.fillText("geen meting", clamp((x0 + x1) / 2, 40, W - 40), hy + 27); }
+  });
 
   // Licht valt op het dak, stroom zakt het huis in
   const x = X(t), use = f.hu + f.car;
