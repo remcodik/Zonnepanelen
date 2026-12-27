@@ -7,6 +7,16 @@ const BTW = 1.21;
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const daysIn = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
 
+// Wat het einde van salderen per jaar kost: { laag, hoog } in euro's, of null zonder tarief vanaf 2027.
+// Terugleverkosten betaal je met en zonder salderen, dus die vallen weg.
+export function saldeerKosten(data) {
+  const s = data?.saldeer, t = data?.tariff2027;
+  if (!s || !(t?.from >= SALDERING_END) || t.stroom == null || t.terug == null) return null;
+  const heel = s.gemeten >= s.dagen - 5; // (bijna) alles gemeten: geen schatting meer
+  const rond = (kwh) => { const stap = heel ? 10 : 50; return Math.round((kwh * (t.stroom - t.terug)) / stap) * stap; };
+  return { laag: rond(s.laag), hoog: rond(s.hoog), heel, gemeten: s.gemeten, dagen: s.dagen, perKwh: t.stroom - t.terug };
+}
+
 // scenario "met" = zoals nu (saldering, tarieven en belasting van die maand)
 // scenario "zonder" = hetzelfde jaar alsof saldering al gestopt is (tarieven en belasting 2027)
 export function compare(data, { scenario = "met", opslag = 0.02 } = {}) {

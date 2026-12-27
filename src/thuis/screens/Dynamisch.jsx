@@ -1,6 +1,5 @@
 // Kaart "Vast of dynamisch?" onder Inzicht > Prijzen. Schaduwberekening per maand.
-import { useEffect, useMemo, useState } from "react";
-import { getJson } from "../api.js";
+import { useMemo, useState } from "react";
 import { compare } from "../dynamisch.js";
 import { euro, nf } from "../format.js";
 import { P, Icon } from "../icons.jsx";
@@ -47,14 +46,9 @@ function MonthBars({ rows, height = 130 }) {
   );
 }
 
-export default function Dynamisch() {
-  const [data, setData] = useState(null);
-  const [err, setErr] = useState(null);
+export default function Dynamisch({ data, err }) {
   const [scenario, setScenario] = useState("zonder");
   const [opslag, setOpslag] = useState(0.02);
-  useEffect(() => {
-    getJson("/api/thuis/dynamisch").then(setData, (e) => setErr(e.message));
-  }, []);
   const c = useMemo(() => compare(data, { scenario, opslag }), [data, scenario, opslag]);
 
   const leeg = err ? `Lukt nu niet: ${err}` : !data ? "Wordt berekend…" : !c ? "Nog geen maanden met verbruik en prijzen" : null;

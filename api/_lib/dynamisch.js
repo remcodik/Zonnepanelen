@@ -135,6 +135,30 @@ export function sunSplit(all, list, imp, solarWhByDate) {
   });
 }
 
+// --- Einde salderen -----------------------------------------------------------
+// Hoeveel kWh je over een heel jaar wegstreept (het kleinste van afname en teruglevering). Alleen dat deel
+// verliest waarde als salderen stopt; wat je meer teruglevert dan afneemt, kreeg al de vergoeding.
+// meter: Map uur -> { imp, exp }. Ontbrekende uren zijn geschat (demoHours). Hoeveel het huis en de auto dan
+// vragen is onzeker, dus daar komt een bereik uit: huis ± 25%, auto ± 50% zolang er geen echte laadsessies zijn.
+export function saldeerJaar(end, meter, solarWhByDate, sessions, echteSessies, dagen = 365) {
+  const start = end - dagen * 24 * HOUR;
+  const ev = evPerHour(sessions);
+  const auto = echteSessies ? [1] : [0.5, 1.5];
+  const cases = [0.75, 1.25].flatMap((h) => auto.map((a) => ({ h, a, imp: 0, exp: 0 })));
+  let uren = 0;
+  for (const u of demoHours(start, end, solarWhByDate, ev)) {
+    const m = meter.get(u.t);
+    if (m) uren += 1;
+    for (const c of cases) {
+      const net = u.huis * c.h + (ev.get(u.t) || 0) * c.a - u.zon;
+      c.imp += m ? m.imp : Math.max(0, net);
+      c.exp += m ? m.exp : Math.max(0, -net);
+    }
+  }
+  const kwh = cases.map((c) => Math.round(Math.min(c.imp, c.exp)));
+  return { laag: Math.min(...kwh), hoog: Math.max(...kwh), gemeten: Math.floor(uren / 24), dagen };
+}
+
 // --- Optellen per maand ------------------------------------------------------
 export function monthSums(ym, hours, epex, tariffs) {
   const m = { month: ym, hours: 0, imp: 0, exp: 0, impEpex: 0, expEpex: 0, fixImp: 0, fixExpS: 0, fixExpT: 0, fixKost: 0, noTariff: 0, eb: ebFor(Number(ym.slice(0, 4))) };
