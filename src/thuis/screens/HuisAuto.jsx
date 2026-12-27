@@ -1,4 +1,4 @@
-// Inzicht > Verbruik, bovenaan: wat het huis gebruikt, los van de auto, en waar dat in zit.
+// Inzicht > Stroom, bovenaan: wat het huis gebruikt, los van de auto, en waar dat in zit.
 // Op de auto valt niet te besparen (wordt vergoed), dus staaf, conclusie en kosten gaan over het huis.
 // Elke staaf is gesplitst in wat altijd aan staat en de rest: het eerste is waar blijvend besparen zit.
 import { useMemo, useState } from "react";

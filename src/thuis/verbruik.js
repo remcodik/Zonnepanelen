@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { getJson } from "./api.js";
 import { demoHours } from "../../api/_lib/dynamisch.js";
-import { splits, samenvatting, mediaan } from "../../api/_lib/verbruik.js";
+import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
-import { addDays, nlDate } from "./format.js";
+import { addDays, nlDate, nlHour } from "./format.js";
 
 const HOUR = 3600000, DAG = 86400000;
+
+const GASUUR = [0.3, 0.3, 0.3, 0.3, 0.4, 0.9, 2.2, 2.4, 1.6, 1.1, 0.9, 0.8, 0.8, 0.8, 0.8, 0.9, 1.1, 1.6, 1.8, 1.5, 1.3, 1.1, 0.6, 0.4]; // alleen voor het voorbeeld
 
 // ---- Voorbeeld: een vast patroon van 14 maanden, met de echte zonopbrengst per dag ----
 let bewaard = null;
@@ -32,10 +34,11 @@ export function voorbeeld(days, now = Date.now()) {
     const huis = u.huis * f + rnd() * 0.05, auto = ev.get(u.t) || 0, net = huis + auto - u.zon, d = nlDate(u.t);
     temp[d] ??= Math.round((10.5 - 7.5 * Math.cos((2 * Math.PI * (new Date(u.t).getUTCMonth() + new Date(u.t).getUTCDate() / 30 - 0.7)) / 12) + rnd() * 6 - 3) * 10) / 10;
     const warm = Math.max(0, 16 - temp[d]) * 0.4 + 0.5;
-    return { t: u.t, imp: Math.max(0, net), exp: Math.max(0, -net), zonW: u.zon * 1000, netMax: net * 1000 + (auto ? 11000 - auto * 1000 : 300), gas: (warm / 24) * (0.7 + (temp[`${d}g`] ??= rnd() * 0.6)) };
+    return { t: u.t, imp: Math.max(0, net), exp: Math.max(0, -net), zonW: u.zon * 1000, netMax: net * 1000 + (auto ? 11000 - auto * 1000 : 300), gas: (warm / 24) * GASUUR[nlHour(u.t)] * (0.7 + (temp[`${d}g`] ??= rnd() * 0.6)) };
   });
   const s = samenvatting(splits(rows), now);
-  const data = { mode: "demo", ...s, dagen: s.dagen.map((d) => ({ ...d, temp: temp[d.date] })) };
+  const gas = gasOverzicht(rows, now), metTemp = (d) => ({ ...d, temp: temp[d.date] });
+  const data = { mode: "demo", ...s, dagen: s.dagen.map(metTemp), gas: { ...gas, dagen: gas.dagen.map(metTemp) } };
   bewaard = { sleutel, data };
   return data;
 }
@@ -128,3 +131,21 @@ export function besparing(tariffs) {
   const v = nlDate(), t = tariffFor(tariffs, v < SALDERING_END ? SALDERING_END : v);
   return t?.stroom ?? null;
 }
+
+// ---- Gas ----
+// Rechte lijn door de stookdagen (onder 15 °C): m³ per graad.
+export function stooklijn(pts) {
+  const k = pts.filter((p) => p.t < 15), n = k.length;
+  if (n < 8) return null;
+  const mt = som(k, (p) => p.t) / n, mg = som(k, (p) => p.g) / n, noem = som(k, (p) => (p.t - mt) ** 2);
+  if (noem < 10) return null; // te weinig verschil in temperatuur
+  const a = som(k, (p) => (p.t - mt) * (p.g - mg)) / noem;
+  return a < 0 ? { a, b: mg - a * mt } : null;
+}
+
+// Gas dat bij de buitentemperatuur van die dag hoort, volgens je eigen stookdagen. Null als dat niet te zeggen is.
+export const gasBijWeer = (l, d) => (l && d.temp != null && d.temp < 15 ? Math.max(0, l.a * d.temp + l.b) : null);
+export const gasKosten = (list, tariffs) => {
+  const k = list.map((d) => { const p = tariffFor(tariffs, d.date)?.gas; return p == null ? null : d.m3 * p; });
+  return !k.length || k.some((x) => x == null) ? null : k.reduce((a, b) => a + b, 0);
+};

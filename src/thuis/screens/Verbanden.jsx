@@ -1,5 +1,5 @@
-// Inzicht > Verbanden: zon tegen verbruik, gas tegen buitentemperatuur, laden op zon en
-// kosten per maand. Elke kaart rekent met eigen metingen zodra er genoeg zijn; tot dan een voorbeeld,
+// Inzicht > Verbanden: zon tegen verbruik, laden op zon en kosten per maand (gas tegen buitentemperatuur staat bij Gas).
+// Elke kaart rekent met eigen metingen zodra er genoeg zijn; tot dan een voorbeeld,
 // en dat staat erbij.
 import { useMemo } from "react";
 import { BeforeAfter, mooi } from "../viz.jsx";
@@ -51,38 +51,6 @@ function ZonVerbruik({ v, vb }) {
       <div className="mute vb-as"><span>0 uur</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
       <div className="legend"><span><i style={{ background: "var(--sunf)" }} />zon</span><span><i style={{ background: "var(--grid)" }} />huis</span><span><i style={{ background: "var(--car)", opacity: 0.6 }} />auto</span></div>
       <BeforeAfter a={pct(huisZon, zon)} b={pct(eigen, zon)} la="alleen huis" lb="met auto" />
-    </Blok>
-  );
-}
-
-// Rechte lijn door de stookdagen (onder 15 °C): m³ per graad.
-export function stooklijn(pts) {
-  const k = pts.filter((p) => p.t < 15), n = k.length;
-  if (n < 8) return null;
-  const mt = som(k, (p) => p.t) / n, mg = som(k, (p) => p.g) / n, noem = som(k, (p) => (p.t - mt) ** 2);
-  if (noem < 10) return null; // te weinig verschil in temperatuur
-  const a = som(k, (p) => (p.t - mt) * (p.g - mg)) / noem;
-  return a < 0 ? { a, b: mg - a * mt } : null;
-}
-
-function Gas({ v, vb }) {
-  const punten = (y) => vol(y).filter((d) => d.gas != null && d.temp != null).slice(-180).map((d) => ({ t: d.temp, g: d.gas, date: d.date }));
-  const [x, echt] = kies(v, vb, (y) => stooklijn(punten(y)));
-  const pts = punten(x), l = stooklijn(pts);
-  const t0 = Math.min(0, ...pts.map((p) => p.t)) - 1, t1 = Math.max(15, ...pts.map((p) => p.t)) + 1, gm = Math.max(1, ...pts.map((p) => p.g)) * 1.08;
-  const X = (t) => (28 + ((t - t0) / (t1 - t0)) * 286).toFixed(1), Y = (g) => (150 - (Math.max(0, g) / gm) * 140).toFixed(1);
-  const tNul = l ? Math.min(t1, -l.b / l.a) : t1;
-  return (
-    <Blok titel="Gas en buitentemperatuur" kop={l ? `Elke graad kouder kost ${nf(-l.a, 2)} m³ gas per dag` : "Nog geen verband te zien"} wat="Elke stip is een dag: omhoog is meer gas (m³), naar rechts is warmer." echt={echt} nodig="Eigen cijfers na ongeveer 8 stookdagen met verschil in temperatuur." uitleg={<>Gas komt uit je slimme meter, de temperatuur van Open-Meteo. Daalt de lijn over de maanden, dan stook je zuiniger, los van het weer.</>}>
-      <svg width="100%" viewBox="0 0 318 172" role="img" aria-label="Gas per dag tegen buitentemperatuur">
-        <path d="M28 150 H316 M28 8 V150" fill="none" style={{ stroke: "var(--line)" }} />
-        {pts.map((p) => <circle key={p.date} cx={X(p.t)} cy={Y(p.g)} r="4" style={{ fill: "var(--gas)" }} opacity=".7"><title>{`${p.date}: ${nf(p.t, 1)} °C, ${nf(p.g, 1)} m³`}</title></circle>)}
-        {l && <path d={`M${X(t0)} ${Y(l.a * t0 + l.b)} L${X(tNul)} ${Y(l.a * tNul + l.b)}`} fill="none" style={{ stroke: "var(--ink)" }} strokeWidth="2" strokeDasharray="5 4" />}
-        <g fontSize="11" style={{ fill: "var(--mute)" }}>
-          <text x="24" y="16" textAnchor="end">{nf(gm)}</text><text x="24" y="153" textAnchor="end">0</text>
-          <text x="28" y="167">{nf(t0)} °C</text><text x="316" y="167" textAnchor="end">{nf(t1)} °C</text>
-        </g>
-      </svg>
     </Blok>
   );
 }
@@ -150,7 +118,6 @@ export default function Verbanden({ d, vb }) {
     <>
       <ZonVerbruik v={v} vb={maak} />
       <LadenOpZon v={v} vb={maak} />
-      <Gas v={v} vb={maak} />
       <Kosten v={v} vb={maak} tariffs={tariffs} />
     </>
   );

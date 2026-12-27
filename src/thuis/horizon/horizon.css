@@ -285,6 +285,8 @@
 .va-staven i.huis{background:var(--grid);opacity:.55}
 .va-staven i.auto{background:var(--car);opacity:.55}
 .va-staven i.auto+i,.va-staven i.huis+i.vast{border-radius:0}
+.gas-staven{--grid:var(--gas)}
+.gas-staven .va-staven i.huis{opacity:.7}
 .va-staven i.vast{background:var(--vast);opacity:.6}
 .va-staven button>span{position:relative}
 .va-staven s{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;border-radius:1px;background:var(--ink);opacity:.75}
