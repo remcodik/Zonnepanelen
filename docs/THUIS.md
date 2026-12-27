@@ -280,3 +280,9 @@ Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. 
   met de 5 minuten ervoor en erna, uit de losse meetwaarden (HA-historie). De proef loopt tot Remco tikt dat het apparaat terug is; de uitkomst
   komt 6 minuten later. Onder 2,5 x de schommeling van het huis zegt de app "te klein om te zien" en noemt de grens. Geen kosten per dag of jaar:
   een koelkast slaat zelf aan en af. Vanaf 2 minuten; meerdere proeven met dezelfde naam geven samen de middelste (`perProef`).
+
+## Tv aanzetten (27 dec)
+De Samsung-koppeling kan een tv alleen uitzetten. Aanzetten lukt pas met een automatisering in Home Assistant met de trigger
+"Apparaat is verzocht om in te schakelen" (`samsungtv.turn_on`) en een actie die de tv wekt, zoals een Wake on LAN-pakket.
+Zonder die automatisering antwoordt HA met status 400. De app zegt dan dat de wek-automatisering ontbreekt; Film en eigen knoppen
+voeren hun andere stappen gewoon uit.

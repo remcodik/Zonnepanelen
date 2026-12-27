@@ -15,7 +15,7 @@ export function haConfigured() {
 export async function haFetch(path, init = {}) {
   const r = await haRequest(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
   if (r.status === 401) throw new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)');
-  if (!r.ok) throw new HttpError(502, `Home Assistant gaf status ${r.status}`);
+  if (!r.ok) throw Object.assign(new HttpError(502, `Home Assistant gaf status ${r.status}`), { haStatus: r.status });
   try {
     return JSON.parse(r.buf.toString('utf8'));
   } catch {
@@ -148,7 +148,13 @@ export async function callService(domain, service, entityIds, data = {}) {
     clean.variables = { wacht_s: v };
   }
   const map = await getMap();
-  return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
+  try {
+    return await haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
+  } catch (e) {
+    // HA geeft 400 als de Samsung-koppeling geen "aanzetten" kent: die heeft een automatisering nodig (docs/THUIS.md).
+    if (domain === 'media_player' && service === 'turn_on' && e.haStatus === 400) throw new HttpError(502, 'Home Assistant kan de tv nog niet aanzetten: de wek-automatisering ontbreekt');
+    throw e;
+  }
 }
 
 // Uurstatistieken (long-term statistics) via de HA-websocket: één aanroep geeft
