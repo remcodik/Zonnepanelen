@@ -261,7 +261,7 @@ Inzicht > Gas (`#inzicht/gas`). De gasmeter hangt achter de slimme meter en komt
 `gasOverzicht` (`api/_lib/verbruik.js`) telt per dag, los van zon en net: valt de Envoy weg, dan telt gas gewoon door.
 Euro = m³ x `gas`-tarief van die dag, zonder vaste kosten. Het streepje "normaal bij dit weer" komt uit een rechte lijn door
 de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. Verwarming en warm water zijn niet los te meten.
-Na een storing van de Pi valt het gemiste gas in het eerste uur daarna; de dag klopt dan, het uur niet.
+Na een storing van de Pi klopt het dagtotaal nog (de teller liep door); de uren zelf staan op "niet gemeten".
 
 ## Herinneringen op Dag (24 dec)
 

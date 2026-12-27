@@ -21,7 +21,8 @@ export default async function verbruik(req, res) {
     const temp = await dagTemperaturen(place).catch(() => ({}));
     const s = samenvatting(splits(uren, sessions || []), now);
     const gas = gasOverzicht(uren, now), metTemp = (d) => ({ ...d, temp: temp[d.date] ?? null });
-    return res.status(200).json({ mode: 'live', ...s, dagen: s.dagen.map(metTemp), gas: gas && { ...gas, dagen: gas.dagen.map(metTemp) } });
+    const m3 = Object.fromEntries((gas?.dagen || []).map((d) => [d.date, d.m3])); // dagtotaal ook na een storing
+    return res.status(200).json({ mode: 'live', ...s, dagen: s.dagen.map((d) => metTemp({ ...d, gas: m3[d.date] ?? null })), gas: gas && { ...gas, dagen: gas.dagen.map(metTemp) } });
   } catch (err) {
     return sendError(res, err);
   }

@@ -191,23 +191,24 @@ export function profiel(rows) {
 
 const DAG = 86400000;
 
-// Gas staat los van zon en net: een uur zonder zonmeting telt hier gewoon mee.
+// Gas staat los van zon en net: een uur zonder zonmeting telt hier gewoon mee. Stond Home Assistant stil, dan klopt
+// het dagtotaal (de teller liep door), maar niet het uur: die uren vallen weg bij `uren` en `profiel`.
 // uren: ruwe uren van haUren. Geeft { dagen: [{ date, m3, uren, vol }], profiel, uren: [[t, m3]], tot }, of null zonder gasmeting.
 export function gasOverzicht(ruw, now) {
   const rows = ruw.filter((u) => u.gas != null).sort((a, b) => a.t - b.t).map((u) => ({ t: u.t, m3: u.gas, ...nlParts(u.t) }));
   if (!rows.length) return null;
-  const by = new Map();
+  const by = new Map(), stil = stilleUren(ruw), echt = rows.filter((r) => !stil.has(r.t));
   for (const r of rows) {
     const d = by.get(r.date) || { date: r.date, m3: 0, uren: 0 };
     by.set(r.date, { ...d, m3: d.m3 + r.m3, uren: d.uren + 1 });
   }
   const dagen = [...by.values()].map((d) => ({ ...d, m3: r3(d.m3), vol: d.uren >= 23 }));
   const vol = new Set(dagen.filter((d) => d.vol).map((d) => d.date));
-  const basis = rows.filter((r) => r.t >= now - 28 * DAG && vol.has(r.date));
+  const basis = echt.filter((r) => r.t >= now - 28 * DAG && vol.has(r.date));
   return {
     dagen,
     profiel: basis.length ? Array.from({ length: 24 }, (_, h) => { const x = basis.filter((r) => r.hour === h); return x.length ? r3(x.reduce((n, r) => n + r.m3, 0) / x.length) : 0; }) : null,
-    uren: rows.filter((r) => r.t >= now - 15 * DAG).map((r) => [r.t, r.m3]),
+    uren: echt.filter((r) => r.t >= now - 15 * DAG).map((r) => [r.t, r.m3]),
     tot: rows.at(-1).t + HOUR,
   };
 }
