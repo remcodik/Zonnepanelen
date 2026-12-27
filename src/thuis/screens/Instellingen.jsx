@@ -16,6 +16,7 @@ import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
 import { IphoneUitleg } from "./Acties.jsx";
 import HerinneringenUitleg from "./Herinneringen.jsx";
+import { SALDERING_END } from "../../../api/_lib/zonprijs.js";
 import { TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
 import { LaadSetup } from "./Planner.jsx";
@@ -43,6 +44,31 @@ const naarRij = (t) => ({ from: t.from, ...Object.fromEntries(ALLES.map((k) => [
 function vastPerMaand(r) {
   if (VAST.every(([k]) => getal(r[k]) == null)) return null;
   return VAST.slice(0, 4).reduce((a, [k]) => a + (getal(r[k]) || 0), 0) - (getal(r.korting) || 0) / 12;
+}
+
+// Terugleververgoeding min terugleverkosten. null zolang een van de twee leeg of geen getal is.
+function nettoTerug(r) {
+  const terug = getal(r?.terug), kost = getal(r?.kost);
+  return Number.isFinite(terug) && Number.isFinite(kost) ? terug - kost : null;
+}
+
+// Cijfers in het blok "Nu geldig": alle tarieven, met netto direct na de terugleverkosten.
+function nuGeldig(r) {
+  const netto = nettoTerug(r);
+  return FIELDS.flatMap(([k, l]) => [[l, getal(r[k])], ...(k === "kost" && netto != null ? [["Teruglevering netto", netto]] : [])]);
+}
+
+// Wat een teruggeleverde kWh onder de streep oplevert. Tot 2027 geldt dat alleen voor wat je
+// meer teruglevert dan je afneemt; de rest wordt gesaldeerd tegen het stroomtarief.
+function NettoTerug({ r }) {
+  const netto = nettoTerug(r), stroom = getal(r.stroom);
+  if (netto == null) return null;
+  return (
+    <div className="note">
+      Teruglevering netto: <b className="num">{euro(netto, 3)}</b> per kWh (vergoeding min kosten).
+      {r.from < SALDERING_END && Number.isFinite(stroom) && <> Tot 2027 geldt dit alleen voor wat je meer teruglevert dan je afneemt. De rest saldeer je en is <b className="num">{euro(stroom - getal(r.kost), 3)}</b> waard.</>}
+    </div>
+  );
 }
 
 // Voorstel uit een link: #instellingen/tarieven/<base64url van [{from, stroom, ...}]>. Alleen getallen komen
@@ -115,10 +141,10 @@ function Tarieven({ d, go }) {
         <span className="mute" style={{ fontSize: 12 }}>{voorstel ? "Straks geldig, na opslaan" : "Nu geldig"}</span>
         {activeIdx != null ? (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(96px,1fr))", gap: 10, marginTop: 6, alignItems: "end" }}>
-            {FIELDS.map(([k, l]) => (
-              <div key={k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {nuGeldig(rows[activeIdx]).map(([l, v]) => (
+              <div key={l} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <span className="mute" style={{ fontSize: 11 }}>{l}</span>
-                <b className="num" style={{ fontSize: 16 }}>{rows[activeIdx][k] === "" ? "–" : euro(Number(String(rows[activeIdx][k]).replace(",", ".")), 3)}</b>
+                <b className="num" style={{ fontSize: 16 }}>{euro(v, 3)}</b>
               </div>
             ))}
           </div>
@@ -146,6 +172,7 @@ function Tarieven({ d, go }) {
                 </label>
               ))}
             </div>
+            <NettoTerug r={r} />
             <details>
               <summary className="mute" style={{ fontSize: 14, minHeight: 32, cursor: "pointer" }}>Vaste kosten{vastPerMaand(r) != null ? `: ${euro(vastPerMaand(r))} per maand` : " invullen"}</summary>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8, alignItems: "end" }}>
@@ -288,7 +315,7 @@ function Menu({ d, go, auth, theme }) {
       <span className="set-sec">Geld</span>
       <div className="card set-group">
         <Item icon="€" bg="var(--sunf)" title="Tarieven" onClick={() => go("instellingen", "tarieven")}
-          sub={cur ? `Stroom ${euro(cur.stroom, 3)} · terug ${euro(cur.terug, 3)}${cur.kost ? ` min ${euro(cur.kost, 3)}` : ""} · laden ${euro(cur.laad, 2)}` : "Stroom, terug, laden, gas"} />
+          sub={cur ? `Stroom ${euro(cur.stroom, 3)} · terug ${cur.kost && nettoTerug(cur) != null ? `netto ${euro(nettoTerug(cur), 3)}` : euro(cur.terug, 3)} · laden ${euro(cur.laad, 2)}` : "Stroom, terug, laden, gas"} />
       </div>
 
       <span className="set-sec">Huis en werk</span>
