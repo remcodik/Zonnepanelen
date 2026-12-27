@@ -6,6 +6,12 @@ import { monthRange } from './nltime.js';
 
 const HOUR = 3600000;
 
+// Alleen wat al bewaard is, zonder Home Assistant te vragen: Map uur -> { imp, exp }.
+export async function bewaardeUren(months) {
+  const cache = await Promise.all(months.map((ym) => getJson(`meter:${ym}`)));
+  return new Map(cache.flatMap((c) => Object.entries(c?.hours || {}).map(([t, [imp, exp]]) => [Number(t), { imp, exp }])));
+}
+
 // Uren uit HA, per maand in Redis (meter:YYYY-MM). Hele maanden blijven staan.
 export async function haHours(months, now) {
   const cache = await Promise.all(months.map((ym) => getJson(`meter:${ym}`)));

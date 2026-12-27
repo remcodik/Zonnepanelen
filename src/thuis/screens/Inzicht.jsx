@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { solar, prices, salderingDays, solarSeries } from "../derive.js";
 import Bars from "./Bars.jsx";
 import { kwh, euro, hh, dayLabel, nlDate } from "../format.js";
@@ -8,6 +8,8 @@ import { Panelen, ZonWaarde } from "./ZonExtra.jsx";
 import { Jaren, Maanden } from "./ZonJaren.jsx";
 import Zuinig from "./Zuinig.jsx";
 import Dynamisch from "./Dynamisch.jsx";
+import Salderen from "./Salderen.jsx";
+import { getJson } from "../api.js";
 import { useVerbruik } from "../verbruik.js";
 import { DeltaChip, Maatlijn } from "../viz.jsx";
 import Uitklap from "./Uitklap.jsx";
@@ -145,12 +147,17 @@ function JouwPrijs({ tariffs }) {
 }
 
 function Prijzen({ d }) {
+  const [jaar, setJaar] = useState({ data: null, err: null });
+  useEffect(() => {
+    getJson("/api/thuis/dynamisch").then((data) => setJaar({ data, err: null }), (e) => setJaar({ data: null, err: e.message }));
+  }, []);
   const pr = useMemo(() => prices(d), [d.prices]);
   const uur = (h) => `${h.tomorrow ? "morgen" : "vandaag"} ${hh(h.hour)} tot ${hh(h.hour + 1)} uur, ${euro(h.price)}`;
   return (
     <>
+      <Salderen data={jaar.data} />
       <JouwPrijs tariffs={d.settings?.tariffs} />
-      <Dynamisch />
+      <Dynamisch data={jaar.data} err={jaar.err} />
       <Uitklap titel="Beursprijs" sub={pr ? `Ter info${pr.now ? `, nu ${euro(pr.now.price)}` : ""}. Verandert je rekening niet` : "Nog geen prijzen geladen"}>
         {pr && (
           <>

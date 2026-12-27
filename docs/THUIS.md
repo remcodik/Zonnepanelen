@@ -193,6 +193,10 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 - Dynamisch = EPEX (EnergyZero, excl. btw) × 1,21 + opslag + energiebelasting (incl. btw: 2026 € 0,1108, 2027 € 0,1065).
 - "Zoals 2026": saldering per jaar (overschot krijgt alleen terugleververgoeding; bij dynamisch geen belastingteruggave over het overschot).
 - "Vanaf 2027": zelfde uren zonder saldering, vast met het tarief dat op 1-1-2027 geldt (Instellingen), teruglevering dynamisch = uurprijs.
+- Einde salderen (`saldeerJaar`, bovenaan Prijzen): het kleinste van afname en teruglevering over 365 dagen, keer
+  stroomtarief min terugleververgoeding vanaf 2027. Terugleverkosten betaal je met en zonder salderen en vallen dus weg.
+  Gemeten uren tellen echt; de rest is geschat uit de Enphase-dagen, huis ± 25% en auto ± 50% (zonder echte laadsessies),
+  daarom een bereik. Vanaf 360 gemeten dagen staat er één bedrag.
 - Slim laden: net-deel van elke laadsessie in de goedkoopste uren binnen 14 uur na de start (11 kW).
 - Vast telt de terugleverkosten mee over elke teruggeleverde kWh; bij dynamisch zijn die niet meegerekend.
 - Alleen kosten per kWh; vaste kosten, netbeheer en heffingskorting tellen niet mee.

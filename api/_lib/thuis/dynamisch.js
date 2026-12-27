@@ -6,11 +6,11 @@ import { getJson, getDaily, sendError } from '../enphase.js';
 import { requireRead } from '../auth.js';
 import { getSettings } from '../settings.js';
 import { haConfigured } from '../ha.js';
-import { haHours } from '../meter.js';
+import { haHours, bewaardeUren } from '../meter.js';
 import { epexMonth } from '../epex.js';
 import { monthRange, prevMonth, nlParts } from '../nltime.js';
 import { demoSessions } from './sessions.js';
-import { EB, ebFor, tariffFor, evPerHour, shiftSessions, demoHours, monthSums } from '../dynamisch.js';
+import { EB, ebFor, tariffFor, evPerHour, shiftSessions, demoHours, monthSums, saldeerJaar } from '../dynamisch.js';
 
 const HOUR = 3600000;
 const MONTHS = 12;
@@ -33,6 +33,10 @@ export default async function dynamisch(req, res) {
     const sessionSource = stored?.length ? 'import' : 'demo';
     const ev = evPerHour(sessions);
 
+    const daily = await getDaily().catch(() => ({ days: [] }));
+    const solar = Object.fromEntries(daily.days.map((d) => [d.date, d.wh]));
+    const until = Math.floor(now / HOUR) * HOUR;
+
     let source = 'demo', warning = null, perMonth;
     if (haConfigured()) {
       try {
@@ -43,9 +47,6 @@ export default async function dynamisch(req, res) {
       }
     }
     if (!perMonth) {
-      const daily = await getDaily().catch(() => ({ days: [] }));
-      const solar = Object.fromEntries(daily.days.map((d) => [d.date, d.wh]));
-      const until = Math.floor(now / HOUR) * HOUR;
       perMonth = months.map((ym) => {
         const [a, b] = monthRange(ym);
         return demoHours(a, Math.min(b, until), solar, ev);
@@ -66,11 +67,16 @@ export default async function dynamisch(req, res) {
       for (const m of list) Object.assign(m, { evGrid: 0, evEpex: 0, evCheap: 0 }, shifted[m.month] && { evGrid: shifted[m.month].grid, evEpex: shifted[m.month].actual, evCheap: shifted[m.month].cheap });
     }
 
+    // Een jaar terug begint in de maand vóór de eerste. Is HA even weg, dan tellen de bewaarde uren nog mee.
+    const meter = await bewaardeUren([prevMonth(months[0]), ...months]);
+    const saldeer = saldeerJaar(until, meter, solar, sessions, sessionSource === 'import');
+
     res.setHeader('Cache-Control', 'private, max-age=900');
     return res.status(200).json({
       source,
       sessionSource,
       warning,
+      saldeer,
       months: list.filter((m) => m.hours > 0),
       tariffNow: tariffFor(settings.tariffs, nlParts(now).date),
       tariff2027: tariffFor(settings.tariffs, '2027-01-01'),
