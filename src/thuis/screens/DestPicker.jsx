@@ -1,6 +1,6 @@
 // Bestemming kiezen zoals in Google Maps: typ een bedrijfsnaam, kies een suggestie.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { chooseDest, searchPlaces, weekday, HOME } from "../werkweek.js";
+import { chooseDest, searchPlaces, weekday, HOME, homeWakeTime } from "../werkweek.js";
 
 const WD = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 
@@ -50,7 +50,7 @@ export default function DestPicker({ date, week, onClose }) {
           </span>
           <span style={{ display: "flex", flexDirection: "column" }}>
             <b style={{ fontSize: 14, fontWeight: 500 }}>Thuiswerken</b>
-            <span className="mute" style={{ fontSize: 12 }}>Geen rit en geen voorverwarmen, laden op zon, {week.homeWake ? `wekker ${week.homeWake}` : "geen wekker"}</span>
+            <span className="mute" style={{ fontSize: 12 }}>Geen rit en geen voorverwarmen, laden op zon, {week.homeWake ? `wekker ${homeWakeTime(week)}` : "geen wekker"}</span>
           </span>
         </button>
       )}

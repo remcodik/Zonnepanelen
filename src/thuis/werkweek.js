@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { addDays, nlDate } from "./format.js";
 import { getJson, postJson } from "./api.js";
 import { WEEK_DEFAULT, toMin, isWorkday, destFor, dayPlan, weekday, holidayOff } from "../../api/_lib/week.js";
-export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan, HOME, isHomeDay, homeWakeOn, holidayOff } from "../../api/_lib/week.js";
+export { WEEK_DEFAULT, toMin, fromMin, isWorkday, weekday, destFor, dayPlan, HOME, isHomeDay, homeWakeOn, homeWakeTime, holidayOff } from "../../api/_lib/week.js";
 
 const KEY = "thuis:werkweek";
 let cache;

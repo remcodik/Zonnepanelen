@@ -143,8 +143,8 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
 - Feestdagen (`holiday` in `api/_lib/week.js`) tellen als vrij; `week.work` bevat de datums met "Toch werken".
   Goede Vrijdag en Bevrijdingsdag staan er bewust niet in.
 
-Op een thuiswerkdag geldt een vaste tijd (`homeWake`, standaard 07:00, aan/uit en instelbaar bij Werkweek en
-wekker): wel een wekker, geen vertrek, geen routemelding en geen laaddeadline.
+Op een thuiswerkdag gaat de wekker dezelfde speling vóór de begintijd van het werk (07:30 − 30 min = 07:00;
+`homeWake` zet hem aan of uit bij Werkweek en wekker): wel een wekker, geen vertrek, geen routemelding en geen laaddeadline.
 
 ### Staat de wekker echt aan?
 

@@ -1,6 +1,6 @@
 // GET /api/thuis/wake?t=<sleutel>  — wektijd voor de iPhone-opdracht, als platte tekst.
 //   "06:05"  → zet een wekker om 06:05 (eerstvolgende werkdag, binnen 24 uur)
-//              thuiswerkdag: de vaste tijd homeWake
+//              thuiswerkdag: begintijd werk min de speling
 //   "geen"   → morgen geen werkdag (of thuiswerken met de wekker uit), geen wekker
 // &format=route geeft de Google Maps-link van de rit van vandaag, of "geen" (zie todayRoute).
 // &format=json geeft de hele berekening. Werkt ook ingelogd (cookie) zonder sleutel.
@@ -24,7 +24,7 @@ export async function nextWake(now = Date.now()) {
     const date = addDays(today, i);
     if (!isWorkday(week, date)) continue;
     if (isHomeDay(week, date)) {
-      // Thuiswerken: vaste tijd, zonder vertrek en dus ook zonder routemelding.
+      // Thuiswerken: begintijd min de speling, zonder vertrek en dus ook zonder routemelding.
       const hm = homeWakeOn(week, date), ts = hm && nlTs(date, hm);
       if (!hm || ts <= now || ts - now > 24 * 3600000) continue;
       return { wake: hm, date, depart: null, home: true, dest: null, destObj: null };
