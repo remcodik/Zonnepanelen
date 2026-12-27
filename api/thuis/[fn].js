@@ -15,6 +15,7 @@
 //   /api/thuis/leren   verbruik per apparaat afgeleid uit de sprong in woningverbruik
 //   /api/thuis/widget  alle widgetcijfers (ingelogd of ?t=widgetsleutel)
 //   /api/thuis/afval   afvalkalender Lingewaard (volgende ophaaldag)
+//   /api/thuis/agenda  komende afspraken uit Google Agenda (alleen ingelogd)
 //   /api/thuis/knoppen eigen knoppen + welke acties op Nu staan
 //   /api/thuis/dag     vermogen van vandaag per 5 minuten (zon, net, auto) uit Home Assistant
 //   /api/thuis/verbruik verbruik per dag en uur, gesplitst in huis en auto (plus gas)
@@ -40,6 +41,7 @@ import dynamisch from '../_lib/thuis/dynamisch.js';
 import leren from '../_lib/thuis/leren.js';
 import widget, { zonPublic } from '../_lib/thuis/widget.js';
 import afval from '../_lib/thuis/afval.js';
+import agenda from '../_lib/thuis/agenda.js';
 import knoppen from '../_lib/thuis/knoppen.js';
 import dag from '../_lib/thuis/dag.js';
 import verbruik from '../_lib/thuis/verbruik.js';
@@ -67,7 +69,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, knoppen, dag, verbruik, roomba, recepten, herinneringen, beurten, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, agenda, knoppen, dag, verbruik, roomba, recepten, herinneringen, beurten, zon: zonPublic };
 
 // Home Assistant via Funnel kan 25 s nodig hebben om te verbinden.
 export const config = { maxDuration: 60 };

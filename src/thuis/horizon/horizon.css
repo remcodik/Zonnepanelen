@@ -44,6 +44,16 @@
 .hz-kort span{font-size:13px;color:#B4BDDC}
 .hz-kort b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .hz-kort i,.hz-kort em{font-style:normal;font-weight:500;color:#D5DBF0;white-space:nowrap}
+/* Afspraken en taken: samen in één vlak, het duidelijkste blok onder de horizon */
+.hz-dagvak{margin-bottom:10px;padding:4px 14px;border-radius:18px;background:#1C2550;min-width:0}
+.hz-dagvak:empty{display:none}
+.hz-agenda{display:block;width:100%;border:0;background:none;color:#fff;padding:5px 0;text-align:left;font:inherit;cursor:pointer}
+.hz-agenda span{display:flex;align-items:baseline;gap:10px;font-size:17px;line-height:30px}
+.hz-agenda b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hz-agenda i{flex:none;font-style:normal;font-weight:700;font-feature-settings:"tnum";color:#FFC75A}
+.hz-agenda .leeg i{color:#B4BDDC;font-weight:500}
+.hz-agenda small{display:block;font-size:13px;line-height:18px;color:#B4BDDC}
+.hz-agenda+.hz-her{border-top:1px solid #33407A}
 .hz-hierna b i{font-feature-settings:"tnum";color:#FFC75A;font-weight:600}
 .hz-flow{display:grid;grid-template-columns:minmax(92px,auto) minmax(60px,1fr) minmax(112px,auto);margin-top:8px;height:clamp(118px,17vh,150px)}
 .hz-kol{display:flex;flex-direction:column;justify-content:space-between}
@@ -181,6 +191,7 @@
 .ipad-hz .hz-kort{height:122px;gap:24px}
 .ipad-hz .hz-kort button{font-size:17px;line-height:24px}
 .ipad-hz .hz-kort span{font-size:15px}
+.ipad-hz .hz-agenda span{font-size:19px;line-height:32px}
 .ipad-hz .hz-pins{margin:0}
 .ipad-hz .hz-pins .act-tile{font-size:15px;min-height:80px}
 .ipad-hz .hz-punt{height:52px}
@@ -333,15 +344,18 @@
 .va-uitleg[open] summary::after{content:"▴"}
 
 /* Herinneringen op Dag: één regel, uitgeklapt een paneel erboven */
-.hz-her{position:relative;grid-column:1/-1}
-.her-regel{width:100%;height:44px;border:0;background:none;color:#fff;padding:0;display:flex;align-items:center;gap:10px;font-size:14px;text-align:left;cursor:pointer}
-.her-regel span{flex:none;color:#B4BDDC;font-size:13px}
-.her-regel sup{font-size:11px;font-weight:600;margin-left:3px;line-height:0;color:#fff}
+.hz-her{position:relative}
+.her-rij{display:flex;align-items:center}
+.her-vink{flex:none;width:44px;height:46px;margin-left:-10px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.her-vink i{width:24px;height:24px;border-radius:12px;border:2px solid #9FB0FF;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;color:#0B1224}
+.her-vink[aria-checked=true] i{background:#5FE0A0;border-color:#5FE0A0}
+.her-regel{flex:1;min-width:0;height:46px;border:0;background:none;color:#fff;padding:0;display:flex;align-items:center;gap:10px;font-size:17px;text-align:left;cursor:pointer}
 .her-regel b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.her-regel i{flex:none;font-style:normal;color:#B4BDDC}
-.hz-her em{flex:none;font-style:normal;font-size:13px;font-weight:500;color:#D5DBF0;white-space:nowrap}
+.her-vink[aria-checked=true]+.her-regel b{text-decoration:line-through;color:#B4BDDC}
+.her-regel i{flex:none;font-style:normal;font-size:14px;color:#B4BDDC}
+.hz-her em{flex:none;font-style:normal;font-size:14px;font-weight:600;color:#D5DBF0;white-space:nowrap}
 .hz-her em.laat{color:#FFC75A}
-.her-paneel{bottom:100%;padding:6px 14px}
+.her-paneel{left:-14px;right:-14px;bottom:100%;padding:6px 14px}
 .her-paneel{--ink:#fff;--mute:#B4BDDC;--line:#28315C;--grid:#9FB0FF}
 .her-paneel .tk{max-height:min(38dvh,420px);overflow-y:auto;overscroll-behavior:contain}
 .her-rest{min-height:44px;border:0;background:none;padding:0;color:#9FB0FF;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -366,12 +380,20 @@
 .tk-dag[aria-pressed=true]{background:var(--grid);border-color:var(--grid);color:var(--bg)}
 .her-paneel .tk-dag[aria-pressed=true]{color:#10173A}
 .her-paneel p{margin:8px 0;font-size:14px;color:#B4BDDC}
-.ipad-hz .her-regel{font-size:17px}.ipad-hz .her-regel span{font-size:15px}.ipad-hz .hz-her em{font-size:15px}
-.ipad-hz .hz-her,.dwars .hz-her{grid-column:2}
-.ipad-hz .hz-onder:has(.hz-her) .hz-flow,.dwars .hz-onder:has(.hz-her) .hz-flow{grid-row:1/4}
-.ipad-hz .hz-onder:has(.hz-her){row-gap:6px;grid-template-rows:auto auto auto}
-.dwars .her-regel{height:32px}
+.ipad-hz .her-regel{font-size:19px}.ipad-hz .hz-her em{font-size:16px}
+.ipad-hz .hz-dagvak,.dwars .hz-dagvak{grid-column:2;margin:0}
+.ipad-hz .hz-onder:has(.hz-dagvak:not(:empty)) .hz-flow,.dwars .hz-onder:has(.hz-dagvak:not(:empty)) .hz-flow{grid-row:1/4}
+.ipad-hz .hz-onder:has(.hz-dagvak:not(:empty)){row-gap:6px;grid-template-rows:auto auto auto}
+.ipad-hz .hz-onder:has(.hz-agenda+.hz-her) .hz-kort{height:98px}
+.dwars .her-regel,.dwars .her-vink{height:32px}
+.dwars .hz-dagvak{padding:0 12px;margin-bottom:6px}.dwars .hz-agenda{padding:1px 0}.dwars .hz-agenda span{font-size:16px;line-height:26px}.dwars .hz-agenda span:nth-of-type(n+2){display:none}
+@media (max-height:700px) and (orientation:portrait){.hz-dagvak{margin-bottom:6px;padding:0 12px}.hz-agenda{padding:3px 0}.hz-agenda span{font-size:16px;line-height:26px}.hz-agenda span:nth-of-type(n+2){display:none}.her-regel,.her-vink{height:40px}}
 .dwars .her-paneel ul{max-height:52dvh}
+
+/* Ook "nu aan" in beeld op de iPhone: iets compacter, zodat Dag niet hoeft te scrollen */
+@media (orientation:portrait) and (max-width:600px){.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-kort{height:42px}.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-kort em,.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-kort b:nth-of-type(n+2){display:none}.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-flow{height:112px}.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-punt{height:34px}}
+@media (orientation:portrait) and (max-height:700px){.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-mid{min-height:66px}}
+.dwars .hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-kort{display:none}
 
 /* Recepten */
 .rc{display:flex;flex-direction:column;gap:14px;max-width:620px}

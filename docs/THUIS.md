@@ -37,9 +37,10 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Stroomprijs per uur, goedkoopste uren | EPEX via EnergyZero | echt |
 | Zonverwachting per dag en per uur | Open-Meteo, geijkt op eigen opbrengst | echt |
 | Regen komende 2 uur | Buienradar (`/api/rain`) | echt |
+| Agenda, komende 14 dagen | Google Agenda, geheim iCal-adres (`/api/thuis/agenda`) | echt zodra `AGENDA_ICAL_URL` in Vercel staat |
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
-| Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, agenda, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
+| Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
 | Verbruik van het huis en de auto apart (Inzicht > Verbruik) | HA-uurstatistieken (`/api/thuis/verbruik`) | echt met HA; auto geschat uit het vermogen tot de paal of laadsessies gemeten zijn |
 | Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
@@ -113,6 +114,15 @@ elke entity die de app verwacht. De entity-namen in `api/_lib/thuis-config.js` z
 HA een naam niet, kies dan in het scherm de juiste uit de voorgestelde HA-entities. De koppeling
 staat in Redis (`thuis:entitymap`); de app blijft intern de vaste namen gebruiken en vertaalt bij
 lezen (`/api/thuis/state`) en bedienen (`/api/thuis/service`). Koppelen kan alleen ingelogd.
+
+## Google Agenda
+Rechtstreeks via het geheime iCal-adres, alleen lezen, zonder Home Assistant of OAuth.
+1. Google Agenda op de laptop > tandwiel > Instellingen > je agenda > Agenda integreren > "Geheim adres in iCal-indeling".
+2. Vercel (Production): `AGENDA_ICAL_URL`. Meerdere agenda's: adressen met een spatie ertussen. Daarna opnieuw deployen.
+- Het adres is een geheim en komt nooit in een antwoord of foutmelding. Gelekt: in Google op "Resetten" klikken.
+- Zonder `APP_PASSWORD` geeft de route geen afspraken. Cache 10 minuten in Redis (`agenda:v1`).
+- Herhalingen, uitzonderingen en tijdzones: `api/_lib/agenda.js` (bibliotheek `ical.js`). Afgewezen en geannuleerde afspraken vallen weg.
+- Dag toont de eerste twee (kleine of liggende iPhone: één), samen met de eerste taak in één vlak (`.hz-dagvak`); `#nu/agenda` toont twee weken. "Verberg" geldt per titel, op alle toestellen (Redis `agenda:verborgen`).
 
 ## Wekker (iPhone Opdrachten)
 
@@ -296,6 +306,7 @@ voeren hun andere stappen gewoon uit.
 - Inzicht opent op Verbruik. Elke staaf is gesplitst in "altijd aan" (laagste nachtuur van die dag maal de gemeten uren) en de rest. Per uur staat er een streepje op het gemiddelde van dat uur over 28 dagen. "Altijd aan, per nacht" vergelijkt de laatste nacht met de mediaan van de nachten ervoor; binnen 10 W heet dat "zoals normaal". Grafieken staan open, alle tekst zit achter "Uitleg".
 
 ## Nu aan en taken op Dag (27 dec)
+- Het rondje voor de eerste taak op Dag vinkt meteen af. De taak blijft 5 seconden doorgestreept staan; nog een tik zet hem terug. Mislukt het, dan komt hij terug met een melding. Tik op de tekst voor de hele lijst.
 - Onder de wekkerregel op Dag staat wat er nu aanstaat (`aan.js`, `horizon/NuAan.jsx`). Niets aan = geen regel. Bronnen, in volgorde: Home Assistant (auto, tv, Roomba, en zodra gekoppeld Home Connect en meetstekkers, herkend aan de naam), daarna genoteerde beurten. Altijd-aan-apparaten staan er niet bij. Home Connect wordt herkend aan de mogelijke standen (`run`, `delayedstart`) en de naam van het apparaat, want HA vertaalt de entity-namen; alleen `run` telt als aan. Geeft de kookplaat geen stand door, dan telt zijn aan/uit-schakelaar (het kinderslot niet).
 - "Wat staat er aan?" verschijnt als het huis zonder auto minstens 1000 W boven normaal zit (normaal = 20e percentiel van vandaag, of 400 W zolang er minder dan 2 uur gemeten is) en minstens één heel vak van 5 minuten dat ook laat zien. De app raadt niet welk apparaat het is: verwarmende apparaten trekken allemaal ongeveer 2 kW. Een tik op een apparaat noteert een beurt vanaf het begin van de piek. "Iets anders" verbergt de vraag tot er een nieuwe piek begint. Loopt er al iets zwaars dat de app kent, dan komt de vraag niet.
 - Een taak staat op Dag als hij te laat is of vandaag of morgen moet (`hoortOpDag`). De knop "Dag" per taak gaat daarvoor; opslag in Redis `thuis:takendag` (`uid` met ja of nee, geen titels) via `POST /api/thuis/herinneringen { uid, dag }`. Alle taken staan op Huis onder "Taken" (`#huis/taken`), verdeeld in "Nu doen" (te laat of vandaag) en "Straks". De notitie bij een herinnering zit achter "Uitleg". Boodschappen zijn een aparte lijst en komen niet op Dag.

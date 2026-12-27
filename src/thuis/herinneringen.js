@@ -67,9 +67,11 @@ export function useHerinneringen(d, open) {
     if (!af) setItems((l) => (l && !l.some((y) => y.uid === x.uid) ? [...l, x] : l));
     try {
       await postJson("/api/thuis/herinneringen", { uid: x.uid, klaar: af });
+      return true;
     } catch (e) {
       wissel(!af);
       d.say(`Herinnering: ${e.message}`);
+      return false;
     }
   }, [d.say]); // eslint-disable-line react-hooks/exhaustive-deps
 
