@@ -40,7 +40,7 @@ export function klokTekst(k) {
     case "ok": return { kop: `Wekker aan: ${wanneer(n.date)} ${n.hm}`, sub, soort: "goed" };
     case "laat": return { kop: `Wekker ${n.hm}, ${k.late} min laat`, sub, soort: "fout" };
     case "mist": return { kop: `Geen wekker voor ${plan}`, sub, soort: "fout" };
-    case "vaag": return { kop: `Wekker ${n.hm}, dag niet zeker`, sub, soort: "fout" };
+    case "vaag": return { kop: `Wekker ${n.hm}, herhaling onbekend`, sub, soort: "stil" };
     case "fout": return { kop: "Wekkerlijst is onleesbaar", sub, soort: "fout" };
     case "oud": return { kop: "Wekker niet zeker", sub: `laatst ${sub}`, soort: "fout" };
     case "geen": return { kop: n ? `Wekker ${wanneer(n.date)} ${n.hm}` : "Geen wekker aan", sub, soort: "stil" };

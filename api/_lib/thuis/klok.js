@@ -41,7 +41,7 @@ export default async function klok(req, res) {
     const [stored, plan] = await Promise.all([getJson(KEY), nextWake(now)]);
     return res.status(200).json({
       ...klokStatus(stored, plan.wake ? { hm: plan.wake, date: plan.date } : null, now),
-      lijst: stored?.alarms?.map(({ hm, label }) => ({ hm, label })) ?? null,
+      lijst: stored?.alarms?.map(({ hm, label, ruw }) => ({ hm, label, ruw })) ?? null,
     });
   } catch (err) {
     return sendError(res, err);

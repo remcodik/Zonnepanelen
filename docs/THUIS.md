@@ -155,7 +155,8 @@ Het startscherm toont dan de echte wektijd met de controletijd (`api/_lib/klok.j
 
 - "Staat aan" alleen als de laatste controle een wekker vond die op tijd is voor je werkdag.
 - Is de controle ouder dan 26 uur, of na 21:15 nog van vóór 21:00, dan "Wekker niet zeker".
-- Eenmalige wekkers tellen alleen tot ze zijn afgegaan. Een onbekende herhaling telt niet als zeker.
+- Eenmalige wekkers tellen alleen tot ze zijn afgegaan. Een onbekende herhaling telt niet
+  als zeker, behalve op precies de berekende tijd en gezien na 21:00: dat is de wekker die de app zelf zette.
 - Elke controle vervangt de vorige. Een leeg veld of `{}` betekent geen wekker aan; een onleesbaar verzoek
   wist de oude lijst ook ("Wekkerlijst is onleesbaar").
 - Komt de app weer in beeld, dan kijkt hij meteen en daarna nog 5 keer in een minuut, want de opdracht is
