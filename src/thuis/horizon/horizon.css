@@ -167,6 +167,7 @@
 .hz-uitleg b{flex-basis:100%;font-weight:600}.hz-uitleg em{font-style:normal;font-weight:600}
 .hz-uitleg b::first-letter{text-transform:uppercase}
 .hz-uitleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+.hz-vk{font-size:16px;line-height:20px;font-weight:600;margin:4px 0 -4px}.hz-vk{display:flex;justify-content:space-between;gap:12px}.hz-vk small{font-size:13px;font-weight:500;opacity:.8}.hz-uitleg .hz-stand{flex-basis:100%}
 
 /* Zon per jaar en per maand */
 .zj{display:flex;flex-direction:column;gap:12px}
