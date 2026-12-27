@@ -12,8 +12,9 @@ const TIJD = /\b(\d{1,2}):(\d{1,2})(?::\d{2})?(?:\s*([ap])\.?m\b)?/i;
 
 // [] = eenmalig, [1,2] = weekdagen, null = er staat iets dat we niet begrijpen.
 function parseDays(text) {
-  const s = text.toLowerCase().trim();
-  if (!s || /^(nooit|never|geen|none|nee|no|0)$/.test(s)) return [];
+  const s = text.toLowerCase().replace(/^[\s|.,;:"'()[\]-]+|[\s|.,;:"'()[\]-]+$/g, '');
+  if (!s || /^(nooit|never|geen|none|nee|no|0|false|onwaar|niet|null|eenmalig|once)$/.test(s)) return [];
+  if (/^(herhaalt? (niet|nooit)|niet herhalen|geen herhaling(en)?|geen herhaaldagen|does not repeat|no repeat)$/.test(s)) return [];
   if (/elke dag|iedere dag|dagelijks|every ?day|daily/.test(s)) return [0, 1, 2, 3, 4, 5, 6];
   const set = new Set(DAG.flatMap((re, i) => (re.test(s) ? [i] : [])));
   if (/doordeweeks|weekdag|werkdag|weekday/.test(s)) [1, 2, 3, 4, 5].forEach((i) => set.add(i));
@@ -37,8 +38,9 @@ export function parseWekkers(input) {
     let h = Number(m[1]);
     if (m[3]) h = (h % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0);
     if (h > 23 || Number(m[2]) > 59) return null;
-    // Zonder derde vak weten we de herhaling niet.
-    out.push({ hm: fromMin(h * 60 + Number(m[2])), label: label.slice(0, 40), days: rest.length ? parseDays(rest.join(' ')) : null });
+    // Zonder derde vak weten we de herhaling niet. Bewaar dan wat er stond, zodat Instellingen het kan tonen.
+    const days = rest.length ? parseDays(rest.join(' ')) : null;
+    out.push({ hm: fromMin(h * 60 + Number(m[2])), label: label.slice(0, 40), days, ...(days ? {} : { ruw: row.slice(0, 80) }) });
   }
   return out;
 }
@@ -77,6 +79,10 @@ export function klokStatus(stored, expected, now) {
   const hit = sure.find((r) => r.ts >= due - 2 * 3600000 && r.ts <= due + 60000);
   if (hit) return { ...base, next: hit, verdict: 'ok' };
   const eve = nlTs(addDays(expected.date, -1), EVE);
+  // Herhaling onbekend, maar precies de berekende tijd en gezien nadat de automatisering van 21:00 hem zette:
+  // dat is de eenmalige wekker van de app zelf.
+  const eigen = stored.at >= eve && rings.find((r) => r.vaag && r.date === expected.date && r.hm === expected.hm);
+  if (eigen) return { ...base, next: { ...eigen, vaag: false }, verdict: 'ok' };
   if (now > eve + 15 * 60000 && stored.at < eve) return { ...base, verdict: 'oud' };
   const late = sure.find((r) => r.ts > due && r.ts <= due + 3 * 3600000);
   if (late) return { ...base, next: late, verdict: 'laat', late: toMin(late.hm) - toMin(expected.hm) };
