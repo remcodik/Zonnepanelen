@@ -281,6 +281,12 @@ Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. 
   komt 6 minuten later. Onder 2,5 x de schommeling van het huis zegt de app "te klein om te zien" en noemt de grens. Geen kosten per dag of jaar:
   een koelkast slaat zelf aan en af. Vanaf 2 minuten; meerdere proeven met dezelfde naam geven samen de middelste (`perProef`).
 
+## Tv aanzetten (27 dec)
+De Samsung-koppeling kan een tv alleen uitzetten. Aanzetten lukt pas met een automatisering in Home Assistant met de trigger
+"Apparaat is verzocht om in te schakelen" (`samsungtv.turn_on`) en een actie die de tv wekt, zoals een Wake on LAN-pakket.
+Zonder die automatisering antwoordt HA met status 400. De app zegt dan dat de wek-automatisering ontbreekt; Film en eigen knoppen
+voeren hun andere stappen gewoon uit.
+
 ## Rustiger schermen (27 dec)
 - Dag toont geen beursprijs en geen zin meer. Bij slepen of "Morgen" staat er alleen iets als er op dat moment iets gebeurt (zon onder, vertrek).
 - Bediening staat per apparaat in `screens/Apparaten.jsx`: één regel met de stand en de belangrijkste knop, de rest klapt uit. Dit staat op Huis. Het losse scherm Acties is daarin opgegaan: knoppen die daar vaststonden komen achter de knoppenrij van Huis (max. 24), `schermen.acties` blijft leeg in de opslag. Een nieuwe actie in `actions()` komt vanzelf bij het apparaat waar de id mee begint (`tv-`, `roomba-`, `beurt-`), anders onderaan.
