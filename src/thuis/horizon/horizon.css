@@ -256,7 +256,10 @@
 .va-staven i{display:block;width:100%;max-width:34px;flex:none;border-radius:4px 4px 0 0}
 .va-staven i.huis{background:var(--grid);opacity:.55}
 .va-staven i.auto{background:var(--car);opacity:.55}
-.va-staven i.auto+i.huis{border-radius:0}
+.va-staven i.auto+i,.va-staven i.huis+i.vast{border-radius:0}
+.va-staven i.vast{background:var(--vast);opacity:.6}
+.va-staven button>span{position:relative}
+.va-staven s{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;border-radius:1px;background:var(--ink);opacity:.75}
 .va-staven button[aria-pressed=true] i{opacity:1}
 .va-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
 .va-staven i.loopt{background:repeating-linear-gradient(135deg,var(--grid) 0 4px,transparent 4px 7px);box-shadow:inset 0 0 0 1px var(--grid)}
@@ -265,15 +268,34 @@
 .va-staven em{font-style:normal;font-size:14px;line-height:20px;height:20px;white-space:nowrap}
 .va-legenda{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .va-legenda i,.va-groot i,.va-rij i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;flex:none}
-.va-legenda label{margin-left:auto;display:flex;align-items:center;gap:8px}
-.va-naam{font-size:17px;margin-bottom:-8px}
+.va-legenda i.vast,.va-delen .baan i.vast{background:var(--vast)}
+.va-auto{margin-left:auto;min-height:44px;border:0;background:none;padding:0;font:inherit;color:var(--grid);font-weight:600;cursor:pointer}
 .va-naam::first-letter{text-transform:uppercase}
 .va-groot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:15px}
 .va-groot b{font-size:30px;line-height:34px;letter-spacing:-.03em;font-weight:600}
 .va-groot small{font-size:16px;font-weight:500;letter-spacing:0}
 .va-uur{display:flex;flex-direction:column;gap:8px}
-.va-balk{display:flex;gap:2px;height:24px;border-radius:6px;overflow:hidden}
-.va-balk i{display:block;flex-basis:0}
+.va,.uk{--vast:color-mix(in srgb,var(--grid) 48%,var(--bg))}
+.va-cijfers{display:flex;justify-content:space-between;gap:12px}
+.va-cijfers>div{display:flex;flex-direction:column;gap:1px;font-size:14px;color:var(--mute);white-space:nowrap}
+.va-cijfers b{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.03em;color:var(--ink)}
+.va-cijfers b small{font-size:15px;font-weight:500;letter-spacing:0}
+.va-cijfers>div>small{font-size:14px}
+.va-regel{display:flex;align-items:baseline;gap:10px;font-size:16px}
+.va-regel>span{flex:1;min-width:0}
+.va-regel b{font-weight:600;white-space:nowrap}.va-regel b.groot{font-size:24px;letter-spacing:-.02em}
+.va-regel small{font-size:14px;color:var(--mute);white-space:nowrap}
+.va-regel .va-naam{font-weight:600;font-size:17px}
+.va-keus{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.va-verschil{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.va-verschil .q{margin-left:auto}
+.va-regel.auto>span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--car)}
+.va-delen{display:flex;flex-direction:column;gap:12px}
+.va-delen>div{display:grid;grid-template-columns:104px minmax(0,1fr) 62px;gap:12px;align-items:center;font-size:16px}
+.va-delen small{display:block;font-size:13px;line-height:17px;font-weight:500;color:var(--mute)}
+.va-delen .baan{height:22px;border-radius:5px;background:var(--chip);overflow:hidden}
+.va-delen .baan i{display:block;height:100%;border-radius:5px;background:var(--grid)}
+.va-delen b{text-align:right;font-weight:600}
 .va-rij{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:12px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
 .va-rij small{display:block;font-size:14px;line-height:18px;font-weight:500;color:var(--mute)}
 .va-rij span small{padding-left:16px}
@@ -292,10 +314,11 @@
 /* Verbanden */
 .vb-kop{display:flex;flex-direction:column;gap:3px;font-size:14px}
 .vb-as{display:flex;justify-content:space-between;font-size:13px;margin-top:-10px}
-.vb-tegel b{font-size:30px;line-height:34px;font-weight:600;letter-spacing:-.03em}
-.hz-main .vb-tegel .k,.hz-main .vb-tegel .s{font-size:14px}
 .vb-mini{display:flex;align-items:flex-end;gap:3px;height:40px}
-.vb-mini i{flex:1;max-width:14px;border-radius:3px 3px 0 0;opacity:.85}
+.vb-mini.hoog{height:130px}
+.vb-mini span{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:13px}
+.vb-mini span b{font-weight:500}.vb-mini em{font-style:normal;color:var(--mute)}
+.vb-mini i{width:100%;max-width:26px;flex:none;border-radius:3px 3px 0 0;opacity:.85}
 .vb-kost{display:grid;gap:5px;height:160px}
 .vb-kost>div{display:flex;flex-direction:column;min-height:0}
 .vb-kost span{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-bottom:1px solid var(--line)}

@@ -1,11 +1,11 @@
-// Huis: afval, wie er thuis is, de apparaten en onderaan ingeklapt de regels en wat nog niet werkt.
+// Huis: alle knoppen per apparaat, eigen knoppen, afval, wie er thuis is en onderaan ingeklapt de regels en wat nog niet werkt.
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { nf } from "../format.js";
 import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
 import Uitklap from "./Uitklap.jsx";
-import { useAlles } from "./Acties.jsx";
+import { EigenKnoppen, IphoneUitleg, useAlles } from "./Acties.jsx";
 import { ReceptenRij } from "./Recepten.jsx";
 import { useRoomba } from "../roomba.js";
 
@@ -32,8 +32,9 @@ export default function Huis({ d, ctx, auth, go, sub }) {
 
   return (
     <>
+      <Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} />
+      <EigenKnoppen all={all} go={go} />
       <Afval d={d} />
-      <Apparaten d={d} ctx={ctx} all={all} go={go} toon={["tv", "roomba", "vaat", "meten"]} />
       <div className="hs-thuis">
         <i style={{ background: home ? "var(--good)" : onbekend ? "transparent" : "var(--bar)" }} className={onbekend ? "leeg" : ""} />
         <span>{waar}{live ? "" : <small> · voorbeeld</small>}</span>
@@ -57,6 +58,7 @@ export default function Huis({ d, ctx, auth, go, sub }) {
           </div>
         ))}
       </Uitklap>
+      <IphoneUitleg />
       <Uitklap titel="Nog niet gekoppeld" sub={`${d.doorbell ? "" : "Deurbel, "}slot, thermostaat en iPad`}>
         {!d.doorbell && <Later icon={P.info} naam="Deurbel" status="Wacht op de Ring in Home Assistant">Bij elke druk op de bel komt hier een foto, zonder abonnement, 30 dagen bewaard.</Later>}
         <Later icon={P.weg} naam="Bold-slot" status="Deur achter de garage">Straks alleen kijken: wie er wanneer binnenkwam en of de batterij nog goed is. Openen blijft bewust in de Bold-app.</Later>

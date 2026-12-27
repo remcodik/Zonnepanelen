@@ -5,7 +5,7 @@ import Uitklap from "./Uitklap.jsx";
 import { DeltaBar, Ring, tone } from "../viz.jsx";
 import { euro, nf } from "../format.js";
 import { vergelijk, maandenTegenVorigJaar, besparing } from "../verbruik.js";
-import HuisAuto, { WaarInHuis } from "./HuisAuto.jsx";
+import HuisAuto, { Nachten, WaarInHuis } from "./HuisAuto.jsx";
 import { BeurtRij } from "./Beurten.jsx";
 import Verbruik from "./Verbruik.jsx";
 
@@ -87,9 +87,9 @@ export default function Zuinig({ d, vb, go }) {
       {fout && !v && <div className="banner err">Verbruik per dag komt nu niet binnen: {fout}</div>}
       {!v && !fout && <div className="banner">Verbruik laden…</div>}
       {leeg && <div className="banner">Home Assistant geeft nog geen uurcijfers van de meter en de zonnepanelen door. Kijk bij Instellingen, Aansluiten, of Energie gekoppeld is.</div>}
-      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /></>}
-      <BeurtRij d={d} go={go} />
+      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} /></>}
       <Verbruik d={d} sluip={v && !demo ? v : null} />
+      <BeurtRij d={d} go={go} />
       {v && !leeg && <Doel v={v} demo={demo} d={d} goal={goal} setGoal={setGoal} />}
     </>
   );

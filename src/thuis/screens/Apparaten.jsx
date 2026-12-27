@@ -17,7 +17,7 @@ const KAMERS = ["Woonkamer", "Keuken", "Eethoek", "Hal en gang"];
 function Rij({ id, icon, kleur, naam, status, snel, open: open0, children }) {
   const [open, setOpen] = useState(Boolean(open0));
   const el = useRef();
-  // Een link als #acties/vaat opent de regel en springt erheen.
+  // Een link als #huis/vaat (of het oude #acties/vaat) opent de regel en springt erheen.
   useEffect(() => {
     if (!open0) return;
     setOpen(true);

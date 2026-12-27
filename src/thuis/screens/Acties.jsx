@@ -1,12 +1,11 @@
-// Knoppen: elke tab (Dag, Licht, Auto, Huis, Acties) heeft bovenaan een rij knoppen met "Wijzig ›".
-// Beheren gebeurt op één plek: Acties > Knoppen indelen (#acties/indelen-<scherm>).
-// Acties = de vastgezette knoppen, daaronder alles per apparaat (Apparaten.jsx).
+// Knoppen: elke tab (Dag, Licht, Auto, Huis) heeft bovenaan een rij knoppen met "Wijzig ›".
+// Beheren gebeurt op één plek: Knoppen indelen (#acties/indelen-<scherm>).
+// Alles per apparaat staat op Huis (Apparaten.jsx).
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import Tegel from "./Tegel.jsx";
-import Apparaten from "./Apparaten.jsx";
 import { useKnoppen, SCHERMEN, MAX, ZICHTBAAR } from "../knoppen.js";
 import Uitklap from "./Uitklap.jsx";
 import { useBeurten, beurtKnop, APPARATEN } from "../beurten.js";
@@ -282,27 +281,24 @@ export function Indelen({ d, ctx, go, scherm: s0 }) {
   );
 }
 
-// Acties: vastgezette knoppen bovenaan, dan per apparaat één regel, eigen knoppen en onderaan de iPhone-uitleg.
-export default function Acties({ d, go, ctx, sub }) {
-  useRoomba(d.live);
-  const { kn, all } = useAlles(d, ctx);
-  if (sub?.startsWith("indelen")) return <Indelen d={d} ctx={ctx} go={go} scherm={sub.split("-")[1]} />;
+// Eigen knoppen onder de apparaten op Huis.
+export function EigenKnoppen({ all, go }) {
+  const eigen = all.filter((a) => a.group === "eigen");
   return (
-    <>
-      <KnopRij d={d} ctx={ctx} go={go} scherm="acties" titel="Vastgezet" />
-      <Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} />
-      <section className="hz-sec">
-        <div className="hz-sh"><h2>Eigen knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-acties")}>+ Eigen knop ›</button></div>
-        {kn.knoppen.length > 0 ? <div className="act-grid">{all.filter((a) => a.group === "eigen").map((a) => <Tegel key={a.id} a={a} />)}</div>
-          : <p className="note">Bijvoorbeeld "Bedtijd": scène Nacht en de tv uit.</p>}
-      </section>
-      <Uitklap titel="Op je iPhone" sub="Widgets en Opdrachten" id="ak-iphone">
-        <div className="act-ios">
-          <div><b>Kijken</b><span>Widgets op je beginscherm (Scriptable): zon, vertrek, afval, laden. Tik = deze app.</span></div>
-          <div><b>Knoppen</b><span>Opdrachten-widget met 4 acties, bijv. Nu vol · Zon · Voorverwarmen · Ik ga weg. Werkt zonder de app te openen.</span></div>
-          <div><b>Eén favoriet</b><span>Actieknop of Siri: "Ik ga weg".</span></div>
-        </div>
-      </Uitklap>
-    </>
+    <section className="hz-sec">
+      <div className="hz-sh"><h2>Eigen knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-huis")}>+ Eigen knop ›</button></div>
+      {eigen.length > 0 ? <div className="act-grid">{eigen.map((a) => <Tegel key={a.id} a={a} />)}</div>
+        : <p className="note">Bijvoorbeeld "Bedtijd": scène Nacht en de tv uit.</p>}
+    </section>
   );
 }
+
+export const IphoneUitleg = () => (
+  <Uitklap titel="Op je iPhone" sub="Widgets en Opdrachten" id="ak-iphone">
+    <div className="act-ios">
+      <div><b>Kijken</b><span>Widgets op je beginscherm (Scriptable): zon, vertrek, afval, laden. Tik = deze app.</span></div>
+      <div><b>Knoppen</b><span>Opdrachten-widget met 4 acties, bijv. Nu vol · Zon · Voorverwarmen · Ik ga weg. Werkt zonder de app te openen.</span></div>
+      <div><b>Eén favoriet</b><span>Actieknop of Siri: "Ik ga weg".</span></div>
+    </div>
+  </Uitklap>
+);

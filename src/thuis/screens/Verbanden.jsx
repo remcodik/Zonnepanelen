@@ -1,23 +1,23 @@
-// Inzicht > Verbanden: zon tegen verbruik, gas tegen buitentemperatuur, sluipverbruik, laden op zon en
+// Inzicht > Verbanden: zon tegen verbruik, gas tegen buitentemperatuur, laden op zon en
 // kosten per maand. Elke kaart rekent met eigen metingen zodra er genoeg zijn; tot dan een voorbeeld,
 // en dat staat erbij.
 import { useMemo } from "react";
-import { BeforeAfter, Q, mooi } from "../viz.jsx";
+import { BeforeAfter, mooi } from "../viz.jsx";
 import Uitklap from "./Uitklap.jsx";
 import { nf, euro, nlDate } from "../format.js";
 import { tariffFor, zonWaarde } from "../../calc.js";
 import { profiel } from "../../../api/_lib/verbruik.js";
-import { som, sluipNu, voorbeeld, huisKosten } from "../verbruik.js";
+import { som, voorbeeld, huisKosten } from "../verbruik.js";
 
 const MND = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 const maandNaam = (ym) => `${MND[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`;
 
-// Ingeklapt staat de conclusie al onder de titel; open volgt de grafiek.
-function Blok({ titel, kop, wat, echt, nodig, open, children }) {
+// Ingeklapt staat de conclusie al onder de titel; open volgt de grafiek, met de tekst achter "Uitleg".
+function Blok({ titel, kop, wat, echt, nodig, open, uitleg, children }) {
   return (
     <Uitklap titel={titel} sub={<>{kop}{echt ? "" : " · voorbeeld"}</>} open={open} stil>
-      <p className="note">{wat}{echt ? "" : ` ${nodig}`}</p>
       {children}
+      <details className="va-uitleg"><summary>Uitleg</summary><p className="note">{wat}{echt ? "" : ` ${nodig}`}</p>{uitleg && <p className="note">{uitleg}</p>}</details>
     </Uitklap>
   );
 }
@@ -38,7 +38,7 @@ function ZonVerbruik({ v, vb }) {
   const lijn = (f) => "M" + p.map((h) => `${X(h.hour)} ${Y(f(h))}`).join(" L");
   const vlak = (f) => `${lijn(f)} L318 130 L0 130 Z`;
   return (
-    <Blok titel="Zon tegen verbruik" kop={`Je gebruikt ${pct(eigen, zon)}% van je zon zelf`} wat={`Gemiddelde dag over de laatste ${dagen.length} dagen.`} echt={echt} nodig="Eigen cijfers na 3 hele gemeten dagen." open>
+    <Blok titel="Zon tegen verbruik" kop={`Je gebruikt ${pct(eigen, zon)}% van je zon zelf`} wat={`Gemiddelde dag over de laatste ${dagen.length} dagen.`} echt={echt} nodig="Eigen cijfers na 3 hele gemeten dagen." open uitleg={<>{pct(huisZon, huis)}% van je huisverbruik komt van je eigen dak{auto > 0 ? `, bij de auto is dat ${pct(eigen - huisZon, auto)}%` : ""}.</>}>
       <svg width="100%" viewBox="0 0 318 134" role="img" aria-label="Gemiddelde dag: zon, huis en auto per uur">
         <path d="M0 130 H318" style={{ stroke: "var(--line)" }} />
         <path d={vlak((h) => h.huis + h.auto)} style={{ fill: "var(--car)" }} opacity=".45" />
@@ -51,7 +51,6 @@ function ZonVerbruik({ v, vb }) {
       <div className="mute vb-as"><span>0 uur</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
       <div className="legend"><span><i style={{ background: "var(--sunf)" }} />zon</span><span><i style={{ background: "var(--grid)" }} />huis</span><span><i style={{ background: "var(--car)", opacity: 0.6 }} />auto</span></div>
       <BeforeAfter a={pct(huisZon, zon)} b={pct(eigen, zon)} la="alleen huis" lb="met auto" />
-      <p className="note">{pct(huisZon, huis)}% van je huisverbruik komt van je eigen dak{auto > 0 ? `, bij de auto is dat ${pct(eigen - huisZon, auto)}%` : ""}.</p>
     </Blok>
   );
 }
@@ -74,7 +73,7 @@ function Gas({ v, vb }) {
   const X = (t) => (28 + ((t - t0) / (t1 - t0)) * 286).toFixed(1), Y = (g) => (150 - (Math.max(0, g) / gm) * 140).toFixed(1);
   const tNul = l ? Math.min(t1, -l.b / l.a) : t1;
   return (
-    <Blok titel="Gas en buitentemperatuur" kop={l ? `Elke graad kouder kost ${nf(-l.a, 2)} m³ gas per dag` : "Nog geen verband te zien"} wat="Elke stip is een dag: omhoog is meer gas (m³), naar rechts is warmer." echt={echt} nodig="Eigen cijfers na ongeveer 8 stookdagen met verschil in temperatuur.">
+    <Blok titel="Gas en buitentemperatuur" kop={l ? `Elke graad kouder kost ${nf(-l.a, 2)} m³ gas per dag` : "Nog geen verband te zien"} wat="Elke stip is een dag: omhoog is meer gas (m³), naar rechts is warmer." echt={echt} nodig="Eigen cijfers na ongeveer 8 stookdagen met verschil in temperatuur." uitleg={<>Gas komt uit je slimme meter, de temperatuur van Open-Meteo. Daalt de lijn over de maanden, dan stook je zuiniger, los van het weer.</>}>
       <svg width="100%" viewBox="0 0 318 172" role="img" aria-label="Gas per dag tegen buitentemperatuur">
         <path d="M28 150 H316 M28 8 V150" fill="none" style={{ stroke: "var(--line)" }} />
         {pts.map((p) => <circle key={p.date} cx={X(p.t)} cy={Y(p.g)} r="4" style={{ fill: "var(--gas)" }} opacity=".7"><title>{`${p.date}: ${nf(p.t, 1)} °C, ${nf(p.g, 1)} m³`}</title></circle>)}
@@ -84,34 +83,20 @@ function Gas({ v, vb }) {
           <text x="28" y="167">{nf(t0)} °C</text><text x="316" y="167" textAnchor="end">{nf(t1)} °C</text>
         </g>
       </svg>
-      <p className="note">Gas komt uit je slimme meter, de temperatuur van Open-Meteo. Daalt de lijn over de maanden, dan stook je zuiniger, los van het weer.</p>
     </Blok>
   );
 }
 
-function Tegels({ v, vb, tariffs }) {
-  const nachten = (y) => y.dagen.filter((d) => d.sluip != null).slice(-14);
-  const [a, aEcht] = kies(v, vb, (y) => nachten(y).length >= 3);
+function LadenOpZon({ v, vb }) {
   const laad = (y) => { const m = {}; for (const d of y.dagen) if (d.auto > 0) { const r = (m[d.date.slice(0, 7)] ||= { ym: d.date.slice(0, 7), auto: 0, zon: 0 }); r.auto += d.auto; r.zon += d.autoZon; } return Object.values(m).slice(-12); };
-  const [b, bEcht] = kies(v, vb, (y) => laad(y).length > 0);
-  const nl = nachten(a), w = sluipNu(a.dagen), wm = Math.max(1, ...nl.map((d) => d.sluip)), st = tariffFor(tariffs, nlDate())?.stroom;
-  const lm = laad(b), tot = som(lm, (m) => m.auto), pz = Math.round((som(lm, (m) => m.zon) / Math.max(0.01, tot)) * 100), nu = lm.at(-1);
+  const [b, echt] = kies(v, vb, (y) => laad(y).length > 0);
+  const lm = laad(b), pz = Math.round((som(lm, (m) => m.zon) / Math.max(0.01, som(lm, (m) => m.auto))) * 100), nu = lm.at(-1);
+  if (!nu) return null;
+  const deel = (m) => Math.round((m.zon / m.auto) * 100);
   return (
-    <Uitklap titel="Sluipverbruik en laden op zon" sub={`${nf(w)} W altijd aan, auto ${pz}% op zon${aEcht && bEcht ? "" : " · voorbeeld"}`}>
-    <div className="grid2">
-      <div className="tile vb-tegel">
-        <span className="k">Sluipverbruik {!aEcht && <Q q="demo" />}</span>
-        <b className="num">{nf(w)} W</b>
-        <div className="vb-mini" role="img" aria-label="Laagste nachtuur per nacht">{nl.map((d) => <i key={d.date} title={`${d.date}: ${d.sluip} W`} style={{ height: `${(d.sluip / wm) * 100}%`, background: "var(--grid)" }} />)}</div>
-        <span className="s">{nf((w * 8760) / 1000)} kWh{st != null ? `, ${euro((w * 8.76) * st, 0)}` : ""} per jaar</span>
-      </div>
-      <div className="tile vb-tegel">
-        <span className="k">Laden op zon {!bEcht && <Q q="demo" />}</span>
-        <b className="num">{pz}%</b>
-        <div className="vb-mini" role="img" aria-label="Deel zon in de auto per maand">{lm.map((m) => <i key={m.ym} title={`${maandNaam(m.ym)}: ${Math.round((m.zon / m.auto) * 100)}%`} style={{ height: `${Math.max(3, (m.zon / m.auto) * 100)}%`, background: "var(--sunf)" }} />)}</div>
-        <span className="s">{nu ? `${maandNaam(nu.ym)}: ${Math.round((nu.zon / nu.auto) * 100)}%` : ""}</span>
-      </div>
-    </div>
+    <Uitklap titel="Auto laden op zon" sub={`${pz}% van de laadstroom kwam van je dak${echt ? "" : " · voorbeeld"}`}>
+      <div className="vb-mini hoog" role="img" aria-label="Deel zon in de auto per maand">{lm.map((m) => <span key={m.ym} title={`${maandNaam(m.ym)}: ${deel(m)}%`}><b className="num">{deel(m)}</b><i style={{ height: `${Math.max(2, deel(m) * 0.7)}%`, background: "var(--sunf)" }} /><em>{MND[+m.ym.slice(5) - 1][0]}</em></span>)}</div>
+      <p className="note">Procent zon per maand.</p>
     </Uitklap>
   );
 }
@@ -138,7 +123,7 @@ function Kosten({ v, vb, tariffs }) {
   const hoog = Math.max(1, ...m.map((r) => r.gas + Math.max(0, r.stroom))), laag = Math.max(0, ...m.map((r) => -r.stroom));
   const geenGas = m.some((r) => !r.gasOk);
   return (
-    <Blok titel="Energiekosten per maand" kop={m.length > 1 ? `${m.length} maanden samen ${euro(totaal, 0)}` : `${maandNaam(last.ym)}: ${euro(totaal, 0)}`} wat="Gas en stroom van het huis in euro, zonder de auto." echt={echt} nodig="Eigen cijfers na 7 hele gemeten dagen.">
+    <Blok titel="Energiekosten per maand" kop={m.length > 1 ? `${m.length} maanden samen ${euro(totaal, 0)}` : `${maandNaam(last.ym)}: ${euro(totaal, 0)}`} wat="Gas en stroom van het huis in euro, zonder de auto." echt={echt} nodig="Eigen cijfers na 7 hele gemeten dagen." uitleg={<>Alleen de kosten per kWh en m³, dus zonder vaste kosten. Laden wordt vergoed en telt niet mee.{geenGas ? " Gas ontbreekt in een deel van de maanden (geen meting of geen gastarief)." : ""}</>}>
       <div className="vb-kost" style={{ gridTemplateColumns: `repeat(${m.length},minmax(0,1fr))` }}>
         {m.map((r) => (
           <div key={r.ym} title={`${maandNaam(r.ym)}: gas ${euro(r.gas, 0)}, stroom ${euro(r.stroom, 0)} (${r.n} dagen)`}>
@@ -152,7 +137,6 @@ function Kosten({ v, vb, tariffs }) {
       </div>
       <div className="vb-kost-as" style={{ gridTemplateColumns: `repeat(${m.length},minmax(0,1fr))` }}>{m.map((r) => <span key={r.ym} className="mute">{MND[+r.ym.slice(5) - 1][0]}<b className="num">{nf(som1(r))}</b></span>)}</div>
       <div className="legend"><span><i style={{ background: "var(--gas)" }} />gas</span><span><i style={{ background: "var(--grid)" }} />stroom</span>{laag > 0 && <span><i style={{ background: "var(--good)" }} />stroom levert geld op</span>}</div>
-      <p className="note">Alleen de kosten per kWh en m³, dus zonder vaste kosten. Laden wordt vergoed en telt niet mee.{geenGas ? " Gas ontbreekt in een deel van de maanden (geen meting of geen gastarief)." : ""}</p>
     </Blok>
   );
 }
@@ -165,7 +149,7 @@ export default function Verbanden({ d, vb }) {
     <>
       {vb.fout && <div className="banner err">Je metingen komen nu niet binnen: {vb.fout}. Je ziet een voorbeeld.</div>}
       <ZonVerbruik v={v} vb={maak} />
-      <Tegels v={v} vb={maak} tariffs={tariffs} />
+      <LadenOpZon v={v} vb={maak} />
       <Gas v={v} vb={maak} />
       <Kosten v={v} vb={maak} tariffs={tariffs} />
     </>
