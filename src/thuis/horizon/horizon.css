@@ -595,3 +595,10 @@ button.ap-kop{cursor:pointer}
 .hz-aan-kies .eind input{min-height:40px;border:0;background:none;color:#fff;color-scheme:dark;font:inherit;font-size:28px;font-weight:650;text-align:center}
 .dwars .hz-aan-kies>div:not(.eind){grid-template-columns:repeat(3,1fr)}
 .ipad-hz .hz-aan-rij{margin:0 -32px;padding:6px 32px}.ipad-hz .hz-aan-rij button{height:40px;border-radius:20px;font-size:16px;padding:0 15px 0 12px}
+
+/* Slimme regels aansluiten */
+.rg{display:flex;flex-direction:column}
+.rg-stap{padding:10px 0 16px;font-size:15px;line-height:21px}
+.rg-stap ol{margin:8px 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.rg-kn{display:flex;flex-wrap:wrap;gap:8px}
+.rg-yaml{font-size:12px;line-height:17px;background:var(--chip);border-radius:12px;padding:12px;overflow-x:auto;user-select:all;-webkit-user-select:all}

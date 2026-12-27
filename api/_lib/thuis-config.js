@@ -167,15 +167,21 @@ export const TAKEN = 'todo.herinneringen';
 // Boodschappen uit een recept: tweede lokale takenlijst, op dezelfde manier gelijk met de iPhone.
 export const BOODSCHAPPEN = 'todo.boodschappen';
 
-// Slimme regels = HA-automations (aan/uit te zetten vanuit de app).
+// Tekstvelden (helpers) in HA die bij een slimme regel horen; Remco maakt ze één keer aan.
+export const HELPERS = { autoMorgen: 'input_text.auto_morgen', roombaDagen: 'input_text.roomba_dagen' };
+
+// Slimme regels = HA-automations (aan/uit te zetten vanuit de app). De automatisering zelf staat
+// kant-en-klaar in src/thuis/regels.js. nog = waarom een regel nu niet aan te sluiten is.
 export const RULES = [
-  { id: 'vaat', entity: 'automation.vaatwasser_op_zon', t: 'Vaatwasser draait op zon', s: 'Een uur lang meer dan 1,5 kW over → vaatwasser start', c: 'var(--sunf)', def: true },
-  { id: 'weg', entity: 'automation.zuigen_bij_vertrek', t: 'Zuigen als je weg bent', s: 'Niemand thuis → Roomba start, max. 3 dagen per week · thuiskomen → dock', c: 'var(--good)', def: true },
-  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Spots en-suite groen: auto vol', s: 'Skoda op de laadlimiet → kleurspot 1 en 2 tien seconden groen', c: 'var(--car)', def: true },
-  { id: 'storing', entity: 'automation.storing_zonnepanelen', t: 'Waarschuwing zonnepanelen', s: 'Daglicht maar 0 W → Booglamp knippert oranje + melding', c: 'var(--sun)', def: true },
-  { id: 'buiten', entity: 'automation.buitenlampen_aan_zonsondergang', t: 'Buitenlampen bij zonsondergang', s: 'Achter L/R en Voordeur aan tot 23:30', c: 'var(--sunf)', def: true },
-  { id: 'uit', entity: 'automation.alles_uit_bij_vertrek', t: 'Alles uit bij vertrek', s: 'Lampen, TV en keukenstekker uit', c: 'var(--grid)', def: false },
-  { id: 'ipad', entity: 'automation.ipad_nacht_dimmen', t: 'iPad ’s nachts gedimd', s: '23:00–07:00 scherm op 10%', c: 'var(--mute)', def: true },
+  { id: 'laden', entity: 'automation.auto_vergeten_te_laden', t: 'Spots en-suite rood: auto moet nog laden', s: 'Vanaf 21:30: rit morgen, te weinig in de accu en hij laadt niet → kleurspot 1 en 2 rood tot hij laadt, uiterlijk 23:30', c: 'var(--car)', def: true },
+  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Spots en-suite groen: auto vol', s: 'Klaar met laden op de laadlimiet → kleurspot 1 en 2 tien seconden groen, tussen 7:00 en 23:30', c: 'var(--car)', def: true },
+  { id: 'klaar', entity: 'automation.vaatwasser_klaar', t: 'Spots en-suite blauw: vaatwasser klaar', s: 'Programma klaar en iemand thuis → kleurspot 1 en 2 een minuut blauw, tussen 7:00 en 23:30', c: 'var(--grid)', def: true },
+  { id: 'weg', entity: 'automation.zuigen_bij_vertrek', t: 'Zuigen als je weg bent', s: '10 minuten niemand thuis → Roomba start, max. 3 dagen per week · thuiskomen → dock', c: 'var(--good)', def: true, let: 'Telt alleen mensen die als persoon in Home Assistant staan. Is er iemand anders thuis, dan start hij ook.' },
+  { id: 'buiten', entity: 'automation.buitenlampen_aan_zonsondergang', t: 'Voordeurlamp bij zonsondergang', s: 'Voordeur aan bij zonsondergang, uit om 23:30', c: 'var(--sunf)', def: true },
+  { id: 'uit', entity: 'automation.alles_uit_bij_vertrek', t: 'Alles uit bij vertrek', s: '10 minuten niemand thuis → lampen binnen, tv en keukenstekker uit', c: 'var(--grid)', def: false, let: 'Telt alleen mensen die als persoon in Home Assistant staan. Is er iemand anders thuis, dan gaat daar ook alles uit.' },
+  { id: 'vaat', entity: 'automation.vaatwasser_op_zon', t: 'Vaatwasser draait op zon', s: 'Een uur lang meer dan 1,5 kW over → vaatwasser start', c: 'var(--sunf)', def: true, nog: 'Heeft pas zin in het voorjaar: in de winter is er bijna nooit 1,5 kW over.' },
+  { id: 'storing', entity: 'automation.storing_zonnepanelen', t: 'Waarschuwing zonnepanelen', s: 'Daglicht maar 0 W → signaal', c: 'var(--sun)', def: true, nog: 'Niet nodig: de app stuurt al een melding als de opbrengst van gisteren niet klopt.' },
+  { id: 'ipad', entity: 'automation.ipad_nacht_dimmen', t: 'iPad ’s nachts gedimd', s: '23:00–07:00 scherm op 10%', c: 'var(--mute)', def: true, nog: 'Kan niet vanuit Home Assistant. Op de iPad zelf: Instellingen, Beeldscherm en helderheid.' },
 ];
 
 // Acties die de app via HA mag uitvoeren (domein -> toegestane services).
@@ -197,6 +203,7 @@ export function allEntities() {
   for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
+  Object.values(HELPERS).forEach((e) => out.add(e));
   Object.values(DAILY).forEach((e) => out.add(e));
   out.add(TAKEN);
   out.add(BOODSCHAPPEN);
@@ -225,6 +232,6 @@ export function sourceGroups() {
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
     { key: 'herinneringen', label: 'Herinneringen (iPhone)', how: 'Stappen staan in Instellingen > Herinneringen.', items: [{ e: TAKEN, t: 'Takenlijst' }] },
     { key: 'boodschappen', label: 'Boodschappen (iPhone)', how: 'Stappen staan in Huis > Recepten > iPhone instellen.', items: [{ e: BOODSCHAPPEN, t: 'Boodschappenlijst' }] },
-    { key: 'regels', label: 'Slimme regels', how: 'Komen mee met het HA-pakket (packages/), na installatie aanwezig.', items: RULES.map((r) => ({ e: r.entity, t: r.t })) },
+    { key: 'regels', label: 'Slimme regels', how: 'In de app: Instellingen > Slimme regels, tik bij een regel op Aansluiten.', items: RULES.filter((r) => !r.nog).map((r) => ({ e: r.entity, t: r.t })) },
   ];
 }

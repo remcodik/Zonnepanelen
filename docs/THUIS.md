@@ -17,7 +17,7 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 - `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, regen, afval, agenda en reistijd.
 - Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en 3,25 km per procent accu (winter, snelweg).
 - Roomba: "Ik ga weg" slaat hem over na 3 dagen per week of als hij vandaag al zoog (`/api/thuis/roomba`, HA-historie).
-  De regel in Home Assistant zelf moet dezelfde grens nog krijgen.
+  De regel in Home Assistant heeft dezelfde grens (zie Slimme regels).
 
 ## Op het beginscherm zetten (iPhone)
 Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".
@@ -336,3 +336,10 @@ voeren hun andere stappen gewoon uit.
 - Op de eindtijd is een beurt vanzelf klaar. "Wasmachine klaar 20:00" blijft dan op Dag staan tot Remco erop tikt (`gezien` in de opslag, dus op iPhone en iPad tegelijk weg). Geen melding voor de magnetron, bij "Is nu klaar" en bij achteraf ingevulde beurten.
 - Pi onbereikbaar of nog aan het zoeken: de app toont de laatst gemeten stand van dit toestel, met de tijd erbij, of streepjes als er nog niets gemeten is. Nooit voorbeelddata; die is er alleen als er geen Home Assistant is ingesteld (`mode: "demo"`). Opslag: `laatst.js` (localStorage, hooguit eens per minuut, gewist bij uitloggen). `d.live` = het echte huis, `d.stil` = de getoonde stand is niet van nu (`{ at }`), `d.weg` = Pi onbereikbaar. Knoppen sturen dan niets en melden dat; er komt ook geen vraag "Wat staat er aan?". Uren zonder meting blijven leeg in de grafiek op Dag.
 - Staat Home Assistant stil (Pi overbelast), dan herhaalt zijn statistiek de laatste waarde, ook zonnestroom na zonsondergang. Zulke stukken tellen niet als meting. Per 5 minuten (`echteRijen` in `thuis/dag.js`): laagste en hoogste netvermogen exact gelijk. Per uur (`stilleUren` in `verbruik.js`): de meterstanden bewogen niet; het uur ervoor en erna vallen ook weg, want daarin zit half werk of de inhaalslag. Dag toont dan een gat met "geen meting"; zo'n dag telt niet als hele dag in gemiddelden en "altijd aan".
+
+## Slimme regels (27 dec)
+- De regels zijn automatiseringen in Home Assistant; de app zet ze alleen aan of uit. Een regel die daar nog niet staat, heeft bij Instellingen > Slimme regels de knop "Aansluiten": stappen plus de kant-en-klare tekst (`src/thuis/regels.js`) met de echte entity-namen ingevuld (`states[...].echt`). De alias bepaalt de entity-naam en hoort bij `RULES`.
+- "Auto moet nog laden" (rood): Home Assistant kent de werkweek niet. De app zet daarom in het tekstveld `input_text.auto_morgen` de datum van morgen en de kilometers die nodig zijn: heen en terug plus 50 km reserve, 0 zonder rit (`api/_lib/automorgen.js`). Dat gebeurt bij elke wijziging van de werkweek elke avond rond 19:00 of 20:00 (cron `/api/avond`), en als vangnet bij het openen van de app. Klopt de datum niet, dan komt er geen signaal. De regel vergelijkt met het bereik dat de auto zelf meldt.
+- De spots gaan na een signaal terug naar hoe ze stonden. Zijn ze intussen uitgezet, dan blijven ze uit.
+- Roomba: elke dag dat hij zuigt (ook via de app gestart) komt in `input_text.roomba_dagen`; vanaf 3 dagen sinds maandag start de regel niet meer.
+- Wasmachine: nog geen regel, dat vraagt een meetstekker die er vast aan zit.

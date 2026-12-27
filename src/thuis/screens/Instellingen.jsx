@@ -20,6 +20,7 @@ import { TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
 import { LaadSetup } from "./Planner.jsx";
 import Uitklap from "./Uitklap.jsx";
+import { aansluiten } from "../regels.js";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -225,21 +226,63 @@ function Laad({ d, go, ctx }) {
   return (<><Back go={go} /><LaadSetup d={d} ctx={ctx} /></>);
 }
 
+// Eén regel aansluiten: hooguit een tekstveld maken, daarna de kant-en-klare tekst plakken in Home Assistant.
+function Aansluiten({ r, d }) {
+  const a = aansluiten(r.id, d.states);
+  if (!a) return null;
+  if (a.mist.length) return <p className="note">Nog niet mogelijk: {a.mist.length === 1 ? "één onderdeel is" : `${a.mist.length} onderdelen zijn`} niet gekoppeld ({a.mist.map((e) => e.split(".")[1].replaceAll("_", " ")).join(", ")}). Doe dat eerst bij Instellingen, Aansluiten.</p>;
+  const kopieer = (t, wat) => (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => d.say(`${wat} gekopieerd`), () => d.say("Kopiëren lukt niet")) : d.say("Kopiëren lukt niet"));
+  const open = (pad) => d.haUrl && <a className="pill" href={d.haUrl + pad} target="_blank" rel="noreferrer">Open Home Assistant</a>;
+  const h = a.helper;
+  return (
+    <div className="rg-stap">
+      {h && !h.ok && (
+        <>
+          <b>Eerst: tekstveld maken</b>
+          <ol>
+            <li>Open Home Assistant hieronder. Tik op <b>Maak helper aan</b> en kies <b>Tekst</b>.</li>
+            <li>Naam: <b>{h.naam}</b>, precies zo. Tik op <b>Aanmaken</b>.</li>
+            <li>Kom terug naar deze pagina. Binnen een halve minuut staat hier stap 2.</li>
+          </ol>
+          <div className="rg-kn">{open("/config/helpers")}<button className="pill" onClick={() => kopieer(h.naam, "Naam")}>Kopieer naam</button></div>
+        </>
+      )}
+      {(!h || h.ok) && (
+        <>
+          <b>{h ? "Stap 2: regel plakken" : "Regel plakken"}</b>
+          <ol>
+            <li>Tik op <b>Kopieer regel</b> en open daarna Home Assistant.</li>
+            <li>Tik rechtsboven op de drie puntjes, kies <b>Bewerken in YAML</b>.</li>
+            <li>Haal weg wat er staat, plak en tik op <b>Opslaan</b>. Laat de naam staan: daaraan herkent de app de regel.</li>
+          </ol>
+          <div className="rg-kn"><button className="pill on" onClick={() => kopieer(a.yaml, "Regel")}>Kopieer regel</button>{open("/config/automation/edit/new")}</div>
+          <details className="va-uitleg"><summary>Bekijk de tekst</summary><pre className="rg-yaml">{a.yaml}</pre></details>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Regels({ d, go }) {
+  const [open, setOpen] = useState(null);
+  const staat = (r) => (r.known ? "" : r.nog ? ` · ${r.nog}` : " · nog niet in Home Assistant");
   return (
     <>
       <Back go={go} />
       {!d.live && <p className="note">Voorbeeld: thuis verandert er nog niets.</p>}
       {d.rules.map((r) => (
-        <div key={r.id} className="row" style={{ opacity: r.known ? 1 : 0.5 }}>
-          <span style={{ width: 10, height: 10, borderRadius: 5, flex: "none", background: r.c }} />
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-            <span style={{ fontSize: 15, fontWeight: 500 }}>{r.t}</span>
-            <span className="mute" style={{ fontSize: 13, lineHeight: 1.35 }}>{r.s}{r.known ? "" : " · nog niet in Home Assistant"}</span>
+        <div key={r.id} className="rg">
+          <div className="row">
+            <span style={{ width: 10, height: 10, borderRadius: 5, flex: "none", background: r.c, opacity: r.known ? 1 : 0.4 }} />
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+              <span style={{ fontSize: 15, fontWeight: 500 }}>{r.t}</span>
+              <span className="mute" style={{ fontSize: 13, lineHeight: 1.35 }}>{r.s}{staat(r)}</span>
+            </div>
+            {r.known
+              ? <button className="switch sm" aria-label={r.t} aria-pressed={r.on} onClick={() => d.toggleRule(r)}><span /></button>
+              : !r.nog && <button className="pill" aria-expanded={open === r.id} aria-label={`${r.t} aansluiten`} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Sluit" : "Aansluiten"}</button>}
           </div>
-          <button className="switch sm" aria-label={r.t} aria-pressed={r.on && r.known} onClick={() => d.toggleRule(r)}>
-            <span />
-          </button>
+          {open === r.id && !r.known && <>{r.let && <p className="note">{r.let}</p>}<Aansluiten r={r} d={d} /></>}
         </div>
       ))}
     </>
