@@ -43,11 +43,11 @@ export default function Vandaag({ d, go }) {
           </span>
         )}
       </Row>
-      <Row k="Afval" v={afvalText(afval)} demo={!afval.live} />
-      <Row k="Agenda" v={lijst ? (lijst.length ? lijst.map((x) => <span key={`${x.start}${x.title}`} className="ag-regel"><span className="num mute">{wanneer(x, Date.now())}</span> {x.title}</span>) : "Geen afspraken") : `${afspraakTijd(agenda)} ${agenda.title}`} demo={!agenda.live}>
+      <Row k="Afval" v={afvalText(afval)} demo={!d.live && !afval.live} />
+      <Row k="Agenda" v={lijst ? (lijst.length ? lijst.map((x) => <span key={`${x.start}${x.title}`} className="ag-regel"><span className="num mute">{wanneer(x, Date.now())}</span> {x.title}</span>) : "Geen afspraken") : `${afspraakTijd(agenda)} ${agenda.title}`} demo={!d.live && !agenda.live}>
         {go && <button className="act-link" onClick={() => go("nu", "agenda")}>{d.agenda?.none ? "Koppelen" : "Alles"}</button>}
       </Row>
-      <Row k="Reistijd" v={`${nf(reistijd.min)} min naar werk${leave ? ` · vertrek ${leave}` : ""}`} demo={!reistijd.live} />
+      {(reistijd.live || !d.live) && <Row k="Reistijd" v={`${nf(reistijd.min)} min naar werk${leave ? ` · vertrek ${leave}` : ""}`} demo={!reistijd.live} />}
     </div>
   );
 }

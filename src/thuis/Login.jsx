@@ -1,5 +1,6 @@
 // Inloggen: één wachtwoord (APP_PASSWORD), sessie blijft 180 dagen. Met een verborgen
 // gebruikersnaam zodat iPhone het in de sleutelhanger bewaart en met Face ID invult.
+import { wisLaatst } from "./laatst.js";
 import { useEffect, useState } from "react";
 
 export function useAuth() {
@@ -20,6 +21,7 @@ export function useAuth() {
 
 export async function logout() {
   await fetch("/api/thuis/auth", { method: "DELETE" }).catch(() => {});
+  wisLaatst();
   window.dispatchEvent(new Event("thuis:unauth"));
 }
 

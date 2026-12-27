@@ -143,7 +143,7 @@ export default function WorkWeek({ d, setup, go }) {
               ? `${first.travel} min rijden naar ${first.dest.name} met het verwachte verkeer om ${first.depart} (Google, ${nf(first.km, 1)} km)`
               : first.dest
                 ? `${first.travel} min reistijd naar ${first.dest.name} (schatting; Google-rijtijd volgt zodra de sleutel en je thuisadres zijn ingesteld)`
-                : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (voorbeeld)"}`}{week.buffer ? ` + ${week.buffer} min marge.` : " (geen marge)."} De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
+                : `Kies hieronder per dag waar je heen gaat; tot dan reken ik met ${first.travel} min reistijd${r.live ? "" : " (aanname)"}`}{week.buffer ? ` + ${week.buffer} min marge.` : " (geen marge)."} De auto warmt {week.preheat} min op terwijl de kabel er nog in zit, dus met stroom van de paal en niet uit de accu. Laden is {week.readyBefore ? `${week.readyBefore} min daarvoor` : "dan"} klaar.
           </p>
           <RouteKnoppen dest={first.dest} />
         </>

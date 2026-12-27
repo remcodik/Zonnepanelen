@@ -40,9 +40,10 @@ export function onbekend(huisW, log, now) {
 export function nuAan(d, log, beurten, now) {
   const uit = new Map(), zet = (id, x) => { if (!uit.has(id)) uit.set(id, { id, ...x }); };
   const e = d.energy, vb = !d.live;
-  if (e.auto > 50) zet("auto", { naam: "Auto laadt", tekst: watt(e.auto), icon: P.laden, kleur: "var(--car)", naar: ["laden"] });
+  // Is de Pi weg, dan weet de app niet wat er nu aanstaat: alleen wat genoteerd is.
+  if (d.stil) { /* niets uit Home Assistant */ } else if (e.auto > 50) zet("auto", { naam: "Auto laadt", tekst: watt(e.auto), icon: P.laden, kleur: "var(--car)", naar: ["laden"] });
   else if (d.car.climate) zet("auto", { naam: "Auto warmt op", icon: P.heat, kleur: "var(--car)", naar: ["laden"] });
-  for (const x of d.verbruikers || []) {
+  for (const x of (!d.stil && d.verbruikers) || []) {
     const kind = x.kind || (x.how === "gemeten" && !x.lamp && !ALTIJD.test(x.name) ? NAAM.find(([re]) => re.test(x.name))?.[1] : null);
     if (!KIND[kind] || x.w < (kind === "stofzuiger" ? 10 : 15)) continue;
     const [id, naam] = KIND[kind];
@@ -63,7 +64,7 @@ export function nuAan(d, log, beurten, now) {
   }
   // Draait er al iets zwaars dat we kennen, dan is het extra verbruik niet toe te wijzen.
   const zwaar = [...uit.keys()].some((id) => ZWAAR.has(id)) || d.car.climate;
-  const o = d.live && !zwaar ? onbekend(e.huis, log, now) : null;
+  const o = d.live && !d.stil && !zwaar ? onbekend(e.huis, log, now) : null;
   if (o) zet("onbekend", { naam: "Wat staat er aan?", tekst: `±${watt(o.w)}`, icon: P.info, kleur: "var(--sunf)", vraag: o });
   return [...klaar.values(), ...uit.values()];
 }

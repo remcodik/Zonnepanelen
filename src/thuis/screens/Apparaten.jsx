@@ -60,20 +60,20 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
     weg: <Rij id="weg" icon={P.weg} kleur="var(--grid)" naam="Hele huis" status="Lampen en tv uit, Roomba start" snel={snel("weg", "Ik ga weg")} />,
     auto: (
       <Rij id="auto" icon={P.laden} kleur="var(--car)" naam="Auto" open={sub === "auto"} snel={snel("laden-nu", ctx.nuVol.aan ? "Stop laden" : "Nu vol")}
-        status={d.live && !car.live ? "Nog geen gegevens" : `${nf(car.soc)}%, ${car.charging ? "laadt" : car.plugged ? "kabel zit erin" : "kabel is los"}${car.climate ? ", warmt op" : ""}${vb}`}>
+        status={car.soc == null ? "Geen gegevens" : `${nf(car.soc)}%, ${car.charging ? "laadt" : car.plugged ? "kabel zit erin" : "kabel is los"}${car.climate ? ", warmt op" : ""}${vb}`}>
         <Tegels list={bij(isAuto)} />
         <p className="note">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>
         <button className="act-link" onClick={() => go("laden")}>Laadplan en accu ›</button>
       </Rij>
     ),
     licht: (
-      <Rij id="licht" icon={P.lampen} kleur="var(--sunf)" naam="Lampen" status={aan ? `${aan} aan` : "Alles uit"} open={sub === "licht"} snel={snel("alles-uit", "Alles uit")}>
+      <Rij id="licht" icon={P.lampen} kleur="var(--sunf)" naam="Lampen" status={aan ? `${aan} aan` : d.stil && !d.stil.at ? "Onbekend" : "Alles uit"} open={sub === "licht"} snel={snel("alles-uit", "Alles uit")}>
         <Tegels list={bij((id, a) => a.group === "licht")} />
         <button className="act-link" onClick={() => go("lampen", "scenes")}>Scènes wijzigen ›</button>
       </Rij>
     ),
     tv: (
-      <Rij id="tv" icon={P.tv} kleur="#9B7BFF" naam="Tv" status={`${tv ? "Staat aan" : "Staat uit"}${vb}`} open={sub === "tv"} snel={snel("tv", tv ? "Zet uit" : "Zet aan")}>
+      <Rij id="tv" icon={P.tv} kleur="#9B7BFF" naam="Tv" status={`${[null, "unknown", "unavailable"].includes(d.devices.tv) ? "Onbekend" : tv ? "Staat aan" : "Staat uit"}${vb}`} open={sub === "tv"} snel={snel("tv", tv ? "Zet uit" : "Zet aan")}>
         <Tegels list={bij(isTv)} />
       </Rij>
     ),

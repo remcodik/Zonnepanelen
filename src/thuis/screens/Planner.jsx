@@ -277,6 +277,11 @@ export function LaadSetup({ d, ctx }) {
 }
 
 export function PlanCard({ d, ctx }) {
+  if (d.car.soc == null) return null; // Accu.jsx zegt al waarom
+  return <Plan d={d} ctx={ctx} />;
+}
+
+function Plan({ d, ctx }) {
   const { plan, alt } = ctx;
   const car = d.car;
   const h = headline(plan, ctx, car);

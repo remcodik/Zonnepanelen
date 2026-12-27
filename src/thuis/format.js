@@ -11,6 +11,11 @@ export const kwh = (wh, d = 1) => (wh == null ? "–" : nf(wh / 1000, d));
 export const euro = (v, d = 2) => (v == null ? "–" : `€${nf(v, d)}`);
 export const hh = (h) => String(((h % 24) + 24) % 24).padStart(2, "0");
 export const time = (ts) => (ts ? new Date(ts).toLocaleTimeString("nl-NL", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) : "–");
+// "14:05", "gisteren 14:05" of "vr 14:05": wanneer iets voor het laatst gezien of gemeten is.
+export function sinds(ts) {
+  const dag = nlDate(ts), nu = nlDate();
+  return `${dag === nu ? "" : dag === addDays(nu, -1) ? "gisteren " : `${new Date(ts).toLocaleDateString("nl-NL", { weekday: "short", timeZone: TZ })} `}${time(ts)}`;
+}
 export const longDate = (ts = Date.now()) => {
   const s = new Date(ts).toLocaleDateString("nl-NL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" });
   return s.charAt(0).toUpperCase() + s.slice(1);

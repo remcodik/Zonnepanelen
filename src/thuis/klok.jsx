@@ -2,7 +2,7 @@
 // De iPhone-opdracht geeft de lijst door; hier alleen lezen, met altijd de controletijd erbij.
 import { useEffect, useState } from "react";
 import { getJson } from "./api.js";
-import { nlDate, addDays, time } from "./format.js";
+import { nlDate, addDays, sinds } from "./format.js";
 import { bijTerugkomst } from "./terug.js";
 
 export function useKlok() {
@@ -26,15 +26,11 @@ export function useKlok() {
 }
 
 const wanneer = (date) => (date === nlDate() ? "vandaag" : date === addDays(nlDate(), 1) ? "morgen" : "");
-function gezien(ts) {
-  const dag = nlDate(ts) === nlDate() ? "" : nlDate(ts) === addDays(nlDate(), -1) ? "gisteren " : `${new Date(ts).toLocaleDateString("nl-NL", { weekday: "short", timeZone: "Europe/Amsterdam" })} `;
-  return `${dag}${time(ts)}`;
-}
 
 // { kop, sub, soort: "goed" | "fout" | "stil" }
 export function klokTekst(k) {
   if (!k) return null;
-  const sub = k.checkedAt ? `gezien ${gezien(k.checkedAt)}` : "";
+  const sub = k.checkedAt ? `gezien ${sinds(k.checkedAt)}` : "";
   const n = k.next, plan = k.expected?.hm;
   switch (k.verdict) {
     case "ok": return { kop: `Wekker aan: ${wanneer(n.date)} ${n.hm}`, sub, soort: "goed" };
@@ -56,7 +52,7 @@ function klokKort(k) {
   const n = k.next;
   const icoon = k.verdict === "ok" || (k.verdict === "geen" && Boolean(n));
   const kop = icoon ? `${wanneer(n.date)} ${n.hm}`.trim() : t.kop;
-  return { ...t, kop, icoon, tijd: k.checkedAt ? `(${gezien(k.checkedAt)})` : "", lang: [t.kop, t.sub].filter(Boolean).join(", ") };
+  return { ...t, kop, icoon, tijd: k.checkedAt ? `(${sinds(k.checkedAt)})` : "", lang: [t.kop, t.sub].filter(Boolean).join(", ") };
 }
 
 export function WekkerStand({ k, go }) {

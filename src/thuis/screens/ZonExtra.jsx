@@ -13,6 +13,11 @@ import { nf, euro, hh, nlDate, addDays } from "../format.js";
 const DEMO_INV = [212, 208, 215, 210, 206, 211, 214, 209, 171, 207, 213, 210, 205, 212, 209, 211].map((w, i) => ({ id: `12223610${String(i + 1).padStart(4, "0")}`, w }));
 
 export function Panelen({ d }) {
+  if (d.live && !d.inverters) return <Uitklap titel="Per paneel" sub="Geen gegevens"><p className="note">De omvormers geven nu niets door aan Home Assistant.</p></Uitklap>;
+  return <PerPaneel d={d} />;
+}
+
+function PerPaneel({ d }) {
   const live = Boolean(d.inverters);
   const list = d.inverters || DEMO_INV;
   const night = live && list.every((x) => x.w < 5);

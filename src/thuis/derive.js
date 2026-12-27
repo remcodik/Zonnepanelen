@@ -223,7 +223,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   const rad = Object.fromEntries((d.forecast?.hours || []).map((h) => [h.t.slice(0, 13), h.w]));
   const priceBy = Object.fromEntries(priceHours(d).map((h) => [hourKey(h.t), h.price]));
   const t = tariffFor(d.settings?.tariffs, nlDate());
-  const need = Math.max(0, ((car.target - car.soc) / 100) * CAR.batteryKwh);
+  const need = car.soc == null ? 0 : Math.max(0, ((car.target - car.soc) / 100) * CAR.batteryKwh); // accu onbekend: geen advies
   const house = houseKw ?? HOUSE_KW;
   const maxKw = Math.min(CAR.maxKw, car.laadKw ?? CAR.maxKw); // laadt hij nu langzamer, dan daarmee rekenen
 
