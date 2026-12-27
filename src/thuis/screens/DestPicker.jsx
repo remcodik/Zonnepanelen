@@ -50,7 +50,7 @@ export default function DestPicker({ date, week, onClose }) {
           </span>
           <span style={{ display: "flex", flexDirection: "column" }}>
             <b style={{ fontSize: 14, fontWeight: 500 }}>Thuiswerken</b>
-            <span className="mute" style={{ fontSize: 12 }}>Geen rit: geen voorverwarmen, geen wekker, laden op zon</span>
+            <span className="mute" style={{ fontSize: 12 }}>Geen rit en geen voorverwarmen, laden op zon, {week.homeWake ? `wekker ${week.homeWake}` : "geen wekker"}</span>
           </span>
         </button>
       )}

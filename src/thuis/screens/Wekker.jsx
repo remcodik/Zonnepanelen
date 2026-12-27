@@ -1,7 +1,7 @@
 // Wekker: wektijd = vertrek − X min. Met één tik via de iPhone-opdracht "Thuis wekker",
 // of elke avond automatisch via een Opdrachten-automatisering die /api/thuis/wake leest.
 import { useEffect, useState } from "react";
-import { useWerkweek, setWeek, useTravel, upcoming, toMin, fromMin, syncWeek } from "../werkweek.js";
+import { useWerkweek, setWeek, useTravel, upcoming, homeWakeOn, toMin, fromMin, syncWeek } from "../werkweek.js";
 import { time } from "../format.js";
 import { useKlok, klokTekst, klokPrompt } from "../klok.jsx";
 
@@ -61,9 +61,11 @@ export default function Wekker({ d, setup, go }) {
 
   const fallback = d.daily.reistijd?.min ?? week.fallbackMin;
   const nowMin = toMin(time(Date.now()));
-  const next = upcoming(week, tr.map, fallback, 3, nowMin).find((u) => u.dayOffset > 0 || toMin(u.depart) - week.wake > nowMin);
+  const next = upcoming(week, tr.map, fallback, 5, nowMin, true)
+    .map((u) => ({ ...u, wake: u.home ? homeWakeOn(week, u.date) : fromMin(toMin(u.depart) - week.wake) }))
+    .find((u) => u.wake && (u.dayOffset > 0 || toMin(u.wake) > nowMin));
   if (!next && !setup) return null;
-  const wake = next ? fromMin(toMin(next.depart) - week.wake) : "–";
+  const wake = next ? next.wake : "–";
   const run = `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent(wake)}`;
   const copy = (link, what) => navigator.clipboard?.writeText(link).then(() => d.say(`${what} gekopieerd`));
 
@@ -77,7 +79,7 @@ export default function Wekker({ d, setup, go }) {
           <span className="mute" style={{ fontSize: 12 }}>{next ? `Berekende wektijd ${dayLabel(next)}` : "Wekker"}</span>
           <span className="num" style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1 }}>{wake}</span>
         </div>
-        <span className="mute" style={{ fontSize: 12, textAlign: "right", lineHeight: 1.4 }}>{next && <>vertrek {next.depart}<br /></>}{week.wake} min ervoor</span>
+        <span className="mute" style={{ fontSize: 12, textAlign: "right", lineHeight: 1.4 }}>{next?.home ? "thuiswerken" : <>{next && <>vertrek {next.depart}<br /></>}{week.wake} min ervoor</>}</span>
       </div>
 
       {setup && <div className="seg" role="radiogroup" aria-label="Wekker voor vertrek" style={{ display: "flex", gap: 6 }}>
