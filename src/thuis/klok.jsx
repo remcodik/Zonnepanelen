@@ -53,7 +53,7 @@ export function WekkerStand({ k, go, className = "", style }) {
   const t = klokTekst(k);
   if (!t) return null;
   return (
-    <button className={`klok ${t.soort} ${className}`} style={style} onClick={() => go("instellingen", "werk")}>
+    <button className={`klok ${t.soort} ${className}`} style={style} onClick={() => go("laden", "week")}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {t.soort === "goed" ? <path d="M5 13l4.500 4.500L19 7" /> : t.soort === "fout" ? <path d="M12 4v10M12 19v.5" /> : <><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 1.500" /></>}
       </svg>

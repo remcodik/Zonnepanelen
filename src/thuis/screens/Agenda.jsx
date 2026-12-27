@@ -1,4 +1,4 @@
-// Agenda: alle afspraken van de komende twee weken. Per titel kies je of hij op het hoofdscherm
+// Agenda (onder de taken op #nu/agenda): alle afspraken van de komende twee weken. Per titel kies je of hij op het hoofdscherm
 // mag; dat geldt voor alle toestellen. Zonder koppeling staan hier de stappen.
 import { useState } from "react";
 import { postJson } from "../api.js";
@@ -38,6 +38,7 @@ export default function Agenda({ d, now }) {
   return (
     <>
       {a.warning && <div className="banner">Agenda: {a.warning}. {a.stale ? `Je ziet de stand van ${time(a.at)}.` : "Een van je agenda's ontbreekt nu."}</div>}
+      <div className="hz-sh ag-kop"><h2>Afspraken</h2></div>
       {!dagen.length && <div className="card mute">Geen afspraken in de komende twee weken.</div>}
       {dagen.map(([dag, items]) => (
         <section key={dag} className="card ag-dag">

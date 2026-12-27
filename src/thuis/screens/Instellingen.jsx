@@ -14,6 +14,7 @@ import WorkWeek from "./WorkWeek.jsx";
 import Wekker from "./Wekker.jsx";
 import Koppelen from "./Koppelen.jsx";
 import Bronnen from "./Bronnen.jsx";
+import { IphoneUitleg } from "./Acties.jsx";
 import HerinneringenUitleg from "./Herinneringen.jsx";
 import { TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
@@ -224,6 +225,27 @@ function Laad({ d, go, ctx }) {
   return (<><Back go={go} /><LaadSetup d={d} ctx={ctx} /></>);
 }
 
+function Regels({ d, go }) {
+  return (
+    <>
+      <Back go={go} />
+      {!d.live && <p className="note">Voorbeeld: thuis verandert er nog niets.</p>}
+      {d.rules.map((r) => (
+        <div key={r.id} className="row" style={{ opacity: r.known ? 1 : 0.5 }}>
+          <span style={{ width: 10, height: 10, borderRadius: 5, flex: "none", background: r.c }} />
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: 15, fontWeight: 500 }}>{r.t}</span>
+            <span className="mute" style={{ fontSize: 13, lineHeight: 1.35 }}>{r.s}{r.known ? "" : " · nog niet in Home Assistant"}</span>
+          </div>
+          <button className="switch sm" aria-label={r.t} aria-pressed={r.on && r.known} onClick={() => d.toggleRule(r)}>
+            <span />
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function Werk({ d, go }) {
   return (
     <>
@@ -258,6 +280,7 @@ function Menu({ d, go, auth, theme }) {
   const s = d.settings || {};
   const week = useWerkweek();
   const cur = s.current;
+  const regels = d.rules.filter((r) => r.on && r.known).length;
   const dagen = week.on ? ["zo", "ma", "di", "wo", "do", "vr", "za"].filter((_, i) => week.days[i]) : [];
   const dagTxt = !week.on ? "uit" : dagen.join(" ");
   return (
@@ -276,6 +299,7 @@ function Menu({ d, go, auth, theme }) {
           sub={week.on ? `${dagTxt} · op werk ${week.arrive} · bestemming per dag · wekker` : "Werkweek staat uit"} />
         <Item icon="⚡" bg="var(--chip)" title="Slim laden" onClick={() => go("instellingen", "laden")}
           sub={`Laadlimiet ${d.car?.target ?? 80}% · zon voorrang ${(localStorage.getItem("thuis:laadmodus") || "zon") === "goedkoop" ? "uit" : "aan"}`} />
+        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("instellingen", "regels")} sub={`${regels} ${regels === 1 ? "staat" : "staan"} aan${d.live ? "" : " · voorbeeld"}`} />
       </div>
 
       <span className="set-sec">Koppelingen</span>
@@ -284,6 +308,11 @@ function Menu({ d, go, auth, theme }) {
         <Item icon="✓" bg="var(--good)" title="Aansluiten" onClick={() => go("instellingen", "koppelen")} sub="Checklist per bron: wat werkt al, wat moet nog" />
         <Item icon="☑" bg="var(--chip)" title="Herinneringen" onClick={() => go("instellingen", "herinneringen")} sub={d.states?.[TAKEN] ? "Gekoppeld, staat op Dag" : "Lijst van je iPhone op Dag zetten"} />
       </div>
+      {!d.doorbell && (
+        <Uitklap titel="Nog niet gekoppeld" sub="Ring-deurbel">
+          <p className="note">Wacht op de Ring in Home Assistant. Daarna komt op Huis bij elke druk op de bel een foto, zonder abonnement, 30 dagen bewaard.</p>
+        </Uitklap>
+      )}
 
       <span className="set-sec">App</span>
       <div className="card set-group">
@@ -293,12 +322,12 @@ function Menu({ d, go, auth, theme }) {
         <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Losse widgets voor beginscherm en pc, plus iPhone-widgets" />
       </div>
 
-      <Uitklap titel="Elders in de app" sub="Vertrek, scènes, knoppen, doel, slimme regels">
+      <IphoneUitleg />
+      <Uitklap titel="Elders in de app" sub="Vertrek, scènes, knoppen, doel">
         <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Auto: vertrektijd en laadadvies; Nu vol en Verwarm zijn knoppen" />
         <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen", "scenes")} sub="Licht: scènes maken, wijzigen en verbergen" />
         <Item icon="▦" bg="var(--chip)" title="Knoppen" onClick={() => go("acties", "indelen-dag")} sub="Welke knoppen bovenaan Dag, Licht, Auto en Huis staan" />
         <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Verbruik" />
-        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis", "regels")} sub="Huis: regels aan of uit" />
       </Uitklap>
 
       {auth?.required && <button onClick={logout} className="pill" style={{ alignSelf: "center", color: "var(--bad)" }}>Uitloggen</button>}
@@ -310,6 +339,7 @@ export default function Instellingen({ d, go, ctx, sub, auth, theme }) {
   if (sub === "tarieven") return <Tarieven d={d} go={go} />;
   if (sub === "adres") return <Adres d={d} go={go} />;
   if (sub === "werk") return <Werk d={d} go={go} />;
+  if (sub === "regels") return <Regels d={d} go={go} />;
   if (sub === "laden") return <Laad d={d} go={go} ctx={ctx} />;
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
   if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;

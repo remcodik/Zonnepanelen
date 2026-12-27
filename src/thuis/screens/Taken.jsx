@@ -1,8 +1,7 @@
 // Taken (iPhone-herinneringen): de lijst met afvinken en per taak een schakelaar "Dag". Gebruikt op Dag
-// (alleen de taken die daar horen) en op Huis (alles).
+// (alleen de taken die daar horen) en bij de agenda (alles).
 import { useState } from "react";
 import { useHerinneringen, wanneer } from "../herinneringen.js";
-import Uitklap from "./Uitklap.jsx";
 
 const nuNodig = (x, now) => wanneer(x.due, now).rang <= 1;
 
@@ -32,16 +31,22 @@ export function TaakLijst({ h, taken, now }) {
   );
 }
 
-export default function Taken({ d, open }) {
+export default function Taken({ d, go }) {
   const [now] = useState(Date.now);
   const h = useHerinneringen(d, true);
-  if (!h.er) return null;
+  if (!h.er) return (
+    <section className="hz-sec">
+      <div className="hz-sh"><h2>Taken</h2><button className="act-link" onClick={() => go("instellingen", "herinneringen")}>Koppelen ›</button></div>
+      <p className="note">Je herinneringen van de iPhone zijn nog niet gekoppeld.</p>
+    </section>
+  );
   const n = h.openstaand.length, nu = h.openstaand.filter((x) => nuNodig(x, now)).length;
   return (
-    <Uitklap titel="Taken" id="hs-taken" open={open} sub={h.fout && !h.geladen ? "Niet geladen" : n ? [nu && `${nu} nu`, n > nu && `${n - nu} straks`].filter(Boolean).join(", ") : "Alles gedaan"}>
+    <section className="hz-sec" aria-label="Taken">
+      <div className="hz-sh"><h2>Taken</h2><span className="mute">{h.fout && !h.geladen ? "Niet geladen" : n ? [nu && `${nu} nu`, n > nu && `${n - nu} straks`].filter(Boolean).join(", ") : "Alles gedaan"}</span></div>
       {h.fout && <p className="note">{h.fout}</p>}
       <TaakLijst h={h} taken={h.alles} now={now} />
       <details className="va-uitleg"><summary>Hoe werkt dit?</summary><p className="note">"Nu doen" is te laat of vandaag, de rest is "Straks". Een notitie bij de herinnering op je iPhone verschijnt hier als uitleg bij die taak. Te laat, vandaag en morgen staan vanzelf op Dag, de rest alleen hier. Met de knop "Dag" zet je een taak er zelf op of haal je hem weg. Boodschappen zijn een aparte lijst en komen nooit op Dag.</p></details>
-    </Uitklap>
+    </section>
   );
 }

@@ -87,7 +87,7 @@ export default function Sessies({ d, go }) {
 
   return (
     <>
-      <button onClick={() => go("laden")} style={{ alignSelf: "flex-start", background: "transparent", border: 0, padding: "2px 0", color: "var(--grid)", font: "inherit", fontSize: 15, cursor: "pointer" }}>‹ Laden</button>
+      <button onClick={() => go("laden", "opbrengst")} style={{ alignSelf: "flex-start", background: "transparent", border: 0, padding: "2px 0", color: "var(--grid)", font: "inherit", fontSize: 15, cursor: "pointer" }}>‹ Opbrengst</button>
 
       <div className="seg" role="group" aria-label="Periode" style={{ gridTemplateColumns: "repeat(5,minmax(0,1fr))" }}>
         {[["maand", "Maand"], ["vorige", "Vorige"], ["jaar", "Jaar"], ["alles", "Alles"], ["eigen", "Eigen"]].map(([k, l]) => (

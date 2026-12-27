@@ -1,15 +1,13 @@
 // Eén regel op Dag met de eerste taak die daar hoort. Het rondje vinkt hem meteen af; nog een tik zet hem terug.
 // Tik op de tekst = de hele lijst klapt uit over het scherm, want Dag scrolt niet.
-// Niets voor Dag of nog niet gekoppeld: geen regel. Alle taken staan op Huis.
+// Niets voor Dag of nog niet gekoppeld: geen regel. Alle taken staan bij de agenda (#nu/agenda).
 import { useEffect, useRef, useState } from "react";
-import { useHerinneringen, wanneer } from "../herinneringen.js";
+import { wanneer } from "../herinneringen.js";
 import { TaakLijst } from "../screens/Taken.jsx";
 
 const TERUG = 5000; // zo lang blijft een afgevinkte taak staan om hem terug te zetten
 
-export default function Herinneringen({ d, now, go }) {
-  const [open, setOpen] = useState(false);
-  const h = useHerinneringen(d, open);
+export default function Herinneringen({ h, open, setOpen, now, go }) {
   const [bij, setBij] = useState([]); // wat er stond bij het openklappen: weghalen van Dag laat de regel nog even staan
   const [net, setNet] = useState(null); // net afgevinkt op de regel zelf
   const el = useRef();
@@ -25,7 +23,7 @@ export default function Herinneringen({ d, now, go }) {
     document.addEventListener("pointerdown", buiten);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", buiten); document.removeEventListener("keydown", esc); };
-  }, [open]);
+  }, [open, setOpen]);
 
   const dag = h.openstaand.filter(h.opDag), n = dag.length;
   if (!h.er || (!open && !n && !net && !(h.fout && !h.geladen))) return null;
@@ -44,7 +42,7 @@ export default function Herinneringen({ d, now, go }) {
           <TaakLijst h={h} taken={lijst} now={now} />
           {h.fout && <p>{h.fout}</p>}
           {!h.fout && !n && <p>Niets meer voor Dag.</p>}
-          {rest > 0 && <button className="her-rest" onClick={() => go("huis", "taken")}>Nog {rest} {rest === 1 ? "andere taak" : "andere taken"} op Huis ›</button>}
+          <button className="her-rest" onClick={() => go("nu", "agenda")}>{rest > 0 ? `Nog ${rest} ${rest === 1 ? "andere taak" : "andere taken"}, alles bekijken ›` : "Agenda en alle taken ›"}</button>
         </div>
       )}
       <div className="her-rij">
@@ -52,7 +50,7 @@ export default function Herinneringen({ d, now, go }) {
         <button className="her-regel" aria-expanded={open} aria-label={`Taken, ${n} op Dag${eerste ? `, eerste: ${eerste.titel}` : ""}`} onClick={klapUit}>
           <b>{open ? "Taken" : eerste ? eerste.titel : h.fout ? "Taken niet geladen" : "Taken klaar voor vandaag"}</b>
           {!open && (net ? <em>klaar</em> : w?.tekst && <em className={w.rang <= 1 ? "laat" : ""}>{w.tekst}</em>)}
-          <i aria-hidden="true">{!open && n > 1 && !net ? `+${n - 1} ` : ""}{open ? "▾" : "▴"}</i>
+          <i aria-hidden="true">{!open && n > 1 && !net ? `+${n - 1} ` : ""}{open ? "▴" : "▾"}</i>
         </button>
       </div>
     </div>
