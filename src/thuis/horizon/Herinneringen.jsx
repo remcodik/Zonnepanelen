@@ -50,7 +50,7 @@ export default function Herinneringen({ h, open, setOpen, now, go }) {
         <button className="her-regel" aria-expanded={open} aria-label={`Taken, ${n} op Dag${eerste ? `, eerste: ${eerste.titel}` : ""}`} onClick={klapUit}>
           <b>{open ? "Taken" : eerste ? eerste.titel : h.fout ? "Taken niet geladen" : "Taken klaar voor vandaag"}</b>
           {!open && (net ? <em>klaar</em> : w?.tekst && <em className={w.rang <= 1 ? "laat" : ""}>{w.tekst}</em>)}
-          <i aria-hidden="true">{!open && n > 1 && !net ? `+${n - 1} ` : ""}{open ? "▾" : "▴"}</i>
+          <i aria-hidden="true">{!open && n > 1 && !net ? `+${n - 1} ` : ""}{open ? "▴" : "▾"}</i>
         </button>
       </div>
     </div>

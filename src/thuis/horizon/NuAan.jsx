@@ -1,4 +1,4 @@
-// Regel op Dag met wat er nu aanstaat. Is er iets groots aan dat de app niet kent, dan vraagt hij wat het is:
+// Regel op Dag, onder de horizon, met wat er nu aanstaat. Is er iets groots aan dat de app niet kent, dan vraagt hij wat het is:
 // een tik noteert het als beurt, zodat de app meteen leert wat het kost. Bij een genoteerd apparaat opent een tik
 // de eindtijd, om die aan te passen.
 import { useEffect, useRef, useState } from "react";
