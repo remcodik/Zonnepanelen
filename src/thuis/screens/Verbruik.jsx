@@ -12,6 +12,7 @@ import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { sluipNu } from "../verbruik.js";
 import { Q } from "../viz.jsx";
+import Uitklap from "./Uitklap.jsx";
 
 function lampW(l) {
   if (l.off || !l.onCount) return 0;
@@ -72,6 +73,7 @@ export default function Verbruik({ d, sluip }) {
   const auto = b.parts.find((p) => p.id === "auto");
   const thuis = b.parts.filter((p) => p.id !== "auto");
   const total = Math.max(1, thuis.reduce((a, p) => a + p.w, 0));
+  const meest = thuis.filter((p) => p.id !== "overig").reduce((m, p) => (!m || p.w > m.w ? p : m), null);
   const nacht = sluip ? sluipNu(sluip.dagen) : null;
   const lampen = b.parts.find((p) => p.id === "lampen");
   const koel = b.parts.find((p) => p.id === "koel");
@@ -91,10 +93,7 @@ export default function Verbruik({ d, sluip }) {
 
   return (
     <>
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h2 className="h2b">Nu in huis: {nf(total)} W</h2>
-        </div>
+      <Uitklap titel="Nu in huis" sub={`${nf(total)} W${meest?.w > 0 ? `, het meest: ${meest.name.replace(/ \(.*/, "").toLowerCase()}` : ""}${b.live ? "" : " · voorbeeld"}`}>
         <div style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", background: "var(--chip)" }} role="img" aria-label="Verbruik per soort apparaat">
           {thuis.filter((p) => p.w > 0).map((p) => (
             <span key={p.id} title={`${p.name}: ${nf(p.w)} W`} style={{ width: `${(p.w / total) * 100}%`, background: p.c, borderRight: "2px solid var(--card)" }} />
@@ -129,20 +128,19 @@ export default function Verbruik({ d, sluip }) {
         {auto && <div className="va-rij"><span><i style={{ background: "var(--car)" }} />Auto laadt<small>telt niet mee, wordt vergoed</small></span><b className="num">{nf(auto.w)} W</b><Q q={b.live ? auto.how : "demo"} /></div>}
         <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
         <details className="va-uitleg">
-          <summary>{b.live ? "" : "Voorbeeld. "}Hoe weet de app dit?</summary>
+          <summary>Hoe weet de app dit?</summary>
           <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. De rest is Overig. "/jr" is wat het kost als het een jaar zo zou blijven.</p>
         </details>
-      </div>
+      </Uitklap>
 
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <h2 className="h2b" style={{ marginBottom: 6 }}>Hier kun je op besparen</h2>
+      <Uitklap titel="Hier kun je op besparen" sub={tips[0].t}>
         {tips.map((x) => (
           <div key={x.t} style={{ display: "flex", flexDirection: "column", gap: 3, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
             <b style={{ fontSize: 16, fontWeight: 600 }}>{x.t}</b>
             <span className="mute" style={{ fontSize: 15, lineHeight: 1.4 }}>{x.s}</span>
           </div>
         ))}
-      </div>
+      </Uitklap>
     </>
   );
 }

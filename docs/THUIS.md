@@ -5,8 +5,8 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 
 ## Ontwerp: de horizon (21 dec)
 - Tabs Dag, Licht, Auto, Inzicht, Huis; de schil staat in `src/thuis/horizon/`. Adressen: `#nu`, `#lampen`, `#laden`,
-  `#inzicht`, `#huis`, `#acties`, `#instellingen` en `#wand`. Het eerdere ontwerp met tegels is op 22 december verwijderd (zie git).
-- Rechtsboven op elk scherm: ververs, wandstand, alle acties, instellingen. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
+  `#inzicht`, `#huis`, `#instellingen` en `#wand`; `#acties/indelen-…` is Knoppen indelen en elk ander `#acties`-adres opent Huis. Het eerdere ontwerp met tegels is op 22 december verwijderd (zie git).
+- Rechtsboven op elk scherm: het tandwiel (instellingen); op de iPad ook de wandstand. Verversen: tik op "Live gemeten" op Dag, of Instellingen > App. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
 - Licht: de kwast "Kies" selecteert een lamp zonder te schakelen; daarna stel je hem eronder precies in. Het cijfer bij de tab is het aantal lampen dat aan is.
 - Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
   (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Even vasthouden (350 ms) en dan slepen kijkt terug of vooruit; een losse tik doet niets.
@@ -266,7 +266,7 @@ minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:auto
 Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.
 
-## Apparaten meten: vaatwasser, wasmachine, oven en korte proeven (24 dec)
+## Apparaten meten: vaatwasser, wasmachine, droger, oven, inductie en korte proeven (24 dec)
 Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
 Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.
 - `api/_lib/beurten.js`: per 5 minuten huis = zon + net - auto, min het normale verbruik (de lijn tussen de mediaan van het uur
@@ -286,3 +286,16 @@ De Samsung-koppeling kan een tv alleen uitzetten. Aanzetten lukt pas met een aut
 "Apparaat is verzocht om in te schakelen" (`samsungtv.turn_on`) en een actie die de tv wekt, zoals een Wake on LAN-pakket.
 Zonder die automatisering antwoordt HA met status 400. De app zegt dan dat de wek-automatisering ontbreekt; Film en eigen knoppen
 voeren hun andere stappen gewoon uit.
+
+## Rustiger schermen (27 dec)
+- Dag toont geen beursprijs en geen zin meer. Bij slepen of "Morgen" staat er alleen iets als er op dat moment iets gebeurt (zon onder, vertrek).
+- Bediening staat per apparaat in `screens/Apparaten.jsx`: één regel met de stand en de belangrijkste knop, de rest klapt uit. Dit staat op Huis. Het losse scherm Acties is daarin opgegaan: knoppen die daar vaststonden komen achter de knoppenrij van Huis (max. 24), `schermen.acties` blijft leeg in de opslag. Een nieuwe actie in `actions()` komt vanzelf bij het apparaat waar de id mee begint (`tv-`, `roomba-`, `beurt-`), anders onderaan.
+- Adressen: `#huis/tv`, `#huis/roomba`, `#huis/vaat`, `#huis/auto`, `#huis/licht`, `#huis/meten` openen die regel (oude `#acties/…` ook); `#huis/regels` opent de slimme regels.
+- Inzicht: het eerste onderdeel per tab staat open, de rest is ingeklapt met de conclusie onder de titel (`Uitklap`, `sub`). Uitleg staat achter "Hoe weet de app dit?" en dergelijke.
+- Staafgrafieken hebben een maatlijn op een rond getal (`Maatlijn` in `viz.jsx`). De beursprijs staat onder Inzicht > Prijzen, ingeklapt, met staven vanaf nul.
+- Inzicht opent op Verbruik. Elke staaf is gesplitst in "altijd aan" (laagste nachtuur van die dag maal de gemeten uren) en de rest. Per uur staat er een streepje op het gemiddelde van dat uur over 28 dagen. "Altijd aan, per nacht" vergelijkt de laatste nacht met de mediaan van de nachten ervoor; binnen 10 W heet dat "zoals normaal". Grafieken staan open, alle tekst zit achter "Uitleg".
+
+## Nu aan en taken op Dag (27 dec)
+- Onder de wekkerregel op Dag staat wat er nu aanstaat (`aan.js`, `horizon/NuAan.jsx`). Niets aan = geen regel. Bronnen, in volgorde: Home Assistant (auto, tv, Roomba, en zodra gekoppeld Home Connect en meetstekkers, herkend aan de naam), daarna genoteerde beurten. Altijd-aan-apparaten staan er niet bij. Home Connect wordt herkend aan de mogelijke standen (`run`, `delayedstart`) en de naam van het apparaat, want HA vertaalt de entity-namen; alleen `run` telt als aan. Geeft de kookplaat geen stand door, dan telt zijn aan/uit-schakelaar (het kinderslot niet).
+- "Wat staat er aan?" verschijnt als het huis zonder auto minstens 1000 W boven normaal zit (normaal = 20e percentiel van vandaag, of 400 W zolang er minder dan 2 uur gemeten is) en minstens één heel vak van 5 minuten dat ook laat zien. De app raadt niet welk apparaat het is: verwarmende apparaten trekken allemaal ongeveer 2 kW. Een tik op een apparaat noteert een beurt vanaf het begin van de piek. "Iets anders" verbergt de vraag tot er een nieuwe piek begint. Loopt er al iets zwaars dat de app kent, dan komt de vraag niet.
+- Een taak staat op Dag als hij te laat is of vandaag of morgen moet (`hoortOpDag`). De knop "Dag" per taak gaat daarvoor; opslag in Redis `thuis:takendag` (`uid` met ja of nee, geen titels) via `POST /api/thuis/herinneringen { uid, dag }`. Alle taken staan op Huis onder "Taken" (`#huis/taken`), verdeeld in "Nu doen" (te laat of vandaag) en "Straks". De notitie bij een herinnering zit achter "Uitleg". Boodschappen zijn een aparte lijst en komen niet op Dag.

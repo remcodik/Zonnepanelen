@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { TAKEN } from "../../api/_lib/thuis-config.js";
 import { getJson, postJson } from "./api.js";
-import { nlDate, time } from "./format.js";
+import { addDays, nlDate, time } from "./format.js";
 import { bijTerugkomst } from "./terug.js";
 
 const dagVan = (due) => (due.length === 10 ? due : nlDate(Date.parse(due)));
@@ -24,19 +24,26 @@ export function wanneer(due, now) {
 const sleutel = (x) => (x.due ? (x.due.length === 10 ? Date.parse(`${x.due}T23:59:00`) : Date.parse(x.due)) : Infinity);
 const opDatum = (a, b) => { const p = sleutel(a), q = sleutel(b); return p === q ? 0 : p - q; };
 
+// Hoort een taak op Dag? Remco's eigen keuze gaat voor; anders alleen te laat, vandaag en morgen.
+export function hoortOpDag(x, keuze, now = Date.now()) {
+  if (typeof keuze[x.uid] === "boolean") return keuze[x.uid];
+  return Boolean(x.due) && dagVan(x.due) <= addDays(nlDate(now), 1);
+}
+
 export function useHerinneringen(d, open) {
   const st = d.live ? d.states?.[TAKEN] : null;
   const er = Boolean(st) && !["unavailable", "unknown"].includes(st.state);
   const stand = er ? `${st.state}|${st.updated}` : null;
   const [items, setItems] = useState(null);
   const [fout, setFout] = useState(null);
+  const [keuze, setKeuze] = useState({}); // uid -> wel of niet op Dag
   const [klaar, setKlaar] = useState({}); // uid -> afgevinkte herinnering, blijft doorgestreept staan tot je dichtklapt
 
   useEffect(() => {
     if (!stand) { setItems(null); return; }
     let weg = false;
     const laad = () => document.visibilityState === "visible" && getJson("/api/thuis/herinneringen")
-      .then((r) => { if (!weg) { setItems(r.items); setFout(null); } })
+      .then((r) => { if (!weg) { setItems(r.items); setKeuze(r.dag || {}); setFout(null); } })
       .catch((e) => { if (!weg) setFout(e.message); });
     laad();
     const t = setInterval(laad, 5 * 60000);
@@ -66,8 +73,19 @@ export function useHerinneringen(d, open) {
     }
   }, [d.say]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const zetDag = useCallback(async (x, op) => {
+    const oud = keuze[x.uid];
+    setKeuze((k) => ({ ...k, [x.uid]: op }));
+    try {
+      await postJson("/api/thuis/herinneringen", { uid: x.uid, dag: op });
+    } catch (e) {
+      setKeuze((k) => ({ ...k, [x.uid]: oud }));
+      d.say(`Taak: ${e.message}`);
+    }
+  }, [d.say, keuze]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const lijst = items || [];
   const openstaand = lijst.filter((x) => !klaar[x.uid]).sort(opDatum);
   const alles = [...lijst, ...Object.values(klaar).filter((x) => !lijst.some((y) => y.uid === x.uid))].sort(opDatum);
-  return { er, geladen: items != null, openstaand, alles, klaar, zet, fout };
+  return { er, geladen: items != null, openstaand, alles, klaar, zet, fout, zetDag, opDag: (x) => hoortOpDag(x, keuze) };
 }

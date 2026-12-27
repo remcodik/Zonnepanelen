@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chargePlanner, nextDeparture } from "../derive.js";
 import { euro, hh, nf, time, nlDate } from "../format.js";
+import { Maatlijn } from "../viz.jsx";
+import Uitklap from "./Uitklap.jsx";
 import { useWerkweek, useTravel, upcoming, toMin, fromMin } from "../werkweek.js";
 
 const DAYS = ["Vandaag", "Morgen", "Overmorgen"];
@@ -175,7 +177,7 @@ export function headline(plan, ctx, car) {
   if (plan.short > 0.5) small = `Er past maar ${nf(plan.charged, 0)} van ${nf(plan.need, 0)} kWh in de tijd tot vertrek. Kies "Nu vol" of een later vertrek.`;
   else if (plan.sun < 0.5) {
     const nets = plan.active.filter((s) => s.grid > 0);
-    small = `${nf(plan.charged, 0)} kWh, alles uit het net${nets.length ? ` (${hh(nets[0].hour)}–${hh(nets[nets.length - 1].hour + 1)}u` + (nets.every((s) => s.price != null) ? ", goedkoopste uren)" : ")") : ""}.`;
+    small = `${nf(plan.charged, 0)} kWh, alles uit het net${nets.length ? (nets.at(-1).ts - nets[0].ts === (nets.length - 1) * 3600000 ? ` (${hh(nets[0].hour)}–${hh((nets.at(-1).hour + 1) % 24)}u` : ` (${nets.length} losse uren vanaf ${hh(nets[0].hour)}u`) + (nets.every((s) => s.price != null) ? ", goedkoopste uren)" : ")") : ""}.`;
     if (ctx.mode === "zon") small += plan.pvTotal < 0.2 ? " Vóór je vertrek komt er geen zon meer." : plan.pvTotal < 5 ? ` Tot je vertrek komt er maar ~${nf(plan.pvTotal, 1)} kWh zon: te weinig.` : " Het zonne-overschot vóór vertrek haalt de 4,1 kW niet die de paal minimaal vraagt.";
   } else small = `${nf(plan.charged, 0)} kWh, waarvan ${nf(plan.sun, 0)} kWh van je eigen dak en ${nf(plan.grid, 0)} kWh uit het net.`;
   return { big: ready, sub: `${pct}% · ${plan.sunShare}% zon`, small };
@@ -194,7 +196,7 @@ function DepartureControl({ ctx }) {
   }
   const track = `linear-gradient(90deg, color-mix(in srgb, var(--ink) 10%, transparent) 0 ${pct}%, transparent ${pct}%), linear-gradient(90deg, ${stops.join(",")})`;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 15, fontWeight: 500 }}>Vertrek</span>
         <span className="num" style={{ fontSize: 30, fontWeight: 500, letterSpacing: "-.04em" }}>{fromMin(v)}</span>
@@ -274,7 +276,7 @@ export function LaadSetup({ d, ctx }) {
   );
 }
 
-export function PlanCard({ d, ctx, go }) {
+export function PlanCard({ d, ctx }) {
   const { plan, alt } = ctx;
   const car = d.car;
   const h = headline(plan, ctx, car);
@@ -291,12 +293,12 @@ export function PlanCard({ d, ctx, go }) {
         <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.05 }}>{h.big}</span>
         {h.sub && <span className="num" style={{ fontSize: 15, color: plan.sunShare > 0 ? "var(--sun)" : "var(--mute)" }}>{h.sub}</span>}
       </div>
-      <p className="note" style={{ fontSize: 14 }}>{h.small}</p>
-      {plan.need >= 0.5 && !ctx.nuVol.aan && <p className="note" style={{ fontSize: 14 }}><b>Dit is een advies.</b> De app start en stopt het laden niet zelf.</p>}
+      <p className="note">{h.small}{plan.need >= 0.5 && !ctx.nuVol.aan ? " De app start het laden niet zelf." : ""}</p>
 
       {slots.length > 0 && (
         <div>
           <div style={{ display: "flex", gap: 1.5, alignItems: "flex-end", height: 96, position: "relative" }} role="img" aria-label="Laadplan per uur: zon en net">
+            <Maatlijn max={max} eenheid="kWh" />
             {slots.map((s) => (
               <div key={s.ts} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", position: "relative" }} title={`${hh(s.hour)}u · zon ~${nf(s.pv, 1)} kWh${s.price != null ? ` · ${euro(s.price)}` : ""}`}>
                 {s.pv > 0.05 && <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${(s.pv / max) * 100}%`, borderRadius: 2, background: "var(--sunf)", opacity: 0.16 }} />}
@@ -308,8 +310,8 @@ export function PlanCard({ d, ctx, go }) {
           </div>
           <div style={{ display: "flex", gap: 1.5, marginTop: 6 }}>
             {slots.map((s, i) => (
-              <span key={s.ts} className="num mute" style={{ flex: 1, fontSize: 10, textAlign: "left", whiteSpace: "nowrap", overflow: "visible", width: 0 }}>
-                {i % every === 0 || (s.hour === 0 && i > 0) ? (s.hour === 0 ? "0u" : hh(s.hour)) : ""}
+              <span key={s.ts} className="num mute" style={{ flex: 1, fontSize: 12, textAlign: "left", whiteSpace: "nowrap", overflow: "visible", width: 0 }}>
+                {(i % every === 0 && !slots.slice(Math.max(0, i - 2), i + 3).some((x) => x.hour === 0)) || s.hour === 0 ? (s.hour === 0 ? "0u" : hh(s.hour)) : ""}
               </span>
             ))}
           </div>
@@ -321,36 +323,22 @@ export function PlanCard({ d, ctx, go }) {
         </div>
       )}
 
-      <DepartureControl ctx={ctx} />
+      <Uitklap titel="Vertrek aanpassen" sub={`${ctx.depLabel[0].toUpperCase()}${ctx.depLabel.slice(1)}${ctx.source === "week" ? ", volgt je werkweek" : ctx.source === "agenda" ? ", volgt je agenda" : ", zelf gekozen"}`}>
+        <DepartureControl ctx={ctx} />
+      </Uitklap>
       {alt && (
         <div className="banner" style={{ color: "var(--ink)" }}>
           ☀︎ Blijft de auto tot 17:00 thuis, dan laadt hij ~{alt.sunShare}% op zon ({nf(alt.sun, 0)} kWh){alt.money && plan.money && alt.money.netto - plan.money.netto >= 0.05 ? `, ${euro(alt.money.netto - plan.money.netto)} extra voor jou` : ""}.
         </div>
       )}
 
-      {plan.money && plan.charged > 0.5 && (
-        <div className="grid2" style={{ gap: 8 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="mute" style={{ fontSize: 11 }}>Werkgever vergoedt</span>
-            <span className="num" style={{ fontSize: 18 }}>{euro(plan.money.vergoed)}</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="mute" style={{ fontSize: 11 }}>Over voor jou</span>
-            <span className="num" style={{ fontSize: 18, color: plan.money.netto >= 0 ? "var(--good)" : "var(--bad)" }}>{euro(plan.money.netto)}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Nu vol en Voorverwarmen staan als knoppen bovenaan Auto (en in Acties), niet nog eens hier. */}
-      {go && (
-        <button className="set-link" onClick={() => go("instellingen", "laden")}>
-          <span>Laadlimiet {car.target}% · zon voorrang {ctx.mode === "goedkoop" ? "uit" : "aan"}</span><span className="mute">Instellingen ›</span>
-        </button>
-      )}
-
-      <p className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>
-        De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven.
-      </p>
+      <details className="va-uitleg">
+        <summary>Hoe rekent het plan?</summary>
+        <p className="note">
+          {plan.money && plan.charged > 0.5 && <>Deze lading kost {euro(plan.money.zonKost + plan.money.netKost)} en je werkgever vergoedt {euro(plan.money.vergoed)}. </>}
+          De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven.
+        </p>
+      </details>
     </div>
   );
 }

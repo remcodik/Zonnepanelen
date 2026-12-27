@@ -1,14 +1,14 @@
-// Knoppen per scherm: welke knoppen bovenaan Dag, Licht, Auto, Huis en Acties staan, in welke volgorde,
-// plus eigen knoppen en eigen namen. Eén beheerplek: Acties > Knoppen indelen.
+// Knoppen per scherm: welke knoppen bovenaan Dag, Licht, Auto en Huis staan, in welke volgorde,
+// plus eigen knoppen en eigen namen. Eén beheerplek: Knoppen indelen.
 // Lokaal bewaard en, ingelogd, ook op de server (zelfde knoppen op iPhone en iPad).
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "./api.js";
 
 const KEY = "thuis:knoppen";
-// Schermen met een knoppenrij. Per scherm max. 12 knoppen: de eerste 4 staan altijd in beeld,
+// Schermen met een knoppenrij. Per scherm max. 12 knoppen (Huis 24): de eerste 4 staan altijd in beeld,
 // de rest zit achter "Meer" (uitklappen). Volgorde in de lijst = volgorde op het scherm.
 export const ZICHTBAAR = 4;
-export const SCHERMEN = [["dag", "Dag", 12], ["licht", "Licht", 12], ["auto", "Auto", 12], ["huis", "Huis", 12], ["acties", "Acties", 12]];
+export const SCHERMEN = [["dag", "Dag", 12], ["licht", "Licht", 12], ["auto", "Auto", 12], ["huis", "Huis", 24]];
 export const MAX = Object.fromEntries(SCHERMEN.map(([t, , n]) => [t, n]));
 export const MAX_PIN = MAX.dag;
 const STANDAARD = {
@@ -16,7 +16,6 @@ const STANDAARD = {
   licht: ["scene:avond", "scene:film", "scene:helder", "scene:nacht"],
   auto: ["laden-nu", "voorverwarmen", "laden-zon", "laden-goedkoop"],
   huis: ["weg", "alles-uit", "roomba", "film"],
-  acties: ["laden-nu", "voorverwarmen", "weg", "alles-uit", "roomba", "film"],
 };
 
 const read = () => {
@@ -27,21 +26,25 @@ const read = () => {
   return { knoppen: [], namen: {} };
 };
 
+// Het scherm Acties is op 27 dec opgegaan in Huis. De knoppen die daar vaststonden komen achter die van Huis;
+// bij de eerstvolgende wijziging wordt dat zo bewaard, met een lege lijst voor Acties.
+const metActies = ({ acties, ...s }) => ({ ...s, huis: [...new Set([...s.huis, ...(acties || [])])].slice(0, MAX.huis) });
+
 // Oude opslag (voor 24 dec): pins = Dag, tabs = Licht/Auto/Huis, ★-scènes = Licht, meer = ingeklapt op Acties.
 // Zet dat om naar één lijst per scherm, zonder iets van Remco weg te gooien.
 export function schermen(st, scenes = []) {
-  if (st.v === 2 && st.schermen) return { ...STANDAARD, ...st.schermen };
+  if (st.v === 2 && st.schermen) return metActies({ ...STANDAARD, ...st.schermen });
   const t = st.tabs || {};
   const fav = scenes.filter((s) => s.fav && !s.verborgen).map((s) => `scene:${s.id}`);
   const oud = (l, std) => (Array.isArray(l) ? l : std);
-  return {
+  return metActies({
     dag: oud(st.pins, STANDAARD.dag).slice(0, MAX.dag),
     licht: [...new Set([...(st.tabs ? fav : STANDAARD.licht), ...oud(t.licht, [])])].slice(0, MAX.licht),
     // Auto had tot nu toe standaard alleen Nu vol + Verwarm; dan krijgt hij de nieuwe vier (met Op zon, Goedkoopst).
     auto: (Array.isArray(t.auto) && t.auto.join() !== "laden-nu,voorverwarmen" ? t.auto : STANDAARD.auto).slice(0, MAX.auto),
     huis: oud(t.huis, STANDAARD.huis).slice(0, MAX.huis),
-    acties: [...new Set([...STANDAARD.acties, ...(st.knoppen || []).map((k) => k.id)])].filter((id) => !(st.meer || []).includes(id)).slice(0, MAX.acties),
-  };
+    acties: [...new Set([...(st.knoppen || []).map((k) => k.id)])].filter((id) => !(st.meer || []).includes(id)).slice(0, 12),
+  });
 }
 
 // Eén gedeelde stand voor de hele app, zodat elk scherm meteen dezelfde knoppen ziet.
@@ -68,6 +71,7 @@ export function useKnoppen(scenes = []) {
   const namen = st.namen || {};
   const persist = (patch) => {
     const next = { knoppen: st.knoppen || [], namen, schermen: lijst, ...patch, v: 2 };
+    next.schermen = { ...next.schermen, acties: [] };
     bewerkt = true;
     zet(next);
     postJson("/api/thuis/knoppen", next).catch(() => {}); // zonder inlog: alleen lokaal
@@ -106,7 +110,6 @@ export function useKnoppen(scenes = []) {
       const knoppen = [...(st.knoppen || []).filter((x) => x.id !== k.id), k];
       const s = { ...lijst };
       if (nieuw && scherm && s[scherm].length < MAX[scherm]) s[scherm] = [...s[scherm], k.id];
-      if (nieuw && scherm !== "acties" && s.acties.length < MAX.acties) s.acties = [...s.acties, k.id];
       persist({ knoppen, schermen: s });
     },
     deleteKnop: (id) => persist({ knoppen: (st.knoppen || []).filter((x) => x.id !== id), schermen: Object.fromEntries(Object.entries(lijst).map(([t, l]) => [t, l.filter((x) => x !== id)])) }),

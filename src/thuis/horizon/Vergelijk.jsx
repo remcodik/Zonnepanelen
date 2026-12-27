@@ -2,6 +2,7 @@
 // of per dag als twee jaarringen. Tik of veeg voor de precieze getallen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { nf, addDays } from "../format.js";
+import { mooi } from "../viz.jsx";
 import { FONT, ZON, mix, rgb, scherp, hx } from "./kleur.js";
 
 const MND = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -21,14 +22,18 @@ function maanden(s, vs) {
 
 function staven(g, W, H, M, sel, k) {
   const mx = Math.max(1, ...M.flatMap((m) => [m.nu || 0, m.oud || 0])) * 1.04, b = H - 42, w = W / 12, Y = (v) => b - (v / mx) * (b - 6);
-  g.font = `500 12px ${FONT}`; g.textAlign = "center";
+  // Maatlijnen op ronde getallen, zodat je de hoogte van de staven kunt aflezen.
+  const stap = mooi(mx / 1.5);
+  g.font = `500 12px ${FONT}`; g.textAlign = "left"; g.strokeStyle = k.zacht; g.lineWidth = 1;
+  for (let v = stap; v <= mx; v += stap) { g.globalAlpha = 0.28; g.beginPath(); g.moveTo(0, Math.round(Y(v)) + 0.5); g.lineTo(W, Math.round(Y(v)) + 0.5); g.stroke(); g.globalAlpha = 1; g.fillStyle = k.zacht; if (Y(v) > 12) g.fillText(`${nf(v)}${v + stap > mx ? " kWh" : ""}`, 0, Y(v) - 4); }
+  g.textAlign = "center";
   M.forEach((m, i) => {
     const x = i * w, bw = (w - 6) / 2;
     if (i === sel) { g.fillStyle = k.vlak; g.beginPath(); g.roundRect(x, 2, w, H - 2, 8); g.fill(); }
     if (m.oud != null) { g.fillStyle = OUD; g.fillRect(x + 3, Y(m.oud), bw - 0.5, b - Y(m.oud)); }
     if (m.nu != null) { g.fillStyle = ZON; g.fillRect(x + 3 + bw + 0.5, Y(m.nu), bw - 0.5, b - Y(m.nu)); }
     g.fillStyle = i === sel ? k.ink : k.zacht; g.fillText(MND[i], x + w / 2, b + 17);
-    if (m.oud > 0 && m.nu != null) { const p = Math.round(((m.nu - m.oud) / m.oud) * 100); g.fillStyle = p < 0 ? k.min : k.plus; g.fillText(`${p > 0 ? "+" : ""}${p}`, x + w / 2, b + 34); }
+    if (m.oud > 0 && m.nu != null) { const p = Math.round(((m.nu - m.oud) / m.oud) * 100); g.fillStyle = p < 0 ? k.min : k.plus; g.fillText(`${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}${w > 40 ? "%" : ""}`, x + w / 2, b + 34); }
   });
   g.fillStyle = k.zacht; g.globalAlpha = 0.5; g.fillRect(0, b, W, 1); g.globalAlpha = 1;
 }
@@ -103,7 +108,7 @@ export default function Vergelijk({ s, dark }) {
   return (
     <section className="hz-verg">
       <h2 className="hz-groot">{pct == null ? `${s.year} tot nu ${nf(a)} kWh` : `${s.year} ligt ${Math.abs(pct)}% ${pct < 0 ? "achter" : "voor"} op ${vs}`}</h2>
-      <p className="note">{van > 0 ? `Vanaf ${LANG[van]}, tot` : "Tot"} vandaag: {nf(a)} tegen {nf(b)} kWh.</p>
+      <p className="note">{van > 0 ? `Vanaf ${LANG[van]}, tot` : "Tot"} vandaag: {nf(a)} tegen {nf(b)} kWh.{vorm === "maand" ? " Onder elke maand het verschil in %." : ""}</p>
       <div className="hz-rij">
         <div className="seg" role="group" aria-label="Weergave" style={{ gridTemplateColumns: "1fr 1fr" }}>
           {[["maand", "Per maand"], ["ring", "Per dag"]].map(([k, l]) => <button key={k} aria-pressed={vorm === k} onClick={() => setVorm(k)}>{l}</button>)}

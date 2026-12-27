@@ -5,7 +5,7 @@ import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, FONT } from "./kleur.j
 // L = maten uit de pagina: { W, H, mid:{y,h}, flow:{x0,x1,l:[y,y],r:[y,y,y]}, pad }
 export function tekenDag(g, L, D, t, f, ts) {
   const { W, H, mid, pad } = L;
-  const as = mid.y + mid.h - 34; // uurlabels, daaronder de prijsbalkjes
+  const as = mid.y + mid.h - 16; // uurlabels
   const hy = Math.round(mid.y + (as - mid.y) * 0.54);
   const boven = hy - mid.y, onder = as - 14 - hy;
   const X = (q) => (q / 24) * W;
@@ -123,20 +123,16 @@ export function tekenDag(g, L, D, t, f, ts) {
   }
   g.restore();
 
-  // Uren en beursprijs per uur
+  // Uren, en aan de kant zonder huisje wat boven en onder de lijn staat
   g.font = `500 12px ${FONT}`; g.fillStyle = "rgba(226,232,250,.82)";
   const step = W > 700 ? 3 : 6;
   for (let q = 0; q <= 24; q += step) { g.textAlign = q === 0 ? "left" : q === 24 ? "right" : "center"; g.fillText(String(q).padStart(2, "0"), q === 0 ? pad : q === 24 ? W - pad : X(q), as + 10); }
-  if (D.prijs) {
-    const p = D.prijs.filter((v) => v != null), lo = Math.min(...p), hi = Math.max(...p);
-    D.prijs.forEach((v, i) => {
-      if (v == null) return;
-      const q = hi > lo ? (v - lo) / (hi - lo) : 0, h = 4 + q * 12;
-      g.fillStyle = rgb(mix([79, 211, 170], [238, 120, 92], q), i === Math.floor(clamp(t, 0, 23.99)) ? 1 : 0.6);
-      g.fillRect(X(i) + 1, as + 34 - h, W / 24 - 2, h);
-    });
-  }
-  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as + 34); g.stroke();
+  const kant = x > W / 2, lx = kant ? pad : W - pad, i0 = kant ? 0 : Math.round(N * 0.84), i1 = kant ? Math.round(N * 0.16) : N;
+  const top = (l) => { let m = 0; for (let i = i0; i <= i1; i++) m = Math.max(m, l(i) || 0); return u(m); };
+  g.textAlign = kant ? "left" : "right";
+  g.fillStyle = rgb(inkt(sk), 0.85); g.fillText("opwek", lx, hy - 7 - top((i) => D.pv[i]));
+  g.fillStyle = "rgba(226,232,250,.82)"; g.fillText("verbruik", lx, Math.min(hy + 16 + top((i) => D.hu[i] + D.car[i]), as - 8));
+  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as - 2); g.stroke();
 
   linten(g, L.flow, f, ts);
 }
