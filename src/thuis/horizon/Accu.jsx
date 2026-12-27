@@ -64,7 +64,7 @@ export default function Accu({ d, ctx, dark }) {
 
   return (
     <section className="hz-accu">
-      <p className="hz-zin">{rit ? (over >= 0 ? `${rit.dag[0].toUpperCase()}${rit.dag.slice(1)} rijd je ${rit.km} km heen en terug${rit.exact ? "" : " (schatting)"}. Op ${doel}% houd je daarna ${over} km over.` : `Te weinig voor ${rit.dag}: op ${doel}% mis je ${-over} km voor heen en terug.`) : `Op ${doel}% rijd je zo'n ${km} km.`}</p>
+      <p className="hz-zin">{rit ? (over >= 0 ? `Op ${doel}% houd je na ${rit.dag} nog ${over} km over${rit.exact ? "" : " (schatting)"}.` : `Te weinig voor ${rit.dag}: op ${doel}% mis je ${-over} km.`) : `Op ${doel}% rijd je zo'n ${km} km.`}</p>
       <div ref={vak} style={{ position: "relative" }}>
         <canvas ref={cv} style={{ width: W, height: H, display: "block", touchAction: "pan-y", cursor: "ew-resize" }} role="slider" tabIndex={0} aria-label="Laadlimiet" aria-valuemin={50} aria-valuemax={100} aria-valuenow={doel} aria-valuetext={`${doel}%, ongeveer ${km} km`}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); sleep.current = true; zet(e); }} onPointerMove={(e) => sleep.current && zet(e)} onPointerUp={klaar} onPointerCancel={() => { sleep.current = false; setDoel(car.target); }}
@@ -74,9 +74,9 @@ export default function Accu({ d, ctx, dark }) {
       <div className="hz-drie">
         <div><span>Laden tot</span><b>{doel}%</b></div>
         <div><span>Vertrek</span><b>{time(ctx.departure)}</b></div>
-        <div><span>Kost, vergoed</span><b>{plan.money && plan.charged > 0.5 ? `${euro(plan.money.zonKost + plan.money.netKost)}, ${euro(plan.money.vergoed)}` : "geen"}</b></div>
+        <div><span>Over voor jou</span><b style={plan.money && plan.charged > 0.5 ? { color: plan.money.netto >= 0 ? "var(--good)" : "var(--bad)" } : null}>{plan.money && plan.charged > 0.5 ? euro(plan.money.netto) : "geen lading"}</b></div>
       </div>
-      <p className="note"><i className="hz-stip" style={{ background: AUTO }} />{STAAT[car.chargeState] || (car.plugged ? "Kabel zit erin" : "Kabel is los")}. {car.climate ? "De auto wordt voorverwarmd. " : ""}{let1.length ? <b style={{ color: "var(--bad)" }}>Let op: {let1.join(", ")}. </b> : "Op slot, deuren en ramen dicht. "}{car.live ? "" : "Accustand en slot zijn een voorbeeld tot de Škoda gekoppeld is."}{car.mileage ? ` Kilometerstand ${nf(car.mileage)}.` : ""}</p>
+      <p className="note"><i className="hz-stip" style={{ background: AUTO }} />{STAAT[car.chargeState] || (car.plugged ? "Kabel zit erin" : "Kabel is los")}. {car.climate ? "De auto wordt voorverwarmd. " : ""}{let1.length ? <b style={{ color: "var(--bad)" }}>Let op: {let1.join(", ")}. </b> : "Op slot en dicht. "}{car.live ? "" : "Voorbeeld tot de auto gekoppeld is."}{car.mileage ? ` Kilometerstand ${nf(car.mileage)}.` : ""}</p>
     </section>
   );
 }

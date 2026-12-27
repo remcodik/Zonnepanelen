@@ -8,9 +8,10 @@ import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
 import Herinneringen from "./Herinneringen.jsx";
+import NuAan from "./NuAan.jsx";
 import { useKlok, WekkerStand } from "../klok.jsx";
 import { bijTerugkomst } from "../terug.js";
-import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
+import { buildDay, verdeling, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
 
@@ -157,9 +158,8 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
   const straks = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events : [])].slice(0, 4);
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
-  const p = D.prijs?.[Math.floor(clamp(t, 0, 23.99))];
   const live = kies == null && dag === 0;
-  const zelf = f.pv > 0.02 ? Math.round(((v.zh + v.za) / f.pv) * 100) : null;
+  const moment = live || intro != null ? null : dichtbij(D.events, t, 0.25)?.zin; // alleen bij een ander moment: wat er dan gebeurt
   const pc = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}% zon` : "");
 
   return (
@@ -176,25 +176,24 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">
           <span className="hz-datum">{kies != null && dag === 0 ? SOORT[f.kind] : new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
-          {live || intro != null ? <span><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</span> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
-          {p != null && <button onClick={() => go("inzicht", "prijzen")}>Beursprijs {Math.round(p * 100)} cent</button>}
+          {live || intro != null ? <button className="hz-ververs" onClick={d.reload} aria-label={`${SOORT[f.kind]}, tik om te verversen`}>{d.loading ? "Verversen…" : <><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</>}</button> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
         </div>
-        <p>{zin(D, t, f)}</p>
         <WekkerStand k={klok} go={go} className="hz-klok" />
+        {(live || intro != null) && <NuAan d={d} log={log} now={now} go={go} />}
       </div>
       <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
         onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => { const st = { ArrowRight: 0.25, ArrowLeft: -0.25 }[e.key]; if (st) { e.preventDefault(); setKies(clamp(t + st, 0, 23.99)); } if (e.key === "Escape") naarDag(0); }}>
-        {(pakt || tip) && <span className="hz-tip" role="status">{pakt ? "Sleep naar links of rechts" : "Houd even vast om te slepen"}</span>}
+        {(moment || pakt || tip) && <span className="hz-tip" role="status">{moment || (pakt ? "Sleep naar links of rechts" : "Houd even vast om te slepen")}</span>}
       </div>
 
       <div className="hz-onder">
-        <Herinneringen d={d} now={now} />
+        <Herinneringen d={d} now={now} go={go} />
         <div className="hz-kort">
           <button onClick={() => go("nu", "alles")}>
             <span>Dak vandaag</span>
             <b>{dagKwh != null ? `${nf(dagKwh, 1)} kWh` : "geen meting"}{ex?.today != null && <i> van {nf(ex.today, ex.today < 10 ? 1 : 0)} verwacht</i>}</b>
-            <em>{[dagKwh != null && zonPrijs != null && `≈ ${euro(dagKwh * zonPrijs)} waard`, zelf != null ? `${zelf}% zelf` : ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
+            <em>{[dagKwh != null && zonPrijs != null && `≈ ${euro(dagKwh * zonPrijs)}`, ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
           </button>
           <button onClick={() => (straks[0]?.go ? go(...straks[0].go) : go("nu", "alles"))} className="hz-hierna">
             <span>Hierna</span>

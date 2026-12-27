@@ -1,11 +1,13 @@
-// Eén regel op Dag met wat er openstaat. Tik = de hele lijst klapt uit over het scherm, want Dag scrolt niet.
-// Niets open of nog niet gekoppeld: geen regel.
+// Eén regel op Dag met de taken die daar horen. Tik = die lijst klapt uit over het scherm, want Dag scrolt niet.
+// Niets voor Dag of nog niet gekoppeld: geen regel. Alle taken staan op Huis.
 import { useEffect, useRef, useState } from "react";
 import { useHerinneringen, wanneer } from "../herinneringen.js";
+import { TaakLijst } from "../screens/Taken.jsx";
 
-export default function Herinneringen({ d, now }) {
+export default function Herinneringen({ d, now, go }) {
   const [open, setOpen] = useState(false);
   const h = useHerinneringen(d, open);
+  const [bij, setBij] = useState([]); // wat er stond bij het openklappen: weghalen van Dag laat de regel nog even staan
   const el = useRef();
   useEffect(() => {
     if (!open) return;
@@ -16,35 +18,23 @@ export default function Herinneringen({ d, now }) {
     return () => { document.removeEventListener("pointerdown", buiten); document.removeEventListener("keydown", esc); };
   }, [open]);
 
-  const n = h.openstaand.length;
+  const dag = h.openstaand.filter(h.opDag), n = dag.length;
   if (!h.er || (!open && !n && !(h.fout && !h.geladen))) return null;
-  const eerste = h.openstaand[0];
-  const w = eerste && wanneer(eerste.due, now);
+  const lijst = h.alles.filter((x) => bij.includes(x.uid) || h.opDag(x)), rest = h.openstaand.filter((x) => !lijst.includes(x)).length;
+  const eerste = dag[0], w = eerste && wanneer(eerste.due, now);
   return (
     <div className="hz-her" ref={el}>
       {open && (
-        <div className="dag-meer her-paneel" role="dialog" aria-label="Herinneringen">
-          <ul>
-            {h.alles.map((x) => {
-              const af = Boolean(h.klaar[x.uid]), wx = wanneer(x.due, now);
-              return (
-                <li key={x.uid}>
-                  <button role="checkbox" aria-checked={af} onClick={() => h.zet(x, !af)}>
-                    <i aria-hidden="true">{af ? "✓" : ""}</i>
-                    <span><b>{x.titel}</b>{x.notitie && <small>{x.notitie}</small>}</span>
-                    {wx.tekst && <em className={wx.rang === 0 && !af ? "laat" : ""}>{wx.tekst}</em>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+        <div className="dag-meer her-paneel" role="dialog" aria-label="Taken op Dag">
+          <TaakLijst h={h} taken={lijst} now={now} />
           {h.fout && <p>{h.fout}</p>}
-          {!h.fout && !n && <p>Alles gedaan.</p>}
+          {!h.fout && !n && <p>Niets meer voor Dag.</p>}
+          {rest > 0 && <button className="her-rest" onClick={() => go("huis", "taken")}>Nog {rest} {rest === 1 ? "andere taak" : "andere taken"} op Huis ›</button>}
         </div>
       )}
-      <button className="her-regel" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>Herinneringen{n > 0 && <sup>{n}</sup>}</span>
-        <b>{eerste ? eerste.titel : h.fout ? "niet geladen" : "alles gedaan"}</b>
+      <button className="her-regel" aria-expanded={open} onClick={() => { setBij(dag.map((x) => x.uid)); setOpen(!open); }}>
+        <span>Taken{n > 0 && <sup>{n}</sup>}</span>
+        <b>{eerste ? eerste.titel : h.fout ? "niet geladen" : "klaar voor vandaag"}</b>
         {w?.tekst && <em className={w.rang === 0 ? "laat" : ""}>{w.tekst}</em>}
         <i aria-hidden="true">{open ? "▾" : "▴"}</i>
       </button>

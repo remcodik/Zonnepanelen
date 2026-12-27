@@ -1,11 +1,9 @@
-// Nu, compact (richting Remco's voorbeeld "Mijn Energie Dashboard"):
-// 1) zes kerncijfer-tegels met icoon en, waar echte data is, een sparkline
-// 2) energiestroom als kaartjes: zon boven, net – woning – auto, zelfverbruik-pil
-// 3) "Energie vandaag": ring opgewekt vs verwacht + korte regels
-// Herkomst (gemeten/berekend/geschat/voorbeeld) staat als gekleurde stip; uitleg onderaan.
+// Alles van vandaag (#nu/alles): ring opgewekt tegen verwacht met korte regels, en ingeklapt het
+// vermogen van dit moment (tegels en energiestroom). Herkomst staat als gekleurde stip.
 import { power, nf, euro, time, nlDate } from "../format.js";
 import { opwekWaarde } from "../../calc.js";
 import { Q_NL } from "../viz.jsx";
+import Uitklap from "./Uitklap.jsx";
 
 const ICON = {
   huis: "M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5h4v5",
@@ -108,27 +106,18 @@ export function flowNote(e, tariff) {
   return `De zon levert ${nf(zon)} W, je woning${car ? " en auto vragen" : " vraagt"} meer. ${nf(net)} W komt van het net${prijs}.`;
 }
 
-export default function NuKort({ d, e, s, ex, pr, tariff, plan, rain, go, note }) {
-  const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
+export default function NuKort({ d, e, s, ex, tariff, plan, go, note }) {
   const kwhNu = s.todayWh != null ? s.todayWh / 1000 : null;
   const waard = kwhNu != null && opwekWaarde(tariff, nlDate()) != null ? kwhNu * opwekWaarde(tariff, nlDate()) : null;
-  const { afval } = d.daily;
 
   const kort = [
     { t: waard != null ? `${euro(waard)} aan zon bespaard` : "Waarde onbekend", q: "berekend" },
     { t: plan.need < 0.5 ? "Auto is vol" : plan.short > 0.5 ? `Auto haalt ${Math.round(plan.finalSoc)}%` : `Auto klaar ${time(plan.readyAt)}`, q: d.car?.live ? "berekend" : "demo", go: () => go("laden") },
     { t: ex?.tomorrow != null ? `Morgen ~${nf(ex.tomorrow, 0)} kWh zon` : "Geen verwachting", q: "geschat" },
-    { t: rain ? rain.text : "Regen onbekend", q: rain ? "gemeten" : "ontbreekt" },
-    { t: afval.days === 0 ? `Vandaag ${afval.what}` : afval.days === 1 ? `Morgen ${afval.what} buiten` : `${afval.what} ${afval.when || `over ${afval.days ?? "?"} d`}`, q: afval.live ? "gemeten" : "demo", go: () => go("huis"), dot: afval.days != null && afval.days <= 1 ? afval.soorten?.[0]?.color : null },
   ];
 
   return (
     <>
-      <div className={`nk-banner ${selfPct != null && selfPct >= 50 ? "ok" : ""}`}>
-        <span className="nk-bi"><Ico n={selfPct != null ? "blad" : "net"} c={selfPct != null ? "var(--good)" : "var(--grid)"} s={16} /></span>
-        <span>{note}</span>
-      </div>
-      <NuTegels d={d} e={e} s={s} pr={pr} tariff={tariff} go={go} />
       <div className="nk-card nk-today">
         <div className="nk-ringbox">
           <span className="nk-h">Energie vandaag</span>
@@ -141,7 +130,7 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, rain, go, note }
             const T = k.go ? "button" : "div";
             return (
               <T key={k.t} className="nk-li" onClick={k.go}>
-                <span className="nk-ck" style={k.dot ? { background: k.dot } : null}>{k.dot ? "!" : "✓"}</span>
+                <span className="nk-ck">✓</span>
                 <span className="nk-tx">{k.t}</span>
                 <QDot q={k.q} />
               </T>
@@ -150,27 +139,27 @@ export default function NuKort({ d, e, s, ex, pr, tariff, plan, rain, go, note }
         </div>
       </div>
 
-      <button className="nk-legend" onClick={() => go("instellingen", "bronnen")}>
-        {["gemeten", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{Q_NL[k]}</span>)}
-      </button>
+      <Uitklap titel="Vermogen nu" sub={note}>
+        <NuTegels d={d} e={e} go={go} />
+        <button className="nk-legend" onClick={() => go("instellingen", "bronnen")}>
+          {["gemeten", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{Q_NL[k]}</span>)}
+        </button>
+      </Uitklap>
     </>
   );
 }
 
-// Zes tegels + stroom.
-function NuTegels({ d, e, s, pr, tariff, go }) {
+// Vermogen op dit moment: vier tegels en het stroomplaatje.
+function NuTegels({ d, e, go }) {
   const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20;
   const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
-  const waard = s.todayWh != null && opwekWaarde(tariff, nlDate()) != null ? (s.todayWh / 1000) * opwekWaarde(tariff, nlDate()) : null;
   return (
     <>
-      <div className="nk-grid">
+      <div className="nk-grid vier">
         <Kpi label="Woning" icon="huis" color="var(--grid)" {...power(e.huis)} q={e.q?.huis} sub="verbruik nu" />
         <Kpi label="Zon" icon="zon" color="var(--sunf)" {...power(e.zon)} q={e.q?.zon} sub="opwek nu" onClick={() => go("inzicht", "zon")} />
         <Kpi label={imp ? "Afname" : exp ? "Terug" : "Net"} icon={exp ? "terug" : "af"} color={exp ? "var(--good)" : "var(--grid)"} {...power(Math.abs(e.net ?? 0))} q={e.q?.net} sub={exp ? "naar het net" : imp ? "van het net" : "in balans"} />
         <Kpi label="Laden" icon="auto" color="var(--car)" {...power(e.auto)} q={e.q?.auto} sub={d.car?.soc != null ? `accu ${nf(d.car.soc)}%` : null} onClick={() => go("laden")} />
-        <Kpi label="Stroom" icon="euro" color="var(--good)" v={pr?.now ? euro(pr.now.price) : "–"} u="" q={{ q: "gemeten", src: "EPEX-uurprijs" }} sub={pr?.now ? (pr.now.price <= pr.avg ? "onder gemiddeld" : "boven gemiddeld") : null} onClick={() => go("inzicht", "prijzen")} />
-        <Kpi label="Bespaard" icon="blad" color="var(--good)" v={waard != null ? euro(waard) : "–"} u="" q={{ q: "berekend", src: "opbrengst × waarde per kWh (30% zelf gebruikt, geschat)" }} sub="vandaag" />
       </div>
 
       <div className="nk-card">

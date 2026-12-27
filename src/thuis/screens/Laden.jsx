@@ -37,13 +37,13 @@ export default function Laden({ d, ipad, go, ctx }) {
   if (ipad)
     return (
       <div className="two">
-        <div className="col"><PlanCard d={d} ctx={ctx} go={go} /></div>
+        <div className="col"><PlanCard d={d} ctx={ctx} /></div>
         <div className="col">{week}{extra}</div>
       </div>
     );
   return (
     <>
-      <PlanCard d={d} ctx={ctx} go={go} />
+      <PlanCard d={d} ctx={ctx} />
       {week}
       {extra}
     </>

@@ -3,7 +3,6 @@
 // rechts van nu = verwachting. Zonder Home Assistant is het verloop geschat of voorbeeld;
 // `kind` zegt altijd welke van de vijf het is.
 import { calibrate } from "../../calc.js";
-import { priceHours } from "../derive.js";
 import { nlDate, nlHour, addDays, nf, TZ } from "../format.js";
 import { rainSummary } from "../rain.js";
 import { fromMin, toMin } from "../werkweek.js";
@@ -136,13 +135,11 @@ export function buildDay(d, ctx, log, offset, now) {
   for (let t = 0; t < 24; t += 0.25) helder += Math.pow(Math.max(0, Math.sin((alt(t) * Math.PI) / 180)), 1.15) * 0.25 * 1000 * 0.0036;
   const cloud = fday?.rad_mj != null && helder > 0 ? clamp(1 - fday.rad_mj / helder, 0, 0.9) : 0.4;
 
-  const prijzen = Array(24).fill(null);
-  for (const h of priceHours(d)) if (h.date === date) prijzen[h.hour] = h.price;
 
   const autoPlek = plekAuto(d, lg);
   // Aantal lampen dat nu brandt (echt of voorbeeld); voor de ramen van het huisje.
   const lampenAan = Array.isArray(d.lamps) ? d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0) : null;
-  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, isNu, autoPlek, lampenAan, cloud, prijs: prijzen.some((p) => p != null) ? prijzen : null, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, at, autoPlek, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
 }
 export { STAP, N };
 
@@ -185,18 +182,3 @@ export function verdeling({ pv, hu, car }) {
 }
 
 export const dichtbij = (ev, t, marge) => ev.filter((x) => Math.abs(x.t - t) < marge).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
-
-export function zin(D, t, f) {
-  const v = verdeling(f);
-  const ev = dichtbij(D.events, t, 0.25);
-  if (ev && !D.isNu(t)) return ev.zin;
-  const straks = f.kind === "verwacht";
-  if (v.zn > 0.05) return `Je dak ${straks ? "levert dan" : "levert"} meer dan je vraagt. ${kw(v.zn)} gaat terug naar het net.`;
-  if (f.car > 0.05) {
-    if (v.za > 0.05) return `${straks ? "Advies: laad de auto dan" : "De auto laadt"} op zon: ${kw(v.za)} komt van je eigen dak.`;
-    return straks ? "Advies: laad de auto dan van het net." : "De auto laadt van het net.";
-  }
-  if (f.pv > 0.05) return `Je dak dekt ${Math.round((v.zh / Math.max(f.hu, 0.001)) * 100)}% van wat je huis ${straks ? "dan" : "nu"} vraagt.`;
-  if (D.alt(t) > 0) return "De zon is op, maar te zwak om iets te leveren.";
-  return t < 6 ? "Het huis slaapt. Alleen de koelkast en wat stand-by." : t < 12 ? "Nog donker. Alles komt van het net." : "Donker buiten. Je huis draait op het net.";
-}

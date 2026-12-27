@@ -1,4 +1,4 @@
-// Beurten van vaatwasser, wasmachine en oven, plus korte proeven: noteren, ophalen, kosten. Het rekenwerk staat in
+// Beurten van vaatwasser, wasmachine, droger, oven en inductie, plus korte proeven: noteren, ophalen, kosten. Het rekenwerk staat in
 // api/_lib/beurten.js. Eén gedeelde stand, zodat de knoppen en het scherm hetzelfde laten zien.
 import { bijTerugkomst } from "./terug.js";
 import { useEffect, useState } from "react";
@@ -11,6 +11,8 @@ export const APPARATEN = {
   vaat: { ...SPEC.vaat, kleur: "var(--gas)", kort: "vaatwas" },
   was: { ...SPEC.was, kleur: "var(--grid)", kort: "was" },
   oven: { ...SPEC.oven, kleur: "var(--sunf)", kort: "oven" },
+  kook: { ...SPEC.kook, kleur: "#FF8A5C", kort: "inductie" },
+  droger: { ...SPEC.droger, kleur: "#A98CFF", kort: "droger" },
 };
 // Ook voor een vrije meetproef: die heeft een eigen naam.
 export const soort = (b) => APPARATEN[b.app] || { naam: b.naam, kleur: "var(--car)", kort: b.naam };
@@ -22,7 +24,7 @@ const zet = (n) => { stand = { ...stand, ...n }; subs.forEach((f) => f(stand)); 
 const sorteer = (l) => [...l].sort((a, b) => b.start - a.start);
 
 // ---- Voorbeeld zonder Home Assistant: nagebootste meter, echte berekening ----
-const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]], oven: [[0, 10, 2500], [10, 60, 900]] };
+const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]], oven: [[0, 10, 2500], [10, 60, 900]], kook: [[0, 6, 2200], [6, 30, 700]], droger: [[0, 110, 2300]] };
 function demoMeet(b, now) {
   const punten = [];
   for (let t = Math.floor((b.start - RAND) / STAP) * STAP; t < Math.min(now, b.eind + RAND + STAP); t += STAP) {

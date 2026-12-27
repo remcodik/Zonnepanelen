@@ -1,8 +1,9 @@
 // Eenvoudige staafgrafiek in de stijl van het ontwerp. Tik op een staaf voor
 // de waarde. bars: [{ key, label, value, prev?, dim?, title }]
 import { useState } from "react";
+import { Maatlijn } from "../viz.jsx";
 
-export default function Bars({ bars, height = 150, fmt = (v) => v, color = "var(--sunf)", showEvery = 1 }) {
+export default function Bars({ bars, height = 150, fmt = (v) => v, maat, color = "var(--sunf)", showEvery = 1 }) {
   const [sel, setSel] = useState(null);
   const max = Math.max(1, ...bars.flatMap((b) => [b.value || 0, b.prev || 0]));
   const hasPrev = bars.some((b) => b.prev != null);
@@ -16,10 +17,11 @@ export default function Bars({ bars, height = 150, fmt = (v) => v, color = "var(
             {s.prev != null ? ` (vorig jaar ${fmt(s.prev)})` : ""}
           </span>
         ) : (
-          "Tik op een staaf voor details"
+          "Tik op een staaf voor het getal"
         )}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length},minmax(0,1fr))`, gap: bars.length > 20 ? 2 : 4, alignItems: "end", height, marginTop: 8, borderBottom: "1px solid var(--line)" }}>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${bars.length},minmax(0,1fr))`, gap: bars.length > 20 ? 2 : 4, alignItems: "end", height, marginTop: 8, borderBottom: "1px solid var(--line)" }}>
+        {maat && <Maatlijn max={max * (height / (height - 6))} fmt={maat} />}
         {bars.map((b) => (
           <button
             key={b.key}

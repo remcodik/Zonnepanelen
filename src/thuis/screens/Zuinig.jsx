@@ -1,11 +1,11 @@
 // Inzicht > Verbruik. Volgorde: wat gebruikt het huis (auto apart), waar zit dat in, hoe sta je ervoor
 // tegen je doel, en wat er nu aan staat. Doel en vergelijking gaan over het huis, nooit over de auto.
 import { useMemo, useState } from "react";
-import { solar } from "../derive.js";
+import Uitklap from "./Uitklap.jsx";
 import { DeltaBar, Ring, tone } from "../viz.jsx";
 import { euro, nf } from "../format.js";
 import { vergelijk, maandenTegenVorigJaar, besparing } from "../verbruik.js";
-import HuisAuto, { WaarInHuis } from "./HuisAuto.jsx";
+import HuisAuto, { Nachten, WaarInHuis } from "./HuisAuto.jsx";
 import { BeurtRij } from "./Beurten.jsx";
 import Verbruik from "./Verbruik.jsx";
 
@@ -31,8 +31,6 @@ function Doel({ v, demo, d, goal, setGoal }) {
   const gas = useMemo(() => vergelijk(v.dagen, (x) => x.gas), [v.dagen]);
   const sluip = useMemo(() => vergelijk(v.dagen, (x) => x.sluip), [v.dagen]);
   const mnd = useMemo(() => maandenTegenVorigJaar(v.dagen, (x) => x.huis), [v.dagen]);
-  const s = useMemo(() => solar(d), [d]);
-  const zonPct = s.prevYtd ? Math.round(((s.ytd - s.prevYtd) / s.prevYtd) * 100) : null;
   const kan = huis.pct != null, prijs = besparing(d.settings?.tariffs);
   const perJaar = kan && prijs != null ? (huis.toen - huis.nu) * 365 * prijs : null;
   const klaar = kan && huis.pct <= goal, c = kan ? tone(huis.pct) : "var(--grid)";
@@ -40,9 +38,8 @@ function Doel({ v, demo, d, goal, setGoal }) {
   const rest = (x, eenheid, dec) => `${x.met}: ${nf(x.toen, dec)} ${eenheid}`;
   const nu = new Date().getMonth();
   return (
-    <section className="card va">
-      <h2 className="h2b">{!kan ? `Nog ${huis.nodig} ${huis.nodig === 1 ? "dag" : "dagen"} meten, dan zie je of je zuiniger wordt`
-        : huis.pct === 0 ? `Je huis gebruikt evenveel als ${huis.met}` : `Je huis gebruikt ${Math.abs(huis.pct)}% ${huis.pct < 0 ? "minder" : "meer"} dan ${huis.met}`}</h2>
+    <Uitklap titel="Mijn doel" sub={!kan ? `Nog ${huis.nodig} ${huis.nodig === 1 ? "dag" : "dagen"} meten, dan zie je of je zuiniger wordt`
+        : huis.pct === 0 ? `Je huis gebruikt evenveel als ${huis.met}` : `Je huis gebruikt ${Math.abs(huis.pct)}% ${huis.pct < 0 ? "minder" : "meer"} dan ${huis.met}`}>
       <div className="va-ring">
         <Ring value={kan ? Math.max(0, -huis.pct) : gemeten} max={kan ? Math.abs(goal) : 14} size={128} stroke={13} color={c}>
           <div>
@@ -75,9 +72,8 @@ function Doel({ v, demo, d, goal, setGoal }) {
       {kan && <DeltaBar label="Huisstroom, zonder auto" pct={huis.pct} goal={goal} demo={demo} base={rest(huis, "kWh per dag", 1)} />}
       {gas.pct != null && <DeltaBar label="Gas" pct={gas.pct} goal={goal} demo={demo} base={rest(gas, "m³ per dag", 1)} />}
       {sluip.pct != null && <DeltaBar label="Sluipverbruik" pct={sluip.pct} goal={goal} demo={demo} base={rest(sluip, "W", 0)} />}
-      <DeltaBar label="Zonne-opbrengst" pct={zonPct} better="higher" base={`vorig jaar (${s.prevYear})`} />
       <p className="note">{huis.met && huis.met !== "vorig jaar" ? "Gas en sluipverbruik schommelen met het weer. Vergelijken met vorig jaar kan zodra er een jaar gemeten is. " : ""}{kan ? "Het streepje is je doel." : ""}</p>
-    </section>
+    </Uitklap>
   );
 }
 
@@ -91,9 +87,9 @@ export default function Zuinig({ d, vb, go }) {
       {fout && !v && <div className="banner err">Verbruik per dag komt nu niet binnen: {fout}</div>}
       {!v && !fout && <div className="banner">Verbruik laden…</div>}
       {leeg && <div className="banner">Home Assistant geeft nog geen uurcijfers van de meter en de zonnepanelen door. Kijk bij Instellingen, Aansluiten, of Energie gekoppeld is.</div>}
-      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /></>}
-      <BeurtRij d={d} go={go} />
+      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} /></>}
       <Verbruik d={d} sluip={v && !demo ? v : null} />
+      <BeurtRij d={d} go={go} />
       {v && !leeg && <Doel v={v} demo={demo} d={d} goal={goal} setGoal={setGoal} />}
     </>
   );

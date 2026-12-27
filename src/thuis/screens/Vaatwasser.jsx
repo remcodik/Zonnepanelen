@@ -4,14 +4,13 @@
 // Starten gaat via script.vaatwasser_start in HA (packages/vaatwasser.yaml),
 // met "start over x seconden" zodat de machine zelf wacht: ook als je app dicht is.
 import { useMemo, useState } from "react";
-import { Icon, P } from "../icons.jsx";
 import { haService } from "../api.js";
 import { DEVICES } from "../../../api/_lib/thuis-config.js";
 import { priceHours } from "../derive.js";
 import { euro, time } from "../format.js";
 
 const DUUR_H = 3; // eco-programma duurt ~3-4 uur; we kijken naar de eerste 3 uur (verwarmen)
-const VAAT = { ready: "Klaar voor gebruik", run: "Draait", pause: "Gepauzeerd", finished: "Klaar", inactive: "Uit", delayedstart: "Start later", actionrequired: "Actie nodig", error: "Storing" };
+const VAAT = { ready: "Klaar voor gebruik", run: "Draait", stop: "Gestopt", pause: "Gepauzeerd", end: "Klaar", finished: "Klaar", unknown: "Stand onbekend", unavailable: "Niet bereikbaar", inactive: "Uit", delayedstart: "Start later", actionrequired: "Actie nodig", error: "Storing" };
 const key = (v) => String(v || "").split(".").pop().toLowerCase();
 // "dishcare_dishwasher_program_eco_50" of "Dishcare.Dishwasher.Program.Eco50" → "Eco 50°"
 const PROG = (p) => {
@@ -48,12 +47,18 @@ export function besteStart(d, mode, now = Date.now()) {
   return { t: now, why: "meteen" };
 }
 
+// Korte stand voor de regel in Apparaten.jsx.
+export function vaatStand(d) {
+  if (!d.live) return "Klaar voor gebruik · voorbeeld";
+  const st = d.states || {}, k = key(st[DEVICES.vaat.state]?.state), p = st[DEVICES.vaat.program]?.state;
+  return `${VAAT[k] || k || "Nog niet gekoppeld"}${p && !["unknown", "unavailable"].includes(p) ? ` · ${PROG(p)}` : ""}`;
+}
+
 export default function Vaatwasser({ d }) {
   const live = d.live;
   const st = d.states || {};
   const state = live ? key(st[DEVICES.vaat.state]?.state) : "ready";
   const remote = live ? st[DEVICES.vaat.remote]?.state === "on" : true;
-  const prog = live ? st[DEVICES.vaat.program]?.state : "dishcare_dishwasher_program_eco_50";
   const [mode, setMode] = useState("zon");
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -73,16 +78,8 @@ export default function Vaatwasser({ d }) {
   };
 
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ width: 40, height: 40, borderRadius: 12, background: "color-mix(in srgb,var(--gas) 16%,transparent)", display: "grid", placeItems: "center", flex: "none" }}><Icon d={P.vaat} size={20} style={{ color: "var(--gas)" }} /></span>
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          <b style={{ fontSize: 16, fontWeight: 600 }}>Vaatwasser</b>
-          <span className="mute" style={{ fontSize: 13 }}>{plan && !running ? `Start om ${time(plan)}` : VAAT[state] || state}{prog ? ` · ${PROG(prog)}` : ""}{live ? "" : " · voorbeeld"}</span>
-        </div>
-        <span style={{ fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 8, color: remote ? "var(--good)" : "var(--sun)", background: `color-mix(in srgb,${remote ? "var(--good)" : "var(--sun)"} 14%,transparent)` }}>{remote ? "Op afstand aan" : "Op afstand uit"}</span>
-      </div>
-
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {plan && !running && <b style={{ fontSize: 15 }}>Start om {time(plan)}</b>}
       {!running && (
         <>
           <div className="seg" role="radiogroup" aria-label="Wanneer starten" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
@@ -101,7 +98,7 @@ export default function Vaatwasser({ d }) {
         </>
       )}
       {err && <span style={{ fontSize: 12, color: "var(--bad)" }}>{err}</span>}
-      <span className="mute" style={{ fontSize: 11, lineHeight: 1.45 }}>Het programma is wat je op de machine kiest. De vaatwasser wacht zelf tot de starttijd, ook als je app dicht is. Klaar? Dan krijg je een melding.</span>
+      <details className="va-uitleg"><summary>Hoe werkt dit?</summary><p className="note">Het programma is wat je op de machine kiest. De vaatwasser wacht zelf tot de starttijd, ook als je app dicht is. Klaar? Dan krijg je een melding.</p></details>
     </div>
   );
 }

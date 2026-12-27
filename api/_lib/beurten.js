@@ -1,4 +1,4 @@
-// Verbruik van één beurt van een apparaat zonder eigen meter (vaatwasser, wasmachine, oven). Puur rekenwerk.
+// Verbruik van één beurt van een apparaat zonder eigen meter (vaatwasser, wasmachine, droger, oven, inductie). Puur rekenwerk.
 // Remco geeft aan wanneer hij het apparaat aanzet en hoe lang het draait. Per 5 minuten geldt dan:
 //   huis  = zon + net − auto
 //   extra = huis − normaal,  normaal = de lijn tussen het uur ervoor en het uur erna (mediaan)
@@ -20,6 +20,8 @@ export const APPARATEN = {
   vaat: { naam: 'Vaatwasser', duur: 210, max: 2600, laag: 0.3, hoog: 2.2 },
   was: { naam: 'Wasmachine', duur: 120, max: 2600, laag: 0.15, hoog: 2.6 },
   oven: { naam: 'Oven', duur: 60, max: 3700, laag: 0.2, hoog: 5 },
+  kook: { naam: 'Inductie', duur: 30, max: 7400, laag: 0.05, hoog: 4 },
+  droger: { naam: 'Droger', duur: 120, max: 3200, laag: 0.5, hoog: 6 },
 };
 
 const r2 = (x) => Math.round(x * 100) / 100;

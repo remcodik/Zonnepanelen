@@ -1,0 +1,60 @@
+// Welke apparaten staan nu aan? Voor de regel op Dag. Alleen wat de app echt weet, in deze volgorde:
+//   1. gemeten of doorgegeven door Home Assistant: auto, tv, Roomba, Home Connect, meetstekkers
+//   2. door Remco genoteerd (beurten)
+//   3. onbekend: het huis vraagt al minstens 5 minuten veel meer dan normaal. Vaatwasser, wasmachine, oven en
+//      inductie trekken allemaal rond de 2 kW, dus de app raadt niet welke het is, maar vraagt het.
+// Wat altijd aan staat (koelkast, vriezer, wifi) hoort hier niet in.
+import { nf, time } from "./format.js";
+import { APPARATEN, soort } from "./beurten.js";
+import { P } from "./icons.jsx";
+
+const KIND = {
+  vaatwasser: ["vaat", "Vaatwasser"], wasmachine: ["was", "Wasmachine"], droger: ["droger", "Droger"], oven: ["oven", "Oven"], kookplaat: ["kook", "Inductie"],
+  tv: ["tv", "Tv"], stofzuiger: ["roomba", "Roomba"],
+};
+// Meetstekkers hebben geen soort, alleen een naam.
+const NAAM = [[/vaat|dish/i, "vaatwasser"], [/droog|droger|dryer/i, "droger"], [/oven/i, "oven"], [/kook|inductie|hob/i, "kookplaat"], [/\bwas|wasmachine|washer/i, "wasmachine"], [/\btv|televisie/i, "tv"]];
+const ALTIJD = /koel|vries|fridge|freezer|router|ventilatie|bridge/i;
+const KLEUR = { tv: "#9B7BFF", roomba: "var(--good)" };
+const ZWAAR = new Set(["vaat", "was", "droger", "oven", "kook"]);
+export const GROOT = 1000; // zoveel W boven normaal is vrijwel zeker iets dat verwarmt
+const NORMAAL = 400; // zolang er vandaag nog te weinig gemeten is
+
+export const watt = (w) => (w >= 995 ? `${nf(w / 1000, 1)} kW` : `${nf(w)} W`);
+
+// Huisverbruik van vandaag per 5 minuten (W), gaten = null.
+const huisReeks = (log) => (log?.mode === "live" ? log.net.map((n, i) => { const z = log.zon[i]; return n == null || z == null ? null : Math.max(0, z + n - (log.auto[i] ?? 0)); }) : []);
+
+// Loopt er iets groots dat we niet kennen? { w, sinds } of null.
+export function onbekend(huisW, log, now) {
+  const r = huisReeks(log), goed = r.filter((v) => v != null).sort((a, b) => a - b);
+  const normaal = goed.length >= 24 ? goed[Math.floor(goed.length * 0.2)] : NORMAAL;
+  if (huisW == null || huisW - normaal < GROOT) return null;
+  // Het laatste vakje loopt nog; minstens één heel vakje moet het ook laten zien, anders is het een waterkoker.
+  const stap = (log?.step || 5) * 60000, heel = r.map((v, i) => [v, log.start + i * stap]).filter(([, t]) => t + stap <= now);
+  let sinds = null;
+  for (let i = heel.length - 1; i >= 0 && heel[i][0] != null && heel[i][0] - normaal >= GROOT * 0.6; i--) sinds = heel[i][1];
+  return sinds == null || now - heel.at(-1)[1] > 4 * stap ? null : { w: Math.round(huisW - normaal), sinds };
+}
+
+export function nuAan(d, log, beurten, now) {
+  const uit = new Map(), zet = (id, x) => { if (!uit.has(id)) uit.set(id, { id, ...x }); };
+  const e = d.energy, vb = !d.live;
+  if (e.auto > 50) zet("auto", { naam: "Auto laadt", tekst: watt(e.auto), icon: P.laden, kleur: "var(--car)", naar: ["laden"] });
+  else if (d.car.climate) zet("auto", { naam: "Auto warmt op", icon: P.heat, kleur: "var(--car)", naar: ["laden"] });
+  for (const x of d.verbruikers || []) {
+    const kind = x.kind || (x.how === "gemeten" && !x.lamp && !ALTIJD.test(x.name) ? NAAM.find(([re]) => re.test(x.name))?.[1] : null);
+    if (!KIND[kind] || x.w < (kind === "stofzuiger" ? 10 : 15)) continue;
+    const [id, naam] = KIND[kind];
+    zet(id, { naam, tekst: x.how === "gemeten" ? watt(x.w) : "", icon: P[id], kleur: APPARATEN[id]?.kleur || KLEUR[id], naar: ["huis", { tv: "tv", roomba: "roomba", vaat: "vaat" }[id] || "meten"] });
+  }
+  if (!vb) for (const b of beurten || []) {
+    if (b.start > now || (!b.open && b.eind <= now) || b.om) continue;
+    zet(b.app === "vrij" ? b.id : b.app, { naam: soort(b).naam, tekst: b.open ? "wordt gemeten" : `tot ${time(b.eind)}`, icon: P[b.app] || P.nu, kleur: soort(b).kleur, naar: ["huis", "beurten"] });
+  }
+  // Draait er al iets zwaars dat we kennen, dan is het extra verbruik niet toe te wijzen.
+  const zwaar = [...uit.keys()].some((id) => ZWAAR.has(id)) || d.car.climate;
+  const o = d.live && !zwaar ? onbekend(e.huis, log, now) : null;
+  if (o) zet("onbekend", { naam: "Wat staat er aan?", tekst: `±${watt(o.w)}`, icon: P.info, kleur: "var(--sunf)", vraag: o });
+  return [...uit.values()];
+}
