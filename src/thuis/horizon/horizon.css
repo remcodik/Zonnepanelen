@@ -95,6 +95,8 @@
 .hz-main .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
 .hz-main .act-place button{height:36px;font-size:13px}
 .hz-main .hz-seg{margin:4px 0 14px}
+.hz-main .hs-seg{grid-auto-flow:column;grid-auto-columns:auto;gap:2px}
+.hz-main .hs-seg button{padding:0 2px;font-size:clamp(13px,3.75vw,15px)}
 .hz-main .pill{height:44px;border-radius:14px;background:var(--chip);border:0;font-size:15px}
 .hz-main .pill.on{background:var(--ink);color:var(--bg)}
 .hz-main .scene-chip{border:0;background:var(--chip);height:44px;font-size:15px}

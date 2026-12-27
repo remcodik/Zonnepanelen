@@ -298,7 +298,7 @@ function Menu({ d, go, auth, theme }) {
         <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen", "scenes")} sub="Licht: scènes maken, wijzigen en verbergen" />
         <Item icon="▦" bg="var(--chip)" title="Knoppen" onClick={() => go("acties", "indelen-dag")} sub="Welke knoppen bovenaan Dag, Licht, Auto en Huis staan" />
         <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Verbruik" />
-        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis", "regels")} sub="Huis: regels aan of uit" />
+        <Item icon="⚙" bg="var(--chip)" title="Slimme regels" onClick={() => go("huis", "regels")} sub="Huis > Meer: regels aan of uit" />
       </Uitklap>
 
       {auth?.required && <button onClick={logout} className="pill" style={{ alignSelf: "center", color: "var(--bad)" }}>Uitloggen</button>}

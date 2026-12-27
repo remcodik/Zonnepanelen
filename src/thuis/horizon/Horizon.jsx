@@ -1,5 +1,5 @@
 // Schil van de Thuis-app: kop, menu en welk scherm er staat. Adressen: #nu, #lampen, #laden, …
-//   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = alle knoppen · tandwiel = instellingen
+//   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = knoppen, taken, meten, recepten en meer · tandwiel = instellingen
 import { useEffect, useRef } from "react";
 import "./horizon.css";
 import { Icon, P } from "../icons.jsx";
@@ -20,6 +20,7 @@ import Huis from "../screens/Huis.jsx";
 import Recepten from "../screens/Recepten.jsx";
 import Beurten from "../screens/Beurten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
+import { useRecepten } from "../recepten.js";
 import { countOn } from "../screens/Lampen.jsx";
 import Dag from "./Dag.jsx";
 import Licht from "./Licht.jsx";
@@ -28,6 +29,20 @@ import Vergelijk from "./Vergelijk.jsx";
 
 const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht", "Inzicht"], ["huis", "Huis"]];
 const INZICHT = [["zuinig", "Verbruik"], ["zon", "Zon"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
+// Onderdelen van Huis, met hun adres. Alles wat geen eigen onderdeel is (#huis/tv, #huis/vaat, …) hoort bij Knoppen.
+const HUIS = [["knoppen", "Knoppen", ["huis"]], ["taken", "Taken", ["huis", "taken"]], ["beurten", "Meten", ["huis", "beurten"]], ["recepten", "Recepten", ["recepten"]], ["meer", "Meer", ["huis", "meer"]]];
+const huisDeel = (sub) => (sub === "regels" ? "meer" : ["taken", "beurten", "meer"].includes(sub) ? sub : "knoppen");
+function HuisDelen({ deel, go }) {
+  const { nieuw } = useRecepten();
+  return (
+    <div className="seg hz-seg hs-seg" role="group" aria-label="Onderdeel van Huis">
+      {HUIS.map(([k, l, adres]) => {
+        const n = k === "recepten" ? nieuw.length : 0; // van de iPhone, nog niet bewaard
+        return <button key={k} aria-pressed={k === deel} aria-label={n ? `${l}, ${n} nieuw` : undefined} onClick={() => go(...adres)}>{l}{n > 0 && <sup>{n}</sup>}</button>;
+      })}
+    </div>
+  );
+}
 const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status", herinneringen: "iPhone-lijst" };
 const receptNaam = (sub) => (!sub || sub === "zon" ? "Recepten" : sub === "instellen" ? "iPhone" : sub.startsWith("nieuw") ? "Nieuw" : sub.startsWith("wijzig-") ? "Wijzig" : "Recept");
 const RUST_MS = 90000; // wandstand: na 90 s zonder tik terug naar Dag
@@ -90,12 +105,13 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     );
   }
 
-  const beurt = scherm === "huis" && route.sub === "beurten";
-  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? "Meten" : "Huis", recepten: receptNaam(route.sub), acties: "Knoppen" }[scherm];
+  const receptLijst = scherm === "recepten" && receptNaam(route.sub) === "Recepten";
+  const deel = receptLijst ? "recepten" : scherm === "huis" ? huisDeel(route.sub) : null;
+  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", recepten: receptLijst ? "Huis" : receptNaam(route.sub), acties: "Knoppen" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
-  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : beurt ? naar("huis") : scherm === "recepten" ? naar(...(receptNaam(route.sub) === "Recepten" ? ["huis"] : ["recepten"])) : null;
-  const kolommen = ipad && !beurt && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
+  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : scherm === "recepten" && !receptLijst ? naar("recepten") : null;
+  const kolommen = ipad && deel !== "beurten" && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
       <header className="hz-kopbalk">
@@ -110,6 +126,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
             {INZICHT.map(([k, l]) => <button key={k} aria-pressed={k === route.sub} onClick={() => go("inzicht", k)}>{l}</button>)}
           </div>
         )}
+        {deel && <HuisDelen deel={deel} go={go} />}
         {scherm === "inzicht" && route.sub === "zon" && zonFout && <div className="banner err">{zonFout}</div>}
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
@@ -118,10 +135,10 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
-          {beurt && <Beurten d={d} />}
-          {scherm === "huis" && !beurt && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
+          {deel === "beurten" && <Beurten d={d} />}
+          {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
           {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
-          {scherm === "huis" && !beurt && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} />}
+          {["knoppen", "taken", "meer"].includes(deel) && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} deel={deel} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>
       </main>

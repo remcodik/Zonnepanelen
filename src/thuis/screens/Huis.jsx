@@ -1,16 +1,18 @@
-// Huis: alle knoppen per apparaat, eigen knoppen, afval, wie er thuis is en onderaan ingeklapt de regels en wat nog niet werkt.
+// Huis, per onderdeel: Knoppen (per apparaat en eigen knoppen), Taken (met afval) en Meer (wie er thuis is, deurbel, regels,
+// iPhone en wat nog niet werkt). Meten en Recepten zijn eigen schermen; de rij met onderdelen staat in Horizon.jsx.
 import { useState } from "react";
 import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
 import Uitklap from "./Uitklap.jsx";
 import { EigenKnoppen, IphoneUitleg, useAlles } from "./Acties.jsx";
 import Taken from "./Taken.jsx";
-import { ReceptenRij } from "./Recepten.jsx";
 import { useRoomba } from "../roomba.js";
 
-export default function Huis({ d, ctx, auth, go, sub }) {
+export default function Huis({ d, ctx, auth, go, sub, deel }) {
   const { all } = useAlles(d, ctx);
   useRoomba(d.live);
+  if (deel === "knoppen") return <><Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} /><EigenKnoppen all={all} go={go} /></>;
+  if (deel === "taken") return <><Afval d={d} /><Taken d={d} go={go} /></>;
   const live = d.live;
   // person.* in HA: "home", "not_home", een zone-naam, of unknown/unavailable als de HA-app niets doorgeeft.
   const pr = d.devices.presence;
@@ -21,10 +23,6 @@ export default function Huis({ d, ctx, auth, go, sub }) {
 
   return (
     <>
-      <Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} />
-      <EigenKnoppen all={all} go={go} />
-      <Afval d={d} />
-      <Taken d={d} open={sub === "taken"} />
       <div className="hs-thuis">
         <i style={{ background: home ? "var(--good)" : onbekend ? "transparent" : "var(--bar)" }} className={onbekend ? "leeg" : ""} />
         <span>{waar}{live ? "" : <small> · voorbeeld</small>}</span>
@@ -32,8 +30,6 @@ export default function Huis({ d, ctx, auth, go, sub }) {
       </div>
       {live && onbekend && <p className="note">De HA-app op je iPhone geeft geen locatie door. Log in de HA-app in op de Pi en zet Locatie op Altijd.</p>}
       {d.doorbell && <Deurbel d={d} />}
-      <ReceptenRij go={go} />
-
       <Uitklap titel="Slimme regels" sub={`${actief} ${actief === 1 ? "staat" : "staan"} aan${live ? "" : " · voorbeeld"}`} id="hs-regels" open={sub === "regels"}>
         {d.rules.map((r) => (
           <div key={r.id} className="row" style={{ opacity: r.known ? 1 : 0.5 }}>

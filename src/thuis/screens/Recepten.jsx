@@ -382,19 +382,6 @@ function Instellen({ d, rc }) {
   );
 }
 
-// Rij op Huis.
-export function ReceptenRij({ go }) {
-  const { recepten, nieuw } = useRecepten();
-  const n = recepten?.length;
-  return (
-    <button className="rc-rij rc-huis" onClick={() => go("recepten")}>
-      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true"><rect width="44" height="44" rx="14" fill="var(--sunf)" /><path d="M14 21h16v5a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5zM11 21h22M19 17v-4M25 17v-4" stroke="#0F1430" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      <span><b>Recepten</b><small>{nieuw.length ? `${nieuw.length} nieuw van je iPhone` : n ? `${n} bewaard` : "Bewaar recepten uit Instagram"}</small></span>
-      <em>Open ›</em>
-    </button>
-  );
-}
-
 export default function Recepten({ d, go, sub }) {
   const rc = useRecepten();
   if (sub === "instellen") return <Instellen d={d} rc={rc} />;
