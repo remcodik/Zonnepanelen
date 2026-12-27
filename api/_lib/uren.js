@@ -3,6 +3,7 @@
 // de historie staan als Home Assistant ooit opnieuw begint.
 import { getJson, setJson } from './enphase.js';
 import { haStatistics, haFetch } from './ha.js';
+import { getMap, toActual } from './entitymap.js';
 import { METER, POWER, DEVICES } from './thuis-config.js';
 import { monthRange, prevMonth, nlParts } from './nltime.js';
 
@@ -12,7 +13,7 @@ const VELDEN = ['imp', 'exp', 'zonW', 'netW', 'netMax', 'autoW', 'socMin', 'socM
 const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : null);
 const teller = (max) => (r) => (r.change >= 0 && r.change <= max ? r3(r.change) : null); // reset of rare sprong telt niet
 
-// De gasmeter heet per installatie anders: zoek de m³-teller. Eén keer, daarna onthouden.
+// De gasmeter heet per installatie anders. Gekoppeld bij Aansluiten gaat voor; anders zoekt de app de m³-teller, één keer.
 // Een teller die nu een stand geeft gaat voor een oude die niets meer doorgeeft.
 export const vindGas = (list) => {
   const m = list.filter((s) => s.attributes?.device_class === 'gas' && s.attributes?.unit_of_measurement === 'm³'
@@ -20,6 +21,8 @@ export const vindGas = (list) => {
   return (m.find((s) => Number.isFinite(parseFloat(s.state))) || m[0])?.entity_id || null;
 };
 async function gasMeter() {
+  const gekoppeld = toActual(await getMap(), POWER.gasMeter);
+  if (gekoppeld !== POWER.gasMeter) return gekoppeld;
   const bekend = await getJson(GAS_KEY);
   if (bekend) return bekend;
   const id = vindGas(await haFetch('/api/states').catch(() => []));

@@ -14,7 +14,7 @@ export const POWER = {
   net: 'sensor.net_vermogen', // positief = afname, negatief = teruglevering
   huis: 'sensor.huis_verbruik',
   auto: 'sensor.laadpaal_vermogen', // komt pas met Alfen Modbus (fase 6)
-  gasVandaag: 'sensor.gas_vandaag',
+  gasMeter: 'sensor.gas_vandaag', // totale meterstand in m³, geen dagverbruik; de oude naam blijft, want koppelingen zijn eronder bewaard
 };
 
 // Meterstanden (kWh-tellers van de HomeWizard P1) voor de vergelijking vast vs dynamisch.
@@ -29,6 +29,7 @@ export const METER = {
 export const HINTS = {
   [POWER.zon]: /current[ _]power[ _]production|huidige[ _](stroom|energie|vermogens)?productie/i,
   [POWER.net]: /p1[ _]meter[ _](active[ _])?(power|vermogen)$/i,
+  [POWER.gasMeter]: /gas[ _]?meter/i,
   [METER.import]: /energy[ _]import$|energie[ _]?afname([ _]totaal)?$/i,
   [METER.export]: /energy[ _]export$|energie[ _]?teruglevering([ _]totaal)?$/i,
 };
@@ -208,7 +209,7 @@ const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeStat
 export function sourceGroups() {
   return [
     { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie.', items: [
-      { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' },
+      { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasMeter, t: 'Gasmeter, totale stand (m³)' },
       { e: METER.import, t: 'Teller afname (kWh)' }, { e: METER.export, t: 'Teller teruglevering (kWh)' }] },
     { key: 'lampen', label: 'Lampen (Hue)', how: 'In HA: Philips Hue-integratie, knop op de Bridge indrukken.', items: [
       ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name })))] },

@@ -257,7 +257,7 @@ en blijven bewaard als Home Assistant opnieuw begint.
 ## Gas (27 dec)
 
 Inzicht > Gas (`#inzicht/gas`). De gasmeter hangt achter de slimme meter en komt via HomeWizard in Home Assistant als apparaat
-"Gas meter". `vindGas` (`api/_lib/uren.js`) zoekt zelf de m³-teller; geeft die geen uurcijfers, dan zoekt hij de volgende keer opnieuw.
+"Gas meter" (totale stand in m³, nooit het verbruik van vandaag). Een koppeling bij Aansluiten gaat voor; anders zoekt `vindGas` (`api/_lib/uren.js`) zelf de m³-teller; geeft die geen uurcijfers, dan zoekt hij de volgende keer opnieuw.
 `gasOverzicht` (`api/_lib/verbruik.js`) telt per dag, los van zon en net: valt de Envoy weg, dan telt gas gewoon door.
 Euro = m³ x `gas`-tarief van die dag, zonder vaste kosten. Het streepje "normaal bij dit weer" komt uit een rechte lijn door
 de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. Verwarming en warm water zijn niet los te meten.
