@@ -92,10 +92,10 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   // Rechtsboven: Instellingen, en op Dag ook verversen en de wandstand. Op de iPad staat de wandstand op elk scherm.
   const knoppen = (
     <div className="hz-knoppen">
-      {scherm === "nu" && stand.kort && <button className="hz-stand" onClick={() => go("instellingen", "bronnen")} aria-label={`Niet live: ${stand.lang}. Tik voor de bronnen`}><i className={`hz-live ${stand.k}`} /><span>{stand.kort}</span></button>}
+      {scherm === "nu" && !route.sub && stand.kort && <button className="hz-stand" onClick={() => go("instellingen", "bronnen")} aria-label={`Niet live: ${stand.lang}. Tik voor de bronnen`}><i className={`hz-live ${stand.k}`} /><span>{stand.kort}</span></button>}
       {scherm === "nu" && (
         <button className={`hz-ververs${d.loading ? " draait" : ""}`} onClick={d.reload} disabled={d.loading} aria-label={`${d.loading ? "Verversen…" : "Verversen"}, ${stand.lang}`}>
-          {!stand.kort && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
+          {(route.sub || !stand.kort) && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
         </button>
       )}
       {(ipad || wand || scherm === "nu") && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
