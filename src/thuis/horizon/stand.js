@@ -9,7 +9,8 @@ const rood = (kort, lang) => ({ k: "fout", kort, lang });
 
 export function liveStand(d, now) {
   const { ha } = d, q = d.energy.q;
-  if (ha.mode === "laden") return { k: "", lang: "nog aan het laden" };
+  // Een onbereikbare Pi geeft pas na ~25 s een fout. Tot dan staan er voorbeelden, dus dat meteen zeggen.
+  if (ha.mode === "laden") return { k: "", kort: "voorbeeld, Pi zoeken", lang: "nog aan het verbinden met de Pi, je ziet voorbeelddata" };
   if (ha.mode === "fout") {
     if (ha.net) return rood("geen internet", "geen internet, je ziet voorbeelddata");
     // Net opgestart of koppelingen uitgevallen: dat verschil is van buiten niet te zien, vandaar het vraagteken.
