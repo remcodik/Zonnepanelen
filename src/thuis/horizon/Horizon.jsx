@@ -15,7 +15,7 @@ import Agenda from "../screens/Agenda.jsx";
 import Taken from "../screens/Taken.jsx";
 import { Indelen, KnopRij } from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
-import Laden, { Week } from "../screens/Laden.jsx";
+import Laden, { LaadOpbrengst, Week } from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
 import Huis from "../screens/Huis.jsx";
 import Recepten from "../screens/Recepten.jsx";
@@ -32,12 +32,12 @@ const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht",
 const INZICHT = [["zuinig", "Verbruik"], ["zon", "Zon"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
 // Onderdelen bovenaan Auto en Huis, met hun adres.
 const DELEN = {
-  laden: [["laden", "Laden", ["laden"]], ["week", "Werkweek en wekker", ["laden", "week"]]],
+  laden: [["laden", "Laden", ["laden"]], ["week", "Werkweek en wekker", ["laden", "week"]], ["opbrengst", "Opbrengst", ["laden", "opbrengst"]]],
   huis: [["knoppen", "Knoppen", ["huis"]], ["apparaten", "Apparaten", ["huis", "apparaten"]], ["rond", "Rond het huis", ["huis", "rond"]], ["recepten", "Recepten", ["recepten"]]],
 };
 const APPARAAT = ["apparaten", "auto", "licht", "tv", "roomba", "vaat", "meten"]; // #huis/tv opent de regel van de tv
 function deelVan(scherm, sub) {
-  if (scherm === "laden") return sub === "sessies" ? null : sub === "week" ? "week" : "laden";
+  if (scherm === "laden") return sub === "sessies" ? null : ["week", "opbrengst"].includes(sub) ? sub : "laden";
   if (scherm === "recepten") return receptNaam(sub) === "Recepten" ? "recepten" : null;
   if (scherm === "huis") return sub === "beurten" ? null : sub === "rond" ? "rond" : APPARAAT.includes(sub) ? "apparaten" : "knoppen";
   return null;
@@ -86,10 +86,11 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
     return () => { clearTimeout(x); ["pointerdown", "keydown", "scroll"].forEach((n) => window.removeEventListener(n, tik)); };
   }, [wand, route.screen, route.sub]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Rechtsboven alleen Instellingen; de wandstand staat daar op de iPad ook. Verversen: tik op "Live gemeten" op Dag, of Instellingen.
+  // Rechtsboven: Instellingen, en op Dag ook verversen en de wandstand. Op de iPad staat de wandstand op elk scherm.
   const knoppen = (
     <div className="hz-knoppen">
-      {(ipad || wand) && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
+      {scherm === "nu" && <button onClick={d.reload} disabled={d.loading} aria-label={d.loading ? "Verversen…" : "Verversen"} className={d.loading ? "draait" : undefined}><Icon d={P.refresh} size={20} /></button>}
+      {(ipad || wand || scherm === "nu") && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
       <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Icon d={P.tandwiel} size={22} sw={1.6} /></button>
     </div>
   );
@@ -120,7 +121,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda en taken" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? "Meten" : "Huis", recepten: deel ? "Huis" : receptNaam(route.sub), acties: "Knoppen" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
-  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : beurt ? naar("huis", "apparaten") : scherm === "recepten" && !deel ? naar("recepten") : null;
+  const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden", "opbrengst") : beurt ? naar("huis", "apparaten") : scherm === "recepten" && !deel ? naar("recepten") : null;
   const kolommen = ipad && !beurt && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
@@ -143,7 +144,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {scherm === "nu" && (route.sub === "agenda" ? <><Taken d={d} go={go} /><Agenda d={d} now={now} /></> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
           {scherm === "acties" && <Indelen key={route.sub} d={d} ctx={ctx} go={go} scherm={route.sub.split("-")[1]} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
-          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
+          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : deel === "opbrengst" ? <LaadOpbrengst d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
           {beurt && <Beurten d={d} />}
           {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" alles />}

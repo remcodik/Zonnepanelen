@@ -7,7 +7,6 @@ import { enrich, totals } from "../sessies.js";
 import WorkWeek from "./WorkWeek.jsx";
 import Opbrengst from "./Opbrengst.jsx";
 import Wekker from "./Wekker.jsx";
-import Uitklap from "./Uitklap.jsx";
 
 // Auto > Werkweek en wekker (#laden/week). De vaste werkdagen en marges staan bij Instellingen, via "Rooster".
 export function Week({ d, go, ipad }) {
@@ -15,37 +14,28 @@ export function Week({ d, go, ipad }) {
   return <><WorkWeek d={d} go={go} /><Wekker d={d} go={go} /></>;
 }
 
-// Alles onder de accubalk (horizon/Accu.jsx): laadplan, wat laden oplevert en laadsessies. Beide delen ctx.
-export default function Laden({ d, ipad, go, ctx }) {
+// Auto > Opbrengst (#laden/opbrengst): wat laden oplevert, laadsessies en de laadpaal.
+export function LaadOpbrengst({ d, go, ipad }) {
   const [data, setData] = useState(null);
   useEffect(() => { getJson("/api/thuis/sessions").then(setData).catch(() => setData({ sessions: [] })); }, []);
   const list = useMemo(() => enrich(data?.sessions || [], d.settings?.tariffs), [data, d.settings]);
-  const extra = (
+  const geld = data ? <Opbrengst d={d} list={list} demo={data.source === "demo"} go={go} /> : <div className="card mute">Laadsessies laden…</div>;
+  const rest = (
     <>
-      <Uitklap titel="Wat laden oplevert" sub="Laadpaal, vergoeding en terugleveren">
+      <SessiesKaart data={data} list={list} go={go} />
       <div className="grid2">
         <div className="tile"><span className="k">Laadpaal</span><span style={{ fontSize: 15, fontWeight: 600 }}>Alfen Eve Pro-line</span><span className="s">11 kW · 3-fase · MID</span></div>
         <div className="tile"><span className="k">Beheer en vergoeding</span><span style={{ fontSize: 15, fontWeight: 600 }}>E-Flux</span><span className="s" style={{ color: "var(--sun)" }}>Overstap loopt</span></div>
       </div>
+    </>
+  );
+  if (ipad) return <div className="two"><div className="col">{geld}</div><div className="col">{rest}</div></div>;
+  return <>{geld}{rest}</>;
+}
 
-      {data && <Opbrengst d={d} list={list} demo={data.source === "demo"} go={go} />}
-      </Uitklap>
-      <SessiesKaart data={data} list={list} go={go} />
-    </>
-  );
-  if (ipad)
-    return (
-      <div className="two">
-        <div className="col"><PlanCard d={d} ctx={ctx} /></div>
-        <div className="col">{extra}</div>
-      </div>
-    );
-  return (
-    <>
-      <PlanCard d={d} ctx={ctx} />
-      {extra}
-    </>
-  );
+// Auto > Laden: het laadplan onder de accubalk (horizon/Accu.jsx). Beide delen ctx.
+export default function Laden({ d, ctx }) {
+  return <PlanCard d={d} ctx={ctx} />;
 }
 
 // Deze maand in het kort; tik voor alle sessies, filter en Excel.
