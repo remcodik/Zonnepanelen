@@ -38,7 +38,7 @@ export function klokTekst(k) {
   const n = k.next, plan = k.expected?.hm;
   switch (k.verdict) {
     case "ok": return { kop: `Wekker aan: ${wanneer(n.date)} ${n.hm}`, sub, soort: "goed" };
-    case "laat": return { kop: `Wekker ${n.hm}, ${k.late} min laat`, sub, soort: "fout" };
+    case "laat": return { kop: `Wekker ${n.hm}, ${k.late}\u00a0min\u00a0laat`, sub, soort: "fout" };
     case "mist": return { kop: `Geen wekker voor ${plan}`, sub, soort: "fout" };
     case "vaag": return { kop: `Wekker ${n.hm}, herhaling onbekend`, sub, soort: "stil" };
     case "fout": return { kop: "Wekkerlijst is onleesbaar", sub, soort: "fout" };
@@ -49,16 +49,23 @@ export function klokTekst(k) {
   }
 }
 
-export function WekkerStand({ k, go, className = "", style }) {
+// Kort, voor Dag: wekkertje + "morgen 07:00 (21:48)"; is er iets mis, dan in woorden. Tussen haakjes: wanneer de iPhone de wekker voor het laatst doorgaf.
+function klokKort(k) {
   const t = klokTekst(k);
   if (!t) return null;
+  const n = k.next;
+  const icoon = k.verdict === "ok" || (k.verdict === "geen" && Boolean(n));
+  const kop = icoon ? `${wanneer(n.date)} ${n.hm}`.trim() : t.kop;
+  return { ...t, kop, icoon, tijd: k.checkedAt ? `(${gezien(k.checkedAt)})` : "", lang: [t.kop, t.sub].filter(Boolean).join(", ") };
+}
+
+export function WekkerStand({ k, go }) {
+  const t = klokKort(k);
+  if (!t) return null;
   return (
-    <button className={`klok ${t.soort} ${className}`} style={style} onClick={() => go("laden", "week")}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {t.soort === "goed" ? <path d="M5 13l4.500 4.500L19 7" /> : t.soort === "fout" ? <path d="M12 4v10M12 19v.5" /> : <><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 1.500" /></>}
-      </svg>
-      <b>{t.kop}</b>
-      {t.sub && <span>{t.sub}</span>}
+    <button className={`hz-klok ${t.soort}`} onClick={() => go("laden", "week")} aria-label={t.lang}>
+      {t.icoon && <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 1.5M3 6.5L6.5 3.5M21 6.5l-3.5-3" /></svg>}
+      <b>{t.kop}</b>{t.tijd && <> <span>{t.tijd}</span></>}
     </button>
   );
 }
