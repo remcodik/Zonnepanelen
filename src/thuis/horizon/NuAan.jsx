@@ -1,23 +1,57 @@
 // Regel op Dag met wat er nu aanstaat. Is er iets groots aan dat de app niet kent, dan vraagt hij wat het is:
-// een tik noteert het als beurt, zodat de app meteen leert wat het kost.
+// een tik noteert het als beurt, zodat de app meteen leert wat het kost. Bij een genoteerd apparaat opent een tik
+// de eindtijd, om die aan te passen.
 import { useEffect, useRef, useState } from "react";
 import { Icon, P } from "../icons.jsx";
-import { time } from "../format.js";
-import { APPARATEN, bewaar, duurVan, useBeurten } from "../beurten.js";
+import { addDays, nlDate, time } from "../format.js";
+import { nlTs } from "../../../api/_lib/nltime.js";
+import { MAX_DUUR } from "../../../api/_lib/beurten.js";
+import { APPARATEN, bewaar, duurVan, klaarNu, kortst, lopend, stapVan, useBeurten, verwijder } from "../beurten.js";
 import { nuAan } from "../aan.js";
 
 const NEGEER = "thuis:onbekend"; // "weet ik niet": pas weer vragen als het daarna opnieuw begint
-const UUR = 3600000;
+const MIN = 60000;
+
+// Eindtijd van een lopende beurt: met − en + of rechtstreeks een tijd.
+function Eind({ b, say, sluit, klaar, go }) {
+  const [eind, setEind] = useState(b.eind);
+  const [bezig, setBezig] = useState(false);
+  const a = APPARATEN[b.app], stap = stapVan(b.app) * MIN, vroegst = b.start + kortst(b.app) * MIN, laatst = b.start + MAX_DUUR * MIN;
+  const zet = (t) => setEind(Math.min(laatst, Math.max(vroegst, t)));
+  const kies = (v) => {
+    if (!v) return;
+    const dag = nlDate(b.start), t = nlTs(dag, v);
+    zet(t > b.start ? t : nlTs(addDays(dag, 1), v)); // na middernacht
+  };
+  const doe = (p, tekst, na = sluit) => { setBezig(true); p.then(() => { say(tekst); na(); }).catch((e) => { say(e.message); setBezig(false); }); };
+  const min = Math.round((eind - b.start) / MIN);
+  return (
+    <div className="hz-aan-kies" role="dialog" aria-label={`${a.naam}: eindtijd`}>
+      <b>{a.naam} sinds {time(b.start)}</b>
+      <div className="eind">
+        <button aria-label="Eerder klaar" disabled={eind <= vroegst} onClick={() => zet(eind - stap)}>−</button>
+        <label>Klaar om<input type="time" value={time(eind)} onChange={(e) => kies(e.target.value)} /><small>{min >= 60 ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} uur` : `${min} min`}</small></label>
+        <button aria-label="Later klaar" disabled={eind >= laatst} onClick={() => zet(eind + stap)}>+</button>
+      </div>
+      <div>
+        <button className="vol" disabled={bezig || eind === b.eind} onClick={() => doe(bewaar({ ...b, eind }), `${a.naam} tot ${time(eind)}`)}>Bewaar</button>
+        <button disabled={bezig} onClick={() => doe(klaarNu(b), `${a.naam} is klaar`, klaar)}>Is nu klaar</button>
+        <button disabled={bezig} onClick={() => doe(verwijder(b.id), `${a.naam} weggehaald`)}>Klopt niet, weg</button>
+        <button onClick={() => go("huis", "beurten")}>Metingen ›</button>
+      </div>
+    </div>
+  );
+}
 
 export default function NuAan({ d, log, now, go }) {
   const { beurten } = useBeurten();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(null); // "vraag" of het apparaat waarvan de eindtijd openstaat
   const [weg, setWeg] = useState(() => Number(sessionStorage.getItem(NEGEER)) || 0);
   const el = useRef();
   useEffect(() => {
     if (!open) return;
-    const buiten = (e) => !el.current?.contains(e.target) && setOpen(false);
-    const esc = (e) => e.key === "Escape" && setOpen(false);
+    const buiten = (e) => !el.current?.contains(e.target) && setOpen(null);
+    const esc = (e) => e.key === "Escape" && setOpen(null);
     document.addEventListener("pointerdown", buiten);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", buiten); document.removeEventListener("keydown", esc); };
@@ -26,27 +60,31 @@ export default function NuAan({ d, log, now, go }) {
   const lijst = nuAan(d, log, beurten, now).filter((x) => !x.vraag || x.vraag.sinds > weg);
   const vraag = lijst.find((x) => x.vraag)?.vraag;
   if (!lijst.length) return null;
-  const sluit = () => { const t = now; sessionStorage.setItem(NEGEER, String(t)); setWeg(t); setOpen(false); };
+  const gevraagd = () => { sessionStorage.setItem(NEGEER, String(now)); setWeg(now); setOpen(null); };
   const kies = (app) => {
-    setOpen(false);
-    bewaar({ app, start: vraag.sinds, eind: Math.max(vraag.sinds + duurVan(app) * 60000, Date.now() + UUR / 6) })
-      .then(() => d.say(`${APPARATEN[app].naam} genoteerd vanaf ${time(vraag.sinds)}`)).catch((e) => d.say(e.message));
+    const start = vraag.sinds, vast = app === "magnetron"; // zo kort dat er niets aan te passen is
+    const eind = start + duurVan(app) * MIN;
+    bewaar({ app, start, eind: vast ? eind : Math.max(eind, Date.now() + 10 * MIN) })
+      .then(() => { gevraagd(); d.say(`${APPARATEN[app].naam} genoteerd vanaf ${time(start)}`); if (!vast) setOpen(app); }).catch((e) => d.say(e.message));
   };
+  const beurt = open && open !== "vraag" ? lopend(open) : null;
+  const tik = (x) => { const doel = x.vraag ? "vraag" : x.beurt?.app; if (doel) setOpen(open === doel ? null : doel); else go(...x.naar); };
   return (
     <div className="hz-aan" ref={el}>
       <div className="hz-aan-rij" role="group" aria-label="Nu aan">
         {lijst.map((x) => (
-          <button key={x.id} aria-expanded={x.vraag ? open : undefined} className={x.vraag ? "vraag" : ""} onClick={() => (x.vraag ? setOpen(!open) : go(...x.naar))}>
+          <button key={x.id} aria-expanded={x.vraag ? open === "vraag" : x.beurt ? open === x.beurt.app : undefined} className={x.vraag ? "vraag" : ""} onClick={() => tik(x)}>
             <Icon d={x.icon} size={16} style={{ color: x.kleur }} /><b>{x.naam}</b>{x.tekst && <span>{x.tekst}</span>}
           </button>
         ))}
       </div>
-      {open && vraag && (
+      {beurt && <Eind key={beurt.id} b={beurt} say={d.say} go={go} sluit={() => setOpen(null)} klaar={gevraagd} />}
+      {open === "vraag" && vraag && (
         <div className="hz-aan-kies" role="dialog" aria-label="Wat staat er aan?">
           <b>Wat staat er aan sinds {time(vraag.sinds)}?</b>
           <div>
             {Object.keys(APPARATEN).map((app) => <button key={app} onClick={() => kies(app)}><Icon d={P[app]} size={18} style={{ color: APPARATEN[app].kleur }} />{APPARATEN[app].naam}</button>)}
-            <button onClick={sluit}>Iets anders</button>
+            <button onClick={gevraagd}>Iets anders</button>
           </div>
         </div>
       )}

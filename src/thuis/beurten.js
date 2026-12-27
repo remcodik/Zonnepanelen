@@ -11,6 +11,7 @@ export const APPARATEN = {
   vaat: { ...SPEC.vaat, kleur: "var(--gas)", kort: "vaatwas" },
   was: { ...SPEC.was, kleur: "var(--grid)", kort: "was" },
   oven: { ...SPEC.oven, kleur: "var(--sunf)", kort: "oven" },
+  magnetron: { ...SPEC.magnetron, kleur: "#4DB6E8", kort: "magnetron" },
   kook: { ...SPEC.kook, kleur: "#FF8A5C", kort: "inductie" },
   droger: { ...SPEC.droger, kleur: "#A98CFF", kort: "droger" },
 };
@@ -24,7 +25,7 @@ const zet = (n) => { stand = { ...stand, ...n }; subs.forEach((f) => f(stand)); 
 const sorteer = (l) => [...l].sort((a, b) => b.start - a.start);
 
 // ---- Voorbeeld zonder Home Assistant: nagebootste meter, echte berekening ----
-const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]], oven: [[0, 10, 2500], [10, 60, 900]], kook: [[0, 6, 2200], [6, 30, 700]], droger: [[0, 110, 2300]] };
+const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [22, 45, 130], [45, 60, 380]], oven: [[0, 10, 2500], [10, 30, 900]], magnetron: [[0, 1, 1300]], kook: [[0, 6, 2200], [6, 30, 700]], droger: [[0, 110, 2300]] };
 function demoMeet(b, now) {
   const punten = [];
   for (let t = Math.floor((b.start - RAND) / STAP) * STAP; t < Math.min(now, b.eind + RAND + STAP); t += STAP) {
@@ -82,15 +83,14 @@ export async function verwijder(id) {
 export const loopt = (b, now = Date.now()) => Boolean(b.open) || b.eind > now;
 // Loopt nu, of staat klaar om later te starten.
 export const lopend = (app, now = Date.now()) => (stand.beurten || []).find((b) => b.app === app && loopt(b, now)) || null;
-// Hoe lang duurde hij de vorige keer? Dat is de beste gok voor nu.
-export const duurVan = (app) => {
-  const b = (stand.beurten || []).find((x) => x.app === app && x.eind - x.start >= 30 * MIN); // korter was een vergissing
-  return b ? Math.round((b.eind - b.start) / MIN / 5) * 5 : SPEC[app].duur;
-};
+// Altijd Remco's vaste standaardtijd; een aangepaste eindtijd geldt alleen voor die ene beurt.
+export const duurVan = (app) => SPEC[app].duur;
+export const kortst = (app) => (app === "vrij" ? VRIJ.kort : SPEC[app].min ?? 5);
+export const stapVan = (app) => ({ magnetron: 1, oven: 5, kook: 5 })[app] || 15;
 export const begin = (app) => { const start = Date.now(); return bewaar({ app, start, eind: start + duurVan(app) * MIN }); };
 export const beginProef = (naam, om, duur) => { const start = Date.now(); return bewaar({ app: "vrij", naam, om, open: true, start, eind: start + duur * MIN }); };
 export async function klaarNu(b) {
-  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + (b.app === "vrij" ? VRIJ.kort : 5) * MIN) });
+  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + kortst(b.app) * MIN) });
   if (b.app === "vrij") setTimeout(laad, VRIJ.na + 20000); // uitkomst meteen tonen als het scherm open blijft
 }
 
