@@ -2,6 +2,7 @@
 // - Echt nu al: Enphase (zon), historie, prijzen (EPEX), zonverwachting, tarieven.
 // - Via Home Assistant (/api/thuis/state): live W, lampen, apparaten, regels.
 //   Zonder HA geeft die "demo" en vult de app voorbeelddata in.
+import { leesLaatst, bewaarLaatst } from "./laatst.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, haService } from "./api.js";
 import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } from "../../api/_lib/thuis-config.js";
@@ -43,6 +44,10 @@ function fitCaps(e, v, st) {
 }
 
 const HA_POLL_MS = 10000;
+const LEEG = {}; // nog nooit iets gemeten: alles wordt een streepje
+const PI_WEG = "De Pi is niet bereikbaar. Er is niets geschakeld.";
+// Auto zonder gegevens: niets verzinnen. De laadlimiet is een aanname, zodat de schuif ergens staat.
+const AUTO_LEEG = { live: false, soc: null, range: null, target: 80, temp: 20, plugged: false, climate: false, charging: false, home: null, mileage: null, kwhNeeded: 0 };
 
 function num(states, id) {
   const s = states?.[id];
@@ -95,6 +100,7 @@ export function useThuis() {
   const [errors, setErrors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [ha, setHa] = useState({ mode: "laden" });
+  const [laatst, setLaatst] = useState(leesLaatst); // laatst gemeten stand, voor als de Pi (nog) niet antwoordt
   const [demoEnt, setDemoEnt] = useState(demoEntities);
   const [override, setOverride] = useState({}); // optimistisch, tot de volgende HA-poll
   const [demoRules, setDemoRules] = useState({});
@@ -161,6 +167,7 @@ export function useThuis() {
       const r = await getJson("/api/thuis/state");
       if (haBusy.current !== ik) return;
       setHa(r);
+      if (r.mode === "live") { setLaatst(r); bewaarLaatst(r); }
       setOverride({});
     } catch (e) {
       if (haBusy.current !== ik) return;
@@ -190,8 +197,20 @@ export function useThuis() {
     return () => clearInterval(t);
   }, [ha.mode, loadHa]);
 
-  const live = ha.mode === "live";
-  const states = live ? ha.states || {} : null;
+  // Pi zoeken duurt soms lang (tot ~25 s): na 4 s zeggen de andere tabs dat ook.
+  useEffect(() => {
+    if (ha.mode !== "laden") return;
+    const t = setTimeout(() => setHa((h) => (h.mode === "laden" ? { ...h, traag: true } : h)), 4000);
+    return () => clearTimeout(t);
+  }, [ha.mode]);
+
+  // live = het echte huis, ook als de Pi even weg is: dan de laatst gemeten stand, of niets.
+  // Voorbeelden alleen als de server zegt dat er geen Home Assistant gekoppeld is.
+  const live = ha.mode !== "demo";
+  const weg = ha.mode === "fout";
+  const bron = ha.mode === "live" ? ha : laatst;
+  const states = live ? bron?.states || LEEG : null;
+  const stil = live && ha.mode !== "live" ? { at: laatst?.fetched_at ?? null } : null;
 
   // ---- Energie nu ----
   // De P1-meter ziet huis én laadpaal samen (de paal zit achter de meter). Dus:
@@ -218,6 +237,8 @@ export function useThuis() {
       else if (carLive && laden.laadt) {
         auto = laden.w;
         q.auto = { q: "geschat", src: LAAD_BRON[laden.bron], at: at(laden.bron === "auto" ? k.power : k.charging) };
+      } else if (!carLive && net == null) {
+        q.auto = { q: "ontbreekt", src: "auto en meter geven niets" };
       } else {
         auto = 0;
         q.auto = carLive ? { q: "berekend", src: "Škoda meldt: laadt niet", at: at(k.charging) } : { q: "geschat", src: "paal en auto nog niet gekoppeld, 0 aangenomen" };
@@ -257,6 +278,7 @@ export function useThuis() {
     // HA-bron: niet in HA = nog niet gekoppeld; "unavailable" = storing; anders op tijd beoordelen.
     const haSrc = (key, label, e, maxMin, note) => {
       const st = states?.[e];
+      if (!st && states === LEEG) return mk(key, label, null, maxMin, { note });
       if (!st) return mk(key, label, null, maxMin, { demo: true, note: note || "Nog niet gekoppeld in Home Assistant." });
       if (["unavailable", "unknown"].includes(st.state)) return mk(key, label, haAt(e), maxMin, { err: "Home Assistant meldt: niet bereikbaar", note });
       return mk(key, label, haAt(e), maxMin, { has: true, note });
@@ -265,20 +287,20 @@ export function useThuis() {
       mk("enphase", "Zon · Enphase-cloud", core.summary?.last_report_at, 90, { err: errMap.summary, has: core.summary?.current_power_w != null, note: "Enphase meldt elke 15 min; 's nachts staat hij stil." }),
     ];
     if (live) {
-      out.push(mk("ha", "Home Assistant", ha.fetched_at, 5));
+      out.push(mk("ha", "Home Assistant", bron?.fetched_at, 5, { err: weg ? ha.error : null }));
       out.push(haSrc("p1", "Net · HomeWizard P1", POWER.net, 5));
       out.push(haSrc("envoy", "Zon · Envoy lokaal", POWER.zon, 10));
       out.push(haSrc("skoda", "Škoda", DEVICES.skoda.soc, 90, "Škoda geeft max. ~20 updates per uur."));
       out.push(haSrc("alfen", "Laadpaal · Alfen", POWER.auto, 10, "Komt pas na Modbus via E-Flux; tot dan wordt laden geschat."));
     } else {
-      out.push(mk("ha", "Home Assistant", null, 5, { err: ha.mode === "fout" ? ha.error : null, demo: ha.mode !== "fout", note: ha.reason || "Nog niet gekoppeld: huis, net, auto en lampen zijn een voorbeeld." }));
+      out.push(mk("ha", "Home Assistant", null, 5, { demo: true, note: ha.reason || "Nog niet gekoppeld: huis, net, auto en lampen zijn een voorbeeld." }));
     }
     out.push(mk("prijzen", "Stroomprijzen · EnergyZero", core.prices?.fetched_at, 26 * 60, { err: errMap.prices, has: Boolean(core.prices) }));
     out.push(mk("verwachting", "Zonverwachting · Open-Meteo", core.forecast?.fetched_at, 12 * 60, { err: errMap.forecast, has: Boolean(core.forecast) }));
     if (core.agenda && !core.agenda.none) out.push(mk("agenda", "Agenda · Google", core.agenda.at, 60, { err: core.agenda.error || core.agenda.warning, has: Boolean(core.agenda.items) }));
     out.push(mk("regen", "Regen · Buienradar", core.rain?.fetched_at, 30, { err: errMap.rain, has: Boolean(core.rain) }));
     return out;
-  }, [core, errMap, ha, live, states]);
+  }, [core, errMap, ha, bron, weg, live, states]);
 
   // ---- Lampen (per entity; groepen zoals 4 spots ook per lamp) ----
   const ent = useMemo(() => {
@@ -291,7 +313,7 @@ export function useThuis() {
 
   const lamps = useMemo(() => LAMPS.map((l) => ({ ...l, ...groupOf(l, ent) })), [ent]);
 
-  // targets: { entity_id: {on, bri, c, kelvin} }
+  // targets: { entity_id: {on, bri, c, kelvin} }. Geeft false terug als het niet lukte (de melding staat er dan al).
   const applyTargets = useCallback(
     async (targets, label) => {
       const norm = Object.fromEntries(
@@ -305,6 +327,7 @@ export function useThuis() {
         });
         return;
       }
+      if (weg) { loadHa(); say(PI_WEG); return false; }
       setOverride((o) => {
         const n = { ...o };
         for (const [e, v] of Object.entries(norm)) n[e] = { ...(n[e] || {}), ...v };
@@ -314,11 +337,13 @@ export function useThuis() {
         const fitted = Object.fromEntries(Object.entries(norm).map(([e, v]) => [e, fitCaps(e, v, ent[e])]));
         await Promise.all(batchCalls(fitted).map(([svc, ents, data]) => haService("light", svc, ents, data)));
       } catch (e) {
+        setOverride({});
         say(`${label || "Lampen"}: ${e.message}`);
         loadHa();
+        return false;
       }
     },
-    [live, say, loadHa, ent],
+    [live, weg, say, loadHa, ent],
   );
 
   // patch op een lamp(groep) of alleen op `only` (subset van de entities).
@@ -373,6 +398,7 @@ export function useThuis() {
   const toggleRule = useCallback(
     async (r) => {
       if (!live) return setDemoRules((d) => ({ ...d, [r.id]: !r.on }));
+      if (weg) return say(PI_WEG);
       if (!r.known) return say("Deze regel staat nog niet in Home Assistant");
       try {
         await haService("automation", r.on ? "turn_off" : "turn_on", r.entity);
@@ -381,7 +407,7 @@ export function useThuis() {
         say(e.message);
       }
     },
-    [live, say, loadHa],
+    [live, weg, say, loadHa],
   );
 
   // ---- Skoda (officiële Škoda-integratie in HA: lezen én schakelen) ----
@@ -390,7 +416,7 @@ export function useThuis() {
     if (!live) return { ...demoCar, live: false };
     const k = DEVICES.skoda;
     const soc = num(states, k.soc);
-    if (soc == null) return { ...demoCar, live: false };
+    if (soc == null) return AUTO_LEEG;
     const zonW = num(states, POWER.zon), netW = num(states, POWER.net);
     const laden = laadStand(states, netW == null ? null : (zonW ?? 0) + netW);
     return {
@@ -431,6 +457,8 @@ export function useThuis() {
   const carAction = useCallback(
     async (what, value) => {
       const k = DEVICES.skoda;
+      if (weg) return say(PI_WEG);
+      if (live && !car.live) return say("De Škoda geeft nu geen gegevens. Er is niets veranderd.");
       if (!car.live) {
         setDemoCar((c) => (what === "climate" ? { ...c, climate: !c.climate } : what === "temp" ? { ...c, temp: value } : { ...c, target: value }));
         return;
@@ -450,12 +478,13 @@ export function useThuis() {
         say(`Skoda: ${e.message}`);
       }
     },
-    [car, say, loadHa, controleer],
+    [car, live, weg, say, loadHa, controleer],
   );
 
   // Laden starten of stoppen. Geeft null als het gelukt is, anders de reden.
   const setCharging = useCallback(
     async (on) => {
+      if (weg) return "de Pi is niet bereikbaar";
       if (!car.live) {
         if (live) return "de Škoda geeft nu geen gegevens";
         setDemoCar((c) => ({ ...c, charging: on }));
@@ -477,12 +506,12 @@ export function useThuis() {
         return e.message;
       }
     },
-    [car.live, live, loadHa, say, controleer],
+    [car.live, live, weg, loadHa, say, controleer],
   );
 
   // ---- Dag: agenda, reistijd, afval (HA) ----
   const daily = useMemo(() => {
-    const out = { ...DEMO_DAILY, live: false };
+    const out = live ? { agenda: { title: "Onbekend", start: null, live: false }, reistijd: DEMO_DAILY.reistijd, afval: { what: "Onbekend", days: null, live: false }, live: false } : { ...DEMO_DAILY, live: false };
     const ak = core.afval?.next;
     if (core.afval?.none) out.afval = { ...out.afval, reason: core.afval.reason };
     if (ak) out.afval = { what: ak.text, days: ak.days, when: ak.when, date: ak.date, soorten: ak.soorten, upcoming: core.afval.upcoming || [], live: true, src: "Afvalwijzer Lingewaard" };
@@ -505,9 +534,9 @@ export function useThuis() {
     if (!live) return DEMO_DEVICES;
     const st = (e) => states[e]?.state;
     return {
-      roomba: st(DEVICES.roomba.vacuum) ?? DEMO_DEVICES.roomba,
-      tv: st(DEVICES.tv.player) ?? DEMO_DEVICES.tv,
-      vaat: st(DEVICES.vaat.state) ?? DEMO_DEVICES.vaat,
+      roomba: st(DEVICES.roomba.vacuum) ?? null,
+      tv: st(DEVICES.tv.player) ?? null,
+      vaat: st(DEVICES.vaat.state) ?? null,
       presence: st(DEVICES.presence) ?? null, // geen persoon in HA = onbekend, niet "thuis" uit het voorbeeld
     };
   }, [live, states]);
@@ -528,8 +557,8 @@ export function useThuis() {
       .filter((x) => x.w != null);
     const meters = Object.fromEntries(APPLIANCES.map((a) => [a.id, num(states, a.meter)]));
     const fotos = states[DEVICES.deurbel.fotos];
-    return { inverters: inverters.length ? inverters : null, meters, doorbell: fotos ? { files: fotos.files || [] } : null, verbruikers: ha.devices || [] };
-  }, [live, states, ha.devices]);
+    return { inverters: inverters.length ? inverters : null, meters, doorbell: fotos ? { files: fotos.files || [] } : null, verbruikers: bron?.devices || [] };
+  }, [live, states, bron]);
 
   return {
     ...core,
@@ -544,7 +573,9 @@ export function useThuis() {
     loading,
     errors,
     ha,
-    live,
+    live, // het echte huis (geen voorbeeld); of de cijfers van nu zijn zegt `stil`
+    stil, // Pi weg of nog aan het zoeken: { at } = tijd van de getoonde stand, null = nog niets gemeten
+    weg,
     states,
     energy,
     lamps,

@@ -144,10 +144,10 @@ function Kosten({ v, vb, tariffs }) {
 export default function Verbanden({ d, vb }) {
   const maak = useMemo(() => () => voorbeeld(d.history?.days), [d.history]);
   const v = vb.demo ? null : vb.v, tariffs = d.settings?.tariffs;
+  if (vb.fout && !v) return <div className="banner err">Je metingen komen nu niet binnen: {vb.fout}</div>;
   if (vb.laden) return <div className="banner">Verbruik laden…</div>;
   return (
     <>
-      {vb.fout && <div className="banner err">Je metingen komen nu niet binnen: {vb.fout}. Je ziet een voorbeeld.</div>}
       <ZonVerbruik v={v} vb={maak} />
       <LadenOpZon v={v} vb={maak} />
       <Gas v={v} vb={maak} />

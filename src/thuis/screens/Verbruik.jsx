@@ -91,6 +91,7 @@ export default function Verbruik({ d, sluip }) {
   if (lampen && lampen.w > 60)
     tips.push({ t: "Lampen", s: `Er brandt nu ~${nf(lampen.w)} W aan lampen. Een scène op 60% in plaats van 100% scheelt ongeveer 40%.` });
 
+  if (d.energy.huis == null) return <Uitklap titel="Nu in huis" sub="Geen meting"><p className="note">Zodra de stroommeter weer iets doorgeeft, staat hier wat er nu verbruikt wordt.</p></Uitklap>;
   return (
     <>
       <Uitklap titel="Nu in huis" sub={`${nf(total)} W${meest?.w > 0 ? `, het meest: ${meest.name.replace(/ \(.*/, "").toLowerCase()}` : ""}${b.live ? "" : " · voorbeeld"}`}>
@@ -126,7 +127,7 @@ export default function Verbruik({ d, sluip }) {
           ))}
         </div>
         {auto && <div className="va-rij"><span><i style={{ background: "var(--car)" }} />Auto laadt<small>telt niet mee, wordt vergoed</small></span><b className="num">{nf(auto.w)} W</b><Q q={b.live ? auto.how : "demo"} /></div>}
-        <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
+        <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", ...(d.live ? [] : ["demo"])].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
         <details className="va-uitleg">
           <summary>Hoe weet de app dit?</summary>
           <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. De rest is Overig. "/jr" is wat het kost als het een jaar zo zou blijven.</p>

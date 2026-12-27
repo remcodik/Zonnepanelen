@@ -24,14 +24,15 @@ const TEMPS = [18, 20, 22, 24];
 const stepLabel = (d, st) => stepList(d).flatMap(([, l]) => l).find(([k]) => k === st)?.[1] || st;
 
 async function runSteps(d, ctx, steps, label) {
+  if (d.weg) { d.reload(); return d.say("De Pi is niet bereikbaar. Er is niets geschakeld."); }
   const live = d.live;
   const ha = (domain, svc, ent) => (live ? haService(domain, svc, ent) : null);
-  let gemist = false; // Nu vol heeft dan zelf al gemeld waarom
+  let gemist = false; // er staat dan al een melding waarom
   let tvFout = null; // tv niet te wekken: de andere stappen gaan door
   try {
     for (const st of steps) {
-      if (st.startsWith("scene:")) await d.runScene(st.slice(6));
-      else if (st === "lampen-uit") await d.allOff();
+      if (st.startsWith("scene:")) { if ((await d.runScene(st.slice(6))) === false) gemist = true; }
+      else if (st === "lampen-uit") { if ((await d.allOff()) === false) gemist = true; }
       else if (st === "laden-direct") { if (!(await ctx.nuVol.zet(true))) gemist = true; }
       else if (st.startsWith("laden-")) ctx.setMode(st.slice(6));
       else if (st === "verwarm-aan" && !d.car.climate) await d.carAction("climate");
@@ -65,7 +66,8 @@ function basisActies(d, ctx, knoppen) {
   const live = d.live;
   const ha = async (fn, ok) => {
     if (!live) return d.say(`Voorbeeld: ${ok}`);
-    try { await fn(); d.say(ok); setTimeout(d.reload, 1500); } catch (e) { d.say(e.message); }
+    if (d.weg) { d.reload(); return d.say("De Pi is niet bereikbaar. Er is niets geschakeld."); }
+    try { if ((await fn()) === false) return; d.say(ok); setTimeout(d.reload, 1500); } catch (e) { d.say(e.message); }
   };
   return [
     { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.nuVol.aan ? (d.car.charging ? "Laadt nu, tik om te stoppen" : "Start doorgegeven") : "Start het laden meteen", on: ctx.nuVol.aan, run: () => ctx.nuVol.zet(!ctx.nuVol.aan) },
@@ -82,7 +84,7 @@ function basisActies(d, ctx, knoppen) {
         const zuigen = r.mag ? `Roomba zuigt (${r.n + 1} van ${r.max})` : r.today ? "Roomba was vandaag al" : `Roomba slaat over, al ${r.max}× deze week`;
         if (!live) { d.allOff(); if (r.mag) roombaGestart(); if (ctx.mode === "direct") ctx.setMode("zon"); }
         return ha(async () => {
-        await d.allOff();
+        if ((await d.allOff()) === false) return false;
         await haService("media_player", "turn_off", DEVICES.tv.player).catch(() => {});
         if (r.mag) await haService("vacuum", "start", DEVICES.roomba.vacuum).then(roombaGestart).catch(() => {});
         if (ctx.mode === "direct") ctx.setMode("zon");

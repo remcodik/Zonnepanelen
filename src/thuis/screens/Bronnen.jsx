@@ -74,15 +74,15 @@ export default function Bronnen({ d }) {
         <h2 className="h2">Energiebalans nu</h2>
         <p className="note">De laadpaal zit achter je slimme meter. De P1 ziet woning en auto dus samen. Daarom: <b>woning = zon + net − auto</b>. Zo telt de auto niet dubbel.</p>
         <div style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: "6px 10px", alignItems: "center", fontSize: 14 }}>
-          <span>Zon</span><Q q={e.q?.zon} style={{ justifySelf: "start" }} /><span className="num">{nf(e.zon ?? 0)} W</span>
-          <span>+ Net</span><Q q={e.q?.net} style={{ justifySelf: "start" }} /><span className="num">{nf(e.net ?? 0)} W</span>
-          <span>− Auto</span><Q q={e.q?.auto} style={{ justifySelf: "start" }} /><span className="num">{nf(e.auto ?? 0)} W</span>
-          <b style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>= Woning</b><span style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}><Q q={e.q?.huis} /></span><b className="num" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>{nf(e.huis ?? 0)} W</b>
+          <span>Zon</span><Q q={e.q?.zon} style={{ justifySelf: "start" }} /><span className="num">{nf(e.zon)} W</span>
+          <span>+ Net</span><Q q={e.q?.net} style={{ justifySelf: "start" }} /><span className="num">{nf(e.net)} W</span>
+          <span>− Auto</span><Q q={e.q?.auto} style={{ justifySelf: "start" }} /><span className="num">{nf(e.auto)} W</span>
+          <b style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>= Woning</b><span style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}><Q q={e.q?.huis} /></span><b className="num" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>{nf(e.huis)} W</b>
         </div>
         {b ? (
           <span style={{ fontSize: 13, color: b.msg ? "var(--sun)" : "var(--good)" }}>{b.msg || "Balans klopt: niets dubbel geteld, niets negatief."}</span>
         ) : (
-          <span className="mute" style={{ fontSize: 12 }}>De balanscontrole draait zodra Home Assistant echte net- en laadcijfers geeft. Nu zijn net, auto en woning een voorbeeld.</span>
+          <span className="mute" style={{ fontSize: 12 }}>De balanscontrole draait zodra Home Assistant echte net- en laadcijfers geeft.{d.live ? "" : " Nu zijn net, auto en woning een voorbeeld."}</span>
         )}
         <span className="mute" style={{ fontSize: 11 }}>{["zon", "net", "auto"].map((k) => e.q?.[k]?.src && `${k}: ${e.q[k].src}`).filter(Boolean).join(" · ")}</span>
       </div>

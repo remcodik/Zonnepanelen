@@ -155,7 +155,7 @@ export default function Licht({ d, dark, ipad, go, ctx, beheer: beheer0 = false 
     </>
   );
   const favs = <KnopRij d={d} ctx={ctx} go={go} scherm="licht" />;
-  const kop = <p className="hz-zin" aria-live="polite">{tip || (kies ? "Alleen kiezen: tik een lamp om hem in te stellen. Hij gaat niet aan of uit." : aan ? `${aan} van ${countAll(d.lamps)} lampen aan. Kies een kleur en veeg over de lampen.` : "Alles is uit. Kies een kleur en tik een lamp aan.")}</p>;
+  const kop = <p className="hz-zin" aria-live="polite">{tip || (kies ? "Alleen kiezen: tik een lamp om hem in te stellen. Hij gaat niet aan of uit." : aan ? `${aan} van ${countAll(d.lamps)} lampen aan. Kies een kleur en veeg over de lampen.` : d.stil && !d.stil.at ? "Welke lampen aan zijn, is nu niet bekend." : "Alles is uit. Kies een kleur en tik een lamp aan.")}</p>;
   if (ipad) return <div className="hz-twee"><div>{favs}{kop}{plan}</div><div>{rest}</div></div>;
   return <>{favs}{kop}{plan}{rest}</>;
 }

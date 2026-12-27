@@ -109,6 +109,8 @@ export function buildDay(d, ctx, log, offset, now) {
   const plan = (t) => laad.find((s) => t >= s.van && t < s.tot)?.p ?? 0;
 
   const pv = new Float32Array(N + 1), hu = new Float32Array(N + 1), car = new Float32Array(N + 1);
+  // Pi weg en van dit moment is niets gemeten: dan ook geen geschat verloop tekenen.
+  const niets = (i) => Boolean(d.stil) && !echt[i];
   const echt = new Uint8Array(N + 1); // 1 = zon en net zijn op dat moment gemeten
   for (let i = 0; i <= N; i++) {
     const t = i * STAP, past = nu != null && t < nu;
@@ -121,13 +123,14 @@ export function buildDay(d, ctx, log, offset, now) {
       if (c != null) car[i] = c;
       if (z != null && n != null) { hu[i] = Math.max(0, z + n - (c ?? 0)); echt[i] = 1; }
     }
+    if (past && niets(i)) hu[i] = 0;
   }
   const lees = (a, t) => { const x = clamp(t / STAP, 0, N), i = Math.floor(x); return a[i] + ((a[i + 1] ?? a[i]) - a[i]) * (x - i); };
 
   const isNu = (t) => nu != null && Math.abs(t - nu) < 0.02;
   const at = (t) => {
     if (isNu(t)) return { pv: Math.max(0, e.zon ?? 0) / 1000, hu: Math.max(0, e.huis ?? 0) / 1000, car: Math.max(0, e.auto ?? 0) / 1000, kind: live ? "live" : "voorbeeld" };
-    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (echt[clamp(Math.floor(t / STAP), 0, N)] ? "gemeten" : "geschat") : "verwacht" };
+    return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (echt[clamp(Math.floor(t / STAP), 0, N)] ? "gemeten" : niets(clamp(Math.floor(t / STAP), 0, N)) ? "niets" : "geschat") : "verwacht" };
   };
 
   // Bewolking voor de luchtkleur: verwachte instraling tegenover een heldere dag.
@@ -181,7 +184,9 @@ function events(d, ctx, { date, offset, sun, laad }) {
 }
 
 // Verdeling: zon gaat eerst naar het huis, dan naar de auto, de rest terug naar het net.
-export function verdeling({ pv, hu, car }) {
+// Zonder netmeting (leeg) is niet te zeggen waar de zon heen gaat: dan geen stromen.
+export function verdeling({ pv, hu, car, leeg }) {
+  if (leeg) return { zh: 0, za: 0, zn: 0, nh: 0, na: 0 };
   const zh = Math.min(pv, hu), za = Math.min(pv - zh, car);
   return { zh, za, zn: pv - zh - za, nh: hu - zh, na: car - za };
 }

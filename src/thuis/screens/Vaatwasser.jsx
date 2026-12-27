@@ -50,6 +50,7 @@ export function besteStart(d, mode, now = Date.now()) {
 // Korte stand voor de regel in Apparaten.jsx.
 export function vaatStand(d) {
   if (!d.live) return "Klaar voor gebruik · voorbeeld";
+  if (d.stil && !d.states[DEVICES.vaat.state]) return "Onbekend";
   const st = d.states || {}, k = key(st[DEVICES.vaat.state]?.state), p = st[DEVICES.vaat.program]?.state;
   return `${VAAT[k] || k || "Nog niet gekoppeld"}${p && !["unknown", "unavailable"].includes(p) ? ` · ${PROG(p)}` : ""}`;
 }

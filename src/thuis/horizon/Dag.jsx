@@ -2,6 +2,7 @@
 // even vasthouden en dan slepen (of de pijltjes) laat een ander moment zien, daarna springt hij terug naar nu.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../api.js";
+import { leesDag, bewaarDag } from "../laatst.js";
 import { solar, expectation } from "../derive.js";
 import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
@@ -17,14 +18,14 @@ import { lucht, inkt, rgb, scherp } from "./kleur.js";
 
 const TERUG_MS = 25000; // zo lang blijft een versleept moment staan
 const VAST_MS = 350; // zo lang vasthouden voordat slepen begint, zodat een losse tik niets verschuift
-const SOORT = { live: "Live gemeten", gemeten: "Gemeten", geschat: "Verloop geschat", verwacht: "Verwachting", voorbeeld: "Zon echt, huis is voorbeeld" };
+const SOORT = { live: "Live gemeten", gemeten: "Gemeten", geschat: "Verloop geschat", niets: "Niet gemeten", verwacht: "Verwachting", voorbeeld: "Zon echt, huis is voorbeeld" };
 
 // Gemeten verloop van vandaag uit Home Assistant, elke 5 minuten bijgewerkt.
 function useLog(live) {
-  const [log, setLog] = useState(null);
+  const [log, setLog] = useState(leesDag);
   useEffect(() => {
     if (!live) return setLog(null);
-    const load = () => document.visibilityState === "visible" && getJson("/api/thuis/dag").then(setLog).catch(() => {});
+    const load = () => document.visibilityState === "visible" && getJson("/api/thuis/dag").then((r) => { setLog(r); bewaarDag(r); }).catch(() => {});
     load();
     const t = setInterval(load, 5 * 60000);
     const klaar = bijTerugkomst(load);
@@ -52,7 +53,9 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
   const minuut = Math.floor(now / 30000);
   const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, d.agenda, ctx.plan, ctx.wk, ctx.week, klok, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = kies ?? intro ?? D.nu ?? 12;
-  const f = D.at(t), v = verdeling(f);
+  // Zonder netmeting is niet te zeggen waar de zon heen gaat: dan geen stromen tekenen.
+  const punt = D.at(t), isNu = kies == null && dag === 0;
+  const f = { ...punt, leeg: dag === 0 && (punt.kind === "niets" || (isNu && d.energy.net == null)) }, v = verdeling(f);
   const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
   const s = useMemo(() => solar(d), [d.history, d.summary, d.settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const ex = useMemo(() => expectation(d), [d.history, d.forecast]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -160,6 +163,9 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const live = kies == null && dag === 0;
   const moment = live || intro != null ? null : dichtbij(D.events, t, 0.25)?.zin; // alleen bij een ander moment: wat er dan gebeurt
+  // Op dit moment: wat niet gemeten is wordt een streepje, geen 0.
+  const e = d.energy;
+  const meet = (w, tekst) => (f.kind === "niets" || (isNu && w == null) ? "–" : tekst);
   const pc = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}% zon` : "");
 
   return (
@@ -202,14 +208,14 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
         </div>
         <div className="hz-flow" ref={flow}>
           <div className="hz-kol">
-            <Punt naam="Zon" w={kw(f.pv)} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
-            <Punt naam="Van het net" w={kw(v.nh + v.na)} uit={v.nh + v.na < 0.005} onClick={() => go("inzicht", "prijzen")} />
+            <Punt naam="Zon" w={meet(e.zon, kw(f.pv))} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
+            <Punt naam="Van het net" w={meet(e.net, kw(v.nh + v.na))} uit={v.nh + v.na < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
           <div className="hz-lint" />
           <div className="hz-kol">
-            <Punt rechts naam="Huis" w={kw(f.hu)} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={d.live && !d.car.live ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : dag === 0 && D.autoPlek === "weg" ? "is weg" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
-            <Punt rechts naam="Terug naar net" w={kw(v.zn)} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
+            <Punt rechts naam="Huis" w={meet(e.huis, kw(f.hu))} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam={d.car.soc == null ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : dag === 0 && D.autoPlek === "weg" ? "is weg" : f.kind === "niets" || (isNu && e.auto == null) ? "–" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam="Terug naar net" w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>
         <div className="hz-pins"><VasteActies d={d} go={go} ctx={ctx} /></div>

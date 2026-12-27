@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import "./horizon.css";
 import { Icon, P } from "../icons.jsx";
-import { nlDate } from "../format.js";
+import { nlDate, sinds } from "../format.js";
 import { tariffFor } from "../../calc.js";
 import { solar, expectation, zonAlert } from "../derive.js";
 import { usePlanCtx } from "../screens/Planner.jsx";
@@ -23,7 +23,7 @@ import Beurten from "../screens/Beurten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
 import { useRecepten } from "../recepten.js";
 import { countOn } from "../screens/Lampen.jsx";
-import { liveStand } from "./stand.js";
+import { liveStand, stilTekst } from "./stand.js";
 import Dag from "./Dag.jsx";
 import Licht from "./Licht.jsx";
 import Accu from "./Accu.jsx";
@@ -108,12 +108,13 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
       {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zuinig" : undefined)} aria-current={(k === scherm || (k === "huis" && scherm === "recepten")) && !["alles", "agenda"].includes(route.sub) ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
     </nav>
   );
-  const fouten = [...d.errors, ...(d.ha.mode === "fout" ? [`Home Assistant: ${d.ha.error}. Je ziet nu voorbeelddata.`] : [])];
+  const fouten = d.errors, stil = stilTekst(d);
   const zonFout = zonMelding(zonAlert(d));
   const soort = `${ipad ? " ipad-hz" : ""}${dwars ? " dwars" : ""}`;
 
   if (opDag) {
-    const melding = d.ha.mode === "fout" ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>Huis en net zijn nu voorbeelddata.</button>
+    // Bovenaan staat al waarom; hier van wanneer de cijfers zijn.
+    const melding = d.weg ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{d.stil.at ? `Laatst gemeten: ${sinds(d.stil.at)}` : "Nog niets gemeten op dit toestel"}</button>
       : fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
       : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;
     return (
@@ -140,6 +141,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {knoppen}
       </header>
       <main className="hz-main">
+        {scherm !== "recepten" && stil && <div className="banner err">{stil}</div>}
         {scherm !== "recepten" && fouten.map((e) => <div key={e} className="banner err">{e}</div>)}
         {scherm === "inzicht" && (
           <div className="seg hz-seg" role="group" aria-label="Onderdeel" style={{ gridTemplateColumns: "repeat(4,minmax(0,1fr))" }}>

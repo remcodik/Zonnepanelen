@@ -68,7 +68,7 @@ function Stroom({ e, selfPct }) {
       <text x="170" y="114" textAnchor="middle" fontSize="19" fontWeight="600" fill="var(--ink)" className="num">{h.v}</text>
       <text x="170" y="127" textAnchor="middle" fontSize="8.5" fill="var(--mute)" letterSpacing=".05em">{h.u} · WONING</text>
       {val(202, 28, p(e.zon), "zon", "start")}
-      {val(98, 160, p(Math.abs(e.net ?? 0)), (e.net || 0) > 0 ? "van net" : "naar net", "start")}
+      {val(98, 160, p(e.net == null ? null : Math.abs(e.net)), (e.net || 0) > 0 ? "van net" : "naar net", "start")}
       {val(242, 160, p(e.auto), carOn ? "auto laadt" : "auto", "end")}
       {selfPct != null && (
         <g transform="translate(4 8)">
@@ -95,6 +95,7 @@ function Ring({ val, of }) {
 
 // Eén zin over waar de stroom nu vandaan komt.
 export function flowNote(e, tariff) {
+  if (e.huis == null || e.net == null) return "Van huis en net is nu geen meting.";
   const zon = e.zon || 0, huis = e.huis || 0, net = e.net || 0, auto = e.auto || 0;
   const prijs = tariff?.stroom != null ? ` voor ${euro(tariff.stroom)} per kWh` : "";
   const car = auto > 50 ? ` en de auto ${nf(auto)} W` : "";
@@ -112,7 +113,7 @@ export default function NuKort({ d, e, s, ex, tariff, plan, go, note }) {
 
   const kort = [
     { t: waard != null ? `${euro(waard)} aan zon bespaard` : "Waarde onbekend", q: "berekend" },
-    { t: plan.need < 0.5 ? "Auto is vol" : plan.short > 0.5 ? `Auto haalt ${Math.round(plan.finalSoc)}%` : `Auto klaar ${time(plan.readyAt)}`, q: d.car?.live ? "berekend" : "demo", go: () => go("laden") },
+    { t: d.car.soc == null ? "Accu van de auto onbekend" : plan.need < 0.5 ? "Auto is vol" : plan.short > 0.5 ? `Auto haalt ${Math.round(plan.finalSoc)}%` : `Auto klaar ${time(plan.readyAt)}`, q: d.car.soc == null ? "ontbreekt" : d.car.live ? "berekend" : "demo", go: () => go("laden") },
     { t: ex?.tomorrow != null ? `Morgen ~${nf(ex.tomorrow, 0)} kWh zon` : "Geen verwachting", q: "geschat" },
   ];
 
@@ -142,7 +143,7 @@ export default function NuKort({ d, e, s, ex, tariff, plan, go, note }) {
       <Uitklap titel="Vermogen nu" sub={note}>
         <NuTegels d={d} e={e} go={go} />
         <button className="nk-legend" onClick={() => go("instellingen", "bronnen")}>
-          {["gemeten", "berekend", "geschat", "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{Q_NL[k]}</span>)}
+          {["gemeten", "berekend", "geschat", d.live ? "ontbreekt" : "demo"].map((k) => <span key={k}><span className={`qd q-${k}`} />{Q_NL[k]}</span>)}
         </button>
       </Uitklap>
     </>
@@ -152,13 +153,13 @@ export default function NuKort({ d, e, s, ex, tariff, plan, go, note }) {
 // Vermogen op dit moment: vier tegels en het stroomplaatje.
 function NuTegels({ d, e, go }) {
   const imp = (e.net || 0) > 20, exp = (e.net || 0) < -20;
-  const selfPct = e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
+  const selfPct = e.net != null && e.zon > 20 ? Math.max(0, Math.min(100, Math.round(((e.zon + Math.min(0, e.net || 0)) / e.zon) * 100))) : null;
   return (
     <>
       <div className="nk-grid vier">
         <Kpi label="Woning" icon="huis" color="var(--grid)" {...power(e.huis)} q={e.q?.huis} sub="verbruik nu" />
         <Kpi label="Zon" icon="zon" color="var(--sunf)" {...power(e.zon)} q={e.q?.zon} sub="opwek nu" onClick={() => go("inzicht", "zon")} />
-        <Kpi label={imp ? "Afname" : exp ? "Terug" : "Net"} icon={exp ? "terug" : "af"} color={exp ? "var(--good)" : "var(--grid)"} {...power(Math.abs(e.net ?? 0))} q={e.q?.net} sub={exp ? "naar het net" : imp ? "van het net" : "in balans"} />
+        <Kpi label={imp ? "Afname" : exp ? "Terug" : "Net"} icon={exp ? "terug" : "af"} color={exp ? "var(--good)" : "var(--grid)"} {...power(e.net == null ? null : Math.abs(e.net))} q={e.q?.net} sub={e.net == null ? "geen meting" : exp ? "naar het net" : imp ? "van het net" : "in balans"} />
         <Kpi label="Laden" icon="auto" color="var(--car)" {...power(e.auto)} q={e.q?.auto} sub={d.car?.soc != null ? `accu ${nf(d.car.soc)}%` : null} onClick={() => go("laden")} />
       </div>
 

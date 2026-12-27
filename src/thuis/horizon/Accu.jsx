@@ -32,7 +32,12 @@ function teken(el, W, o, ts) {
   const x = X(o.target); g.strokeStyle = o.ink; g.fillStyle = o.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 14); g.lineTo(x, y + h); g.stroke(); g.beginPath(); g.arc(x, 14, 11, 0, 7); g.fill();
 }
 
-export default function Accu({ d, ctx, dark }) {
+export default function Accu(props) {
+  if (props.d.car.soc == null) return <section className="hz-accu"><p className="hz-zin">Accu van de auto: –</p><p className="note">De auto geeft nu geen gegevens door, dus er is ook geen laadadvies.</p></section>;
+  return <Balk {...props} />;
+}
+
+function Balk({ d, ctx, dark }) {
   const car = d.car, plan = ctx.plan;
   const [doel, setDoel] = useState(car.target);
   const [W, setW] = useState(0);

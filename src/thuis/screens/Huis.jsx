@@ -25,9 +25,9 @@ export default function Huis({ d, ctx, auth, go, sub, deel }) {
       <div className="hs-thuis">
         <i style={{ background: home ? "var(--good)" : onbekend ? "transparent" : "var(--bar)" }} className={onbekend ? "leeg" : ""} />
         <span>{waar}{live ? "" : <small> · voorbeeld</small>}</span>
-        {live && onbekend && <button className="act-link" onClick={() => go("instellingen", "koppelen")}>Aansluiten ›</button>}
+        {live && !d.stil && onbekend && <button className="act-link" onClick={() => go("instellingen", "koppelen")}>Aansluiten ›</button>}
       </div>
-      {live && onbekend && <p className="note">De HA-app op je iPhone geeft geen locatie door. Log in de HA-app in op de Pi en zet Locatie op Altijd.</p>}
+      {live && !d.stil && onbekend && <p className="note">De HA-app op je iPhone geeft geen locatie door. Log in de HA-app in op de Pi en zet Locatie op Altijd.</p>}
       {d.doorbell && <Deurbel d={d} />}
       {auth?.required ? null : <p className="note" style={{ padding: "12px 0" }}>Inloggen staat nog uit. Zodra APP_PASSWORD in Vercel staat, vraagt de app om je wachtwoord en kan hij lampen en de auto bedienen.</p>}
     </>
