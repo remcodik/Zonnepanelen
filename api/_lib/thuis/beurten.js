@@ -2,6 +2,7 @@
 //   GET                          { mode, beurten: [{ id, app, start, eind, uit }], fout? }
 //   POST { id?, app, start, eind } noteren of wijzigen (tijden in ms)
 //        app 'vrij': meetproef van elk apparaat, met { naam, om, open } (open = nog niet teruggezet)
+//        gezien: Remco weet dat hij klaar is; tot dan staat "Wasmachine klaar" op Dag. Achteraf ingevuld = meteen gezien
 //   DELETE ?id=                  verwijderen
 // Opslag: Redis-hash per beurt, de uitkomst in een aparte hash. Een uitkomst geldt alleen als start en
 // eind nog kloppen, dus na wijzigen rekent hij opnieuw. Bewaard blijft hij ook als HA de cijfers opruimt.
@@ -39,10 +40,10 @@ export function cleanBeurt(b, now = Date.now()) {
   if (!Number.isFinite(start) || !Number.isFinite(eind)) throw new HttpError(400, 'Tijd ontbreekt');
   if (start < now - BEWAAR) throw new HttpError(400, 'Dat is te lang geleden: de meetcijfers blijven 9 dagen bewaard');
   if (start > now + 86400000) throw new HttpError(400, 'De starttijd mag hooguit 24 uur vooruit liggen');
-  const min = vrij ? VRIJ.kort : 5;
-  if (eind - start < min * MIN || eind - start > MAX_DUUR * MIN) throw new HttpError(400, `Dit duurt ${min} minuten tot 8 uur`);
+  const min = vrij ? VRIJ.kort : APPARATEN[b.app].min ?? 5;
+  if (eind - start < min * MIN || eind - start > MAX_DUUR * MIN) throw new HttpError(400, `Dit duurt ${min} ${min === 1 ? 'minuut' : 'minuten'} tot 8 uur`);
   const uit = { id: ID.test(b.id || '') ? b.id : crypto.randomUUID(), app: b.app, start, eind };
-  if (!vrij) return uit;
+  if (!vrij) return { ...uit, gezien: b.gezien === true || eind <= now };
   const naam = String(b.naam ?? '').trim().slice(0, 30);
   if (!naam) throw new HttpError(400, 'Geef het apparaat een naam');
   return { ...uit, naam, om: b.om === true, open: b.open === true };

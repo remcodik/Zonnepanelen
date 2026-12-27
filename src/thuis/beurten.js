@@ -11,6 +11,7 @@ export const APPARATEN = {
   vaat: { ...SPEC.vaat, kleur: "var(--gas)", kort: "vaatwas" },
   was: { ...SPEC.was, kleur: "var(--grid)", kort: "was" },
   oven: { ...SPEC.oven, kleur: "var(--sunf)", kort: "oven" },
+  magnetron: { ...SPEC.magnetron, kleur: "#4DB6E8", kort: "magnetron" },
   kook: { ...SPEC.kook, kleur: "#FF8A5C", kort: "inductie" },
   droger: { ...SPEC.droger, kleur: "#A98CFF", kort: "droger" },
 };
@@ -24,7 +25,7 @@ const zet = (n) => { stand = { ...stand, ...n }; subs.forEach((f) => f(stand)); 
 const sorteer = (l) => [...l].sort((a, b) => b.start - a.start);
 
 // ---- Voorbeeld zonder Home Assistant: nagebootste meter, echte berekening ----
-const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [32, 95, 130], [95, 120, 380]], oven: [[0, 10, 2500], [10, 60, 900]], kook: [[0, 6, 2200], [6, 30, 700]], droger: [[0, 110, 2300]] };
+const VERWARM = { vaat: [[15, 28, 2050], [28, 125, 60], [125, 135, 2050], [135, 210, 20]], was: [[8, 22, 2000], [22, 45, 130], [45, 60, 380]], oven: [[0, 10, 2500], [10, 30, 900]], magnetron: [[0, 1, 1300]], kook: [[0, 6, 2200], [6, 30, 700]], droger: [[0, 110, 2300]] };
 function demoMeet(b, now) {
   const punten = [];
   for (let t = Math.floor((b.start - RAND) / STAP) * STAP; t < Math.min(now, b.eind + RAND + STAP); t += STAP) {
@@ -64,12 +65,13 @@ async function laad() {
   bezig = false;
 }
 
-export async function bewaar(b) {
+// gezien = geen melding "klaar" op Dag meer; elke gewone wijziging zet dat terug.
+export async function bewaar(b, gezien = false) {
   if (stand.demo) {
     if (stand.beurten.some((x) => x.id !== b.id && x.app === b.app && x.start < b.eind && (x.open || x.eind > b.start))) throw new Error(`${SPEC[b.app]?.naam || "Een andere meetproef"} staat in die tijd al genoteerd`);
     return zet({ beurten: demoLijst([...stand.beurten.filter((x) => x.id !== b.id), { ...b, id: b.id || `d${Date.now()}` }]) });
   }
-  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind, naam: b.naam, om: b.om, open: b.open });
+  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind, naam: b.naam, om: b.om, open: b.open, gezien });
   zet({ beurten: sorteer([...(stand.beurten || []).filter((x) => x.id !== beurt.id), { ...beurt, uit: null }]) });
   laad();
 }
@@ -82,17 +84,22 @@ export async function verwijder(id) {
 export const loopt = (b, now = Date.now()) => Boolean(b.open) || b.eind > now;
 // Loopt nu, of staat klaar om later te starten.
 export const lopend = (app, now = Date.now()) => (stand.beurten || []).find((b) => b.app === app && loopt(b, now)) || null;
-// Hoe lang duurde hij de vorige keer? Dat is de beste gok voor nu.
-export const duurVan = (app) => {
-  const b = (stand.beurten || []).find((x) => x.app === app && x.eind - x.start >= 30 * MIN); // korter was een vergissing
-  return b ? Math.round((b.eind - b.start) / MIN / 5) * 5 : SPEC[app].duur;
-};
+// Altijd Remco's vaste standaardtijd; een aangepaste eindtijd geldt alleen voor die ene beurt.
+export const duurVan = (app) => SPEC[app].duur;
+export const kortst = (app) => (app === "vrij" ? VRIJ.kort : SPEC[app].min ?? 5);
+export const stapVan = (app) => ({ magnetron: 1, oven: 5, kook: 5 })[app] || 15;
 export const begin = (app) => { const start = Date.now(); return bewaar({ app, start, eind: start + duurVan(app) * MIN }); };
 export const beginProef = (naam, om, duur) => { const start = Date.now(); return bewaar({ app: "vrij", naam, om, open: true, start, eind: start + duur * MIN }); };
 export async function klaarNu(b) {
-  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + (b.app === "vrij" ? VRIJ.kort : 5) * MIN) });
+  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + kortst(b.app) * MIN) }, true);
   if (b.app === "vrij") setTimeout(laad, VRIJ.na + 20000); // uitkomst meteen tonen als het scherm open blijft
 }
+
+// Vanzelf klaar op de eindtijd: per apparaat de laatste beurt die Remco nog niet wegtikte. Een week terug, en een dag
+// voor beurten van voor deze melding. De magnetron is te kort om te melden.
+const DAG = 86400000;
+export const ongezien = (beurten, now) => (beurten || []).filter((b) => b.app !== "vrij" && b.app !== "magnetron" && !b.gezien && b.eind <= now && b.eind > now - (b.gezien === false ? 7 : 1) * DAG);
+export const gezien = (app) => Promise.all(ongezien(stand.beurten, Date.now()).filter((b) => b.app === app).map((b) => bewaar(b, true)));
 
 // Knop voor de knoppenrijen: noteert alleen, zet het apparaat zelf niet aan.
 export function beurtKnop(app, say) {

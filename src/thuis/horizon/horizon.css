@@ -560,10 +560,16 @@ button.ap-kop{cursor:pointer}
 .hz-aan-rij button{position:relative;flex:none;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px 0 9px;border:0;border-radius:17px;background:#10173A;color:#fff;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
 .hz-aan-rij button::after{content:"";position:absolute;inset:-5px 0}
 .hz-aan-rij b{font-weight:600}.hz-aan-rij span{color:#C6CDE8}
+.hz-aan-rij .klaar{box-shadow:inset 0 0 0 1.5px #5FE0A0}.hz-aan-rij i{font-style:normal;font-size:12px;color:#C6CDE8;margin-left:2px}
 .hz-aan-rij .vraag{box-shadow:inset 0 0 0 1.5px #FFB627}
 .hz-aan-kies{position:absolute;z-index:4;left:0;top:calc(100% + 4px);width:min(100%,420px);padding:14px;border-radius:18px;background:#10173A;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px}
 .hz-aan-kies>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .hz-aan-kies button{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:14px;background:#222B5C;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .dwars .hz-aan-rij{padding:2px 20px}.dwars .hz-aan-rij button{height:28px;font-size:13px}
-.dwars .hz-aan-kies>div{grid-template-columns:repeat(3,1fr)}
+.hz-aan-kies .vol{background:#fff;color:#10173A}.hz-aan-kies button:disabled{background:#222B5C;color:#fff;opacity:.4;cursor:default}
+.hz-aan-kies>.eind{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hz-aan-kies .eind button{flex:none;width:52px;height:52px;justify-content:center;padding:0;font-size:24px}
+.hz-aan-kies .eind label{display:flex;flex-direction:column;align-items:center;font-size:13px;color:#C6CDE8}
+.hz-aan-kies .eind input{min-height:40px;border:0;background:none;color:#fff;color-scheme:dark;font:inherit;font-size:28px;font-weight:650;text-align:center}
+.dwars .hz-aan-kies>div:not(.eind){grid-template-columns:repeat(3,1fr)}
 .ipad-hz .hz-aan-rij{margin:0 -32px;padding:6px 32px}.ipad-hz .hz-aan-rij button{height:40px;border-radius:20px;font-size:16px;padding:0 15px 0 12px}

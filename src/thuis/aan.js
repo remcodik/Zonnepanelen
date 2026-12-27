@@ -5,18 +5,18 @@
 //      inductie trekken allemaal rond de 2 kW, dus de app raadt niet welke het is, maar vraagt het.
 // Wat altijd aan staat (koelkast, vriezer, wifi) hoort hier niet in.
 import { nf, time } from "./format.js";
-import { APPARATEN, soort } from "./beurten.js";
+import { APPARATEN, ongezien, soort } from "./beurten.js";
 import { P } from "./icons.jsx";
 
 const KIND = {
-  vaatwasser: ["vaat", "Vaatwasser"], wasmachine: ["was", "Wasmachine"], droger: ["droger", "Droger"], oven: ["oven", "Oven"], kookplaat: ["kook", "Inductie"],
+  vaatwasser: ["vaat", "Vaatwasser"], wasmachine: ["was", "Wasmachine"], droger: ["droger", "Droger"], oven: ["oven", "Oven"], magnetron: ["magnetron", "Magnetron"], kookplaat: ["kook", "Inductie"],
   tv: ["tv", "Tv"], stofzuiger: ["roomba", "Roomba"],
 };
 // Meetstekkers hebben geen soort, alleen een naam.
-const NAAM = [[/vaat|dish/i, "vaatwasser"], [/droog|droger|dryer/i, "droger"], [/oven/i, "oven"], [/kook|inductie|hob/i, "kookplaat"], [/\bwas|wasmachine|washer/i, "wasmachine"], [/\btv|televisie/i, "tv"]];
+const NAAM = [[/vaat|dish/i, "vaatwasser"], [/droog|droger|dryer/i, "droger"], [/magnetron|microwave/i, "magnetron"], [/oven/i, "oven"], [/kook|inductie|hob/i, "kookplaat"], [/\bwas|wasmachine|washer/i, "wasmachine"], [/\btv|televisie/i, "tv"]];
 const ALTIJD = /koel|vries|fridge|freezer|router|ventilatie|bridge/i;
 const KLEUR = { tv: "#9B7BFF", roomba: "var(--good)" };
-const ZWAAR = new Set(["vaat", "was", "droger", "oven", "kook"]);
+const ZWAAR = new Set(["vaat", "was", "droger", "oven", "magnetron", "kook"]);
 export const GROOT = 1000; // zoveel W boven normaal is vrijwel zeker iets dat verwarmt
 const NORMAAL = 400; // zolang er vandaag nog te weinig gemeten is
 
@@ -48,13 +48,22 @@ export function nuAan(d, log, beurten, now) {
     const [id, naam] = KIND[kind];
     zet(id, { naam, tekst: x.how === "gemeten" ? watt(x.w) : "", icon: P[id], kleur: APPARATEN[id]?.kleur || KLEUR[id], naar: ["huis", { tv: "tv", roomba: "roomba", vaat: "vaat" }[id] || "meten"] });
   }
+  const nu = Math.max(now, Date.now()); // de klok van Dag tikt per minuut, een net genoteerde of beëindigde beurt moet meteen kloppen
   if (!vb) for (const b of beurten || []) {
-    if (b.start > now || (!b.open && b.eind <= now) || b.om) continue;
-    zet(b.app === "vrij" ? b.id : b.app, { naam: soort(b).naam, tekst: b.open ? "wordt gemeten" : `tot ${time(b.eind)}`, icon: P[b.app] || P.nu, kleur: soort(b).kleur, naar: ["huis", "beurten"] });
+    if (b.start > nu || (!b.open && b.eind <= nu) || b.om) continue;
+    // Kent Home Assistant hem ook, dan hoort de genoteerde eindtijd bij dezelfde knop.
+    const al = uit.get(b.app);
+    if (al) { al.beurt = b; al.tekst ||= `tot ${time(b.eind)}`; continue; }
+    zet(b.app === "vrij" ? b.id : b.app, { beurt: b.open ? null : b, naam: soort(b).naam, tekst: b.open ? "wordt gemeten" : `tot ${time(b.eind)}`, icon: P[b.app] || P.nu, kleur: soort(b).kleur, naar: ["huis", "beurten"] });
+  }
+  // Klaar, en nog niet weggetikt. Draait hetzelfde apparaat weer (of volgens Home Assistant nog), dan geen melding.
+  const klaar = new Map();
+  if (!vb) for (const b of ongezien(beurten, nu)) {
+    if (!uit.has(b.app) && !(klaar.get(b.app)?.eind > b.eind)) klaar.set(b.app, { id: `klaar-${b.app}`, naam: `${soort(b).naam} klaar`, tekst: time(b.eind), icon: P.check, kleur: "#5FE0A0", klaar: b.app, eind: b.eind });
   }
   // Draait er al iets zwaars dat we kennen, dan is het extra verbruik niet toe te wijzen.
   const zwaar = [...uit.keys()].some((id) => ZWAAR.has(id)) || d.car.climate;
   const o = d.live && !zwaar ? onbekend(e.huis, log, now) : null;
   if (o) zet("onbekend", { naam: "Wat staat er aan?", tekst: `±${watt(o.w)}`, icon: P.info, kleur: "var(--sunf)", vraag: o });
-  return [...uit.values()];
+  return [...klaar.values(), ...uit.values()];
 }

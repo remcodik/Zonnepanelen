@@ -1,4 +1,4 @@
-// Verbruik van één beurt van een apparaat zonder eigen meter (vaatwasser, wasmachine, droger, oven, inductie). Puur rekenwerk.
+// Verbruik van één beurt van een apparaat zonder eigen meter (vaatwasser, wasmachine, droger, oven, magnetron, inductie). Puur rekenwerk.
 // Remco geeft aan wanneer hij het apparaat aanzet en hoe lang het draait. Per 5 minuten geldt dan:
 //   huis  = zon + net − auto
 //   extra = huis − normaal,  normaal = de lijn tussen het uur ervoor en het uur erna (mediaan)
@@ -14,12 +14,13 @@ export const DEFINITIEF = RAND + 10 * MIN; // zo lang na het einde is de meting 
 export const BEWAAR = 9 * 86400000; // Home Assistant bewaart 5-minutencijfers standaard 10 dagen
 export const MAX_DUUR = 8 * 60;
 
-// duur = minuten als hij nog niets koos, max = vermogen dat het apparaat zelf niet haalt (W),
+// duur = standaard in minuten (was, vaatwasser, oven en magnetron door Remco gekozen, 27 dec), min = kortste beurt, max = vermogen dat het apparaat zelf niet haalt (W),
 // laag/hoog = kWh waarbuiten een beurt niet geloofwaardig is. Aannames, geen gegevens van zijn apparaten.
 export const APPARATEN = {
-  vaat: { naam: 'Vaatwasser', duur: 210, max: 2600, laag: 0.3, hoog: 2.2 },
-  was: { naam: 'Wasmachine', duur: 120, max: 2600, laag: 0.15, hoog: 2.6 },
-  oven: { naam: 'Oven', duur: 60, max: 3700, laag: 0.2, hoog: 5 },
+  vaat: { naam: 'Vaatwasser', duur: 300, max: 2600, laag: 0.3, hoog: 2.2 },
+  was: { naam: 'Wasmachine', duur: 60, max: 2600, laag: 0.15, hoog: 2.6 },
+  oven: { naam: 'Oven', duur: 30, max: 3700, laag: 0.2, hoog: 5 },
+  magnetron: { naam: 'Magnetron', duur: 1, min: 1, max: 2200, laag: 0.005, hoog: 0.5 },
   kook: { naam: 'Inductie', duur: 30, max: 7400, laag: 0.05, hoog: 4 },
   droger: { naam: 'Droger', duur: 120, max: 3200, laag: 0.5, hoog: 6 },
 };

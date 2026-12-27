@@ -41,7 +41,7 @@ const Tegels = ({ list }) => list.length > 0 && <div className="act-grid">{list.
 
 // `all` = actions() uit Acties.jsx. `toon` beperkt de lijst tot een paar apparaten.
 export default function Apparaten({ d, ctx, all, go, sub, toon }) {
-  const beurt = useBeurtTekst(d, ["was", "droger", "oven", "kook"]);
+  const beurt = useBeurtTekst(d, ["was", "droger", "oven", "magnetron", "kook"]);
   const [kop, setKop] = useState(null); // melding bij de kamers
   const bij = (f) => all.filter((a) => a.group !== "eigen" && f(a.id, a));
   const een = (id) => all.find((a) => a.id === id);
