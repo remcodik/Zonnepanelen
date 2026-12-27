@@ -1,6 +1,6 @@
 // Laadsessies: ophalen, filteren, exporteren en een CSV-export (bv. E-Flux) inlezen.
 import { TZ } from "./format.js";
-import { tariffFor } from "../calc.js";
+import { tariffFor, zonWaarde } from "../calc.js";
 import { xlsxBlob, download } from "./xlsx.js";
 
 const parts = (ts) => {
@@ -13,12 +13,35 @@ const wall = (ts) => { const p = parts(ts); return new Date(p.y, p.m - 1, p.d, p
 export const duration = (s) => (s.end ? Math.round((s.end - s.start) / 60000) : null);
 export const fmtDur = (min) => (min == null ? "–" : `${Math.floor(min / 60)}u${String(min % 60).padStart(2, "0")}`);
 
-// Vergoeding: tarief dat gold op de dag van de sessie (Instellingen > laadtarief).
+// Vergoeding en kosten met de tarieven die golden op de dag van de sessie (Instellingen).
+// netKost = betaalde netstroom; gemist = wat de zon in de auto anders had opgebracht.
 export function enrich(list, tariffs) {
   return list.map((s) => {
-    const rate = tariffFor(tariffs, nlDay(s.start))?.laad ?? null;
-    return { ...s, day: nlDay(s.start), rate, amount: rate == null ? null : Math.round(s.kwh * rate * 100) / 100 };
+    const day = nlDay(s.start), t = tariffFor(tariffs, day), rate = t?.laad ?? null;
+    const sun = s.sun ?? null, grid = sun == null ? null : s.kwh - sun, zon = zonWaarde(t, day);
+    return {
+      ...s, day, rate, grid,
+      amount: rate == null ? null : Math.round(s.kwh * rate * 100) / 100,
+      netKost: grid == null || t?.stroom == null ? null : grid * t.stroom,
+      gemist: sun === 0 ? 0 : sun == null || zon == null ? null : sun * zon,
+    };
   });
+}
+
+// Wat laden opbrengt. over = vergoeding min netstroom (zon is gratis); netto = ook min
+// wat die zon anders had opgebracht (null als het teruglevertarief ontbreekt).
+// Sessies zonder laad- of stroomtarief of zon/net-verdeling tellen niet mee.
+export function opbrengst(list) {
+  const ok = list.filter((s) => s.amount != null && s.netKost != null);
+  if (!ok.length) return null;
+  const som = (f) => ok.reduce((n, s) => n + f(s), 0);
+  const zon = som((s) => s.sun), net = som((s) => s.grid);
+  const vergoed = som((s) => s.amount), zonVergoed = som((s) => s.sun * s.rate), netKost = som((s) => s.netKost), gemist = ok.some((s) => s.gemist == null) ? null : som((s) => s.gemist);
+  return {
+    zon, net, vergoed, zonVergoed, netVergoed: vergoed - zonVergoed, netKost, gemist,
+    over: vergoed - netKost, netto: gemist == null ? null : vergoed - netKost - gemist,
+    mist: list.length - ok.length,
+  };
 }
 
 export function totals(list) {

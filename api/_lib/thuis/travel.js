@@ -4,16 +4,7 @@
 import { sendError, HttpError } from '../enphase.js';
 import { getRoute, travelFor } from '../route.js';
 import { requireRead } from '../auth.js';
-
-// NL-tijd (YYYY-MM-DD + HH:MM) naar ms, met zomer-/wintertijd.
-export function nlTs(date, hhmm) {
-  for (const off of [1, 2]) {
-    const ts = Date.parse(`${date}T${hhmm}:00Z`) - off * 3600000;
-    const h = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(ts);
-    if (Number(h) === Number(hhmm.slice(0, 2))) return ts;
-  }
-  return Date.parse(`${date}T${hhmm}:00Z`);
-}
+import { nlTs } from '../nltime.js';
 
 export default async function handler(req, res) {
   if (!requireRead(req, res)) return;

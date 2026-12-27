@@ -1,5 +1,5 @@
 // Afgeleide cijfers uit de echte data (Enphase, EPEX, verwachting, tarieven).
-import { calibrate, euroValue, tariffFor, SALDERING_END } from "../calc.js";
+import { calibrate, euroValue, tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { checkDay } from "../../api/_lib/anomaly.js";
 import { nlDate, nlHour, addDays } from "./format.js";
 
@@ -93,7 +93,7 @@ export function zonMaanden(s, tariffs) {
   for (const x of s.all) (by[x.date.slice(0, 7)] ||= []).push(x);
   return Object.keys(by).sort().reverse().slice(0, 12).map((ym) => {
     const v = euroValue(by[ym], tariffs || []);
-    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total, bovengrens: `${ym}-01` >= SALDERING_END };
+    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total };
   });
 }
 
@@ -204,10 +204,11 @@ export function solarHeadline(s) {
 // 2. "Zon eerst": laad in uren met overschot. De Alfen laadt 3-fase, minimaal
 //    6 A = 4,1 kW. Is het overschot kleiner, dan vult het net aan tot 4,1 kW;
 //    alleen uren met >= MIN_SUN_KW overschot tellen mee.
-// 3. Rest: goedkoopste uren (EPEX) vóór vertrek, op 11 kW.
+// 3. Rest: goedkoopste uren (EPEX) vóór vertrek, op 11 kW, of op het vermogen
+//    waarmee de auto nu van het net laadt.
 // Geldwaarde met jouw tarieven: elke kWh in de auto vergoedt de werkgever
-// (laadtarief). Zon kost je alleen de gemiste terugleververgoeding, net kost
-// het stroomtarief.
+// (laadtarief). Zon kost je wat hij anders had opgebracht (tot 2027 door salderen het
+// stroomtarief, daarna de terugleververgoeding), net kost het stroomtarief.
 export const CAR = { batteryKwh: 77, maxKw: 11, minKw: 4.14 }; // [Gok] accu, pas aan
 const MIN_SUN_KW = 2.5;
 const HOUSE_KW = 0.4; // tot HomeWizard echt meet
@@ -224,6 +225,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   const t = tariffFor(d.settings?.tariffs, nlDate());
   const need = Math.max(0, ((car.target - car.soc) / 100) * CAR.batteryKwh);
   const house = houseKw ?? HOUSE_KW;
+  const maxKw = Math.min(CAR.maxKw, car.laadKw ?? CAR.maxKw); // laadt hij nu langzamer, dan daarmee rekenen
 
   // Uurslots van het huidige uur tot vertrek.
   const slots = [];
@@ -241,7 +243,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   if (mode === "direct") {
     for (const s of slots) {
       if (left <= 0) break;
-      const e = Math.min(left, CAR.maxKw * s.frac);
+      const e = Math.min(left, maxKw * s.frac);
       s.sun = Math.min(e, s.surplus);
       s.grid = e - s.sun;
       left -= e;
@@ -252,7 +254,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
       const sunny = slots.filter((s) => s.surplus >= MIN_SUN_KW * s.frac).sort((a, b) => b.surplus - a.surplus);
       for (const s of sunny) {
         if (left <= 0) break;
-        const e = Math.min(left, Math.max(CAR.minKw * s.frac, Math.min(CAR.maxKw * s.frac, s.surplus)));
+        const e = Math.min(left, Math.max(Math.min(CAR.minKw, maxKw) * s.frac, Math.min(maxKw * s.frac, s.surplus)));
         s.sun = Math.min(e, s.surplus);
         s.grid = e - s.sun;
         left -= e;
@@ -262,7 +264,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
     const rest = slots.filter((s) => s.sun + s.grid === 0).sort((a, b) => (a.price ?? 9) - (b.price ?? 9) || a.ts - b.ts);
     for (const s of rest) {
       if (left <= 0) break;
-      const e = Math.min(left, CAR.maxKw * s.frac);
+      const e = Math.min(left, maxKw * s.frac);
       s.grid = e;
       left -= e;
     }
@@ -274,18 +276,19 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   const active = slots.filter((s) => s.sun + s.grid > 0.01);
   const lastActive = active.reduce((m, s) => (!m || s.ts > m.ts ? s : m), null);
   const vergoeding = t?.laad ?? null;
+  const zonPrijs = zonWaarde(t, nlDate()) ?? 0;
   const money =
     vergoeding != null && t?.stroom != null
-      ? { vergoed: charged * vergoeding, zonKost: sun * (t.terug ?? 0), netKost: grid * t.stroom, netto: charged * vergoeding - sun * (t.terug ?? 0) - grid * t.stroom }
+      ? { vergoed: charged * vergoeding, zonKost: sun * zonPrijs, netKost: grid * t.stroom, netto: charged * vergoeding - sun * zonPrijs - grid * t.stroom }
       : null;
   const finalSoc = Math.min(car.target, car.soc + (charged / CAR.batteryKwh) * 100);
   const pvTotal = slots.reduce((a, s) => a + s.pv * s.frac, 0);
   return {
-    slots, need, sun, grid, charged, active, money, pvTotal,
+    maxKw, slots, need, sun, grid, charged, active, money, pvTotal,
     sunShare: charged > 0 ? Math.round((sun / charged) * 100) : 0,
     short: Math.max(0, left), finalSoc,
     first: active[0]?.ts ?? null,
-    readyAt: lastActive ? lastActive.ts + Math.min(1, (lastActive.sun + lastActive.grid) / (lastActive.sun > 0 ? Math.max(CAR.minKw, lastActive.sun + lastActive.grid) : CAR.maxKw)) * 3600000 : now,
+    readyAt: lastActive ? lastActive.ts + Math.min(1, (lastActive.sun + lastActive.grid) / (lastActive.sun > 0 ? Math.max(Math.min(CAR.minKw, maxKw), lastActive.sun + lastActive.grid) : maxKw)) * 3600000 : now,
   };
 }
 

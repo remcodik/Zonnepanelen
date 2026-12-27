@@ -9,10 +9,12 @@ export async function getMap() {
   if (!cache) cache = (await getJson(KEY)) || {};
   return cache;
 }
-export async function setMapping(canon, actual) {
-  const map = { ...(await getMap()) };
-  if (actual && actual !== canon) map[canon] = actual;
-  else delete map[canon];
+export async function setMappings(list) {
+  const map = { ...((await getJson(KEY)) || {}) }; // vers lezen: een andere server kan net iets gekoppeld hebben
+  for (const { canon, actual } of list) {
+    if (actual && actual !== canon) map[canon] = actual;
+    else delete map[canon];
+  }
   await setJson(KEY, map);
   cache = map;
   return map;

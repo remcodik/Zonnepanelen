@@ -1,7 +1,10 @@
 // Licht: kies onderaan een kleur en veeg over de lampen op de plattegrond. Het licht valt
 // zoals in huis: het stopt bij de muren. De laatst aangeraakte lamp kun je eronder precies instellen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Scenes, LampPanel, countOn, countAll } from "../screens/Lampen.jsx";
+import { Scenes, SceneBeheer, LampPanel, countOn, countAll, useLive } from "../screens/Lampen.jsx";
+import { KnopRij } from "../screens/Acties.jsx";
+import Uitklap from "../screens/Uitklap.jsx";
+import { Icon, P } from "../icons.jsx";
 import { lampCaps } from "../caps.js";
 import { hx, rgb, scherp } from "./kleur.js";
 
@@ -17,7 +20,7 @@ const SPOTS = {
   spots_c: [[1550, 7950], [1550, 8400], [3000, 8400], [3000, 7950]],
 };
 const BUITEN = new Set(["achter_l", "achter_r", "voordeur"]);
-const KIES = "Kies";
+const KIES = "Alleen kiezen"; // tik = lamp selecteren zonder hem aan of uit te zetten
 const KWASTEN = [[KIES], ["Uit", null], ["Warm", "#FFC27A", 2700], ["Helder", "#FFF1DC", 4500], ["Gloed", "#FF8A4C"], ["Paars", "#A27BFF"], ["Blauw", "#5AA9FF"], ["Groen", "#5FE0A0"]];
 
 const punten = (lamps) => lamps.flatMap((l) => l.members.map((m, i) => {
@@ -69,7 +72,10 @@ function teken(el, w, list, sel, donker) {
   }
 }
 
-export default function Licht({ d, dark, ipad }) {
+export default function Licht({ d, dark, ipad, go, ctx, beheer: beheer0 = false }) {
+  const [beheer, setBeheer] = useState(beheer0);
+  useEffect(() => { if (beheer0) setBeheer(true); }, [beheer0]);
+  const [gekozen, setGekozen] = useState(null); // lamp aangetikt met "Alleen kiezen": klap "Eén lamp" open
   const [kwast, setKwast] = useState(2);
   const [bri, setBri] = useState(70);
   const [sel, setSel] = useState("eettafel");
@@ -95,7 +101,7 @@ export default function Licht({ d, dark, ipad }) {
     setSel(hit.lamp.id);
     if (hit.off) return setTip(`${hit.lamp.name} is niet bereikbaar. Staat de wandschakelaar uit?`);
     const [naam, c, kelvin] = KWASTEN[kwast], caps = lampCaps(hit.lamp);
-    if (naam === KIES) return setTip(`${hit.lamp.name} gekozen. Je stelt hem hieronder precies in.`);
+    if (naam === KIES) { setGekozen(`${hit.lamp.id}-${Date.now()}`); return setTip(`${hit.lamp.name} gekozen (niet geschakeld). Regel hem met de schuif, of hieronder bij Eén lamp precies.`); }
     const patch = !c ? { on: false } : { on: true, ...(caps.dim ? { bri } : {}), ...(kelvin && caps.ct ? { kelvin } : caps.color ? { c } : {}) };
     // Nog een keer tikken met dezelfde kleur doet de lamp uit.
     const zelfde = eerste && hit.on && c && (!caps.dim || Math.abs(hit.bri - bri) < 3) && (!caps.color || (kelvin ? hit.kelvin === kelvin : hit.c.toUpperCase() === c));
@@ -106,6 +112,12 @@ export default function Licht({ d, dark, ipad }) {
 
   const lamp = d.lamps.find((l) => l.id === sel);
   const aan = countOn(d.lamps);
+  // Bij Kies regelt de schuif meteen de gekozen lamp, anders geldt hij voor de volgende lamp die je aantikt.
+  const kies = KWASTEN[kwast][0] === KIES;
+  const [lampBri, setLampBri] = useLive(lamp?.on ? lamp.bri : 0, (v) => { setScene(null); d.setLamp(lamp.id, { on: true, bri: v }); });
+  const vast = kies && (!lamp || lamp.off || !lampCaps(lamp).dim);
+  const stand = kies ? lampBri : bri;
+  const briLabel = !kies ? "Helderheid voor de volgende lamp" : !lamp ? "Kies een lamp" : lamp.off ? `${lamp.name} is niet bereikbaar` : vast ? `${lamp.name} kan niet dimmen` : `Helderheid ${lamp.name}`;
   const plan = (
     <div className="hz-plan">
       <div ref={vak} className="hz-planvak">
@@ -115,29 +127,35 @@ export default function Licht({ d, dark, ipad }) {
       </div>
       <div className="hz-kwasten" role="group" aria-label="Kleur om mee te vegen">
         {KWASTEN.map(([n, c], i) => (
-          <button key={n} aria-pressed={i === kwast} onClick={() => setKwast(i)}><i style={c ? { background: c } : null} className={c ? "" : n === KIES ? "kies" : "uit"} />{n}</button>
+          <button key={n} aria-pressed={i === kwast} onClick={() => setKwast(i)}><i style={c ? { background: c } : null} className={c ? "" : n === KIES ? "kies" : "uit"}>{n === KIES && <Icon d={P.hand} size={20} />}</i>{n}</button>
         ))}
       </div>
     </div>
   );
   const rest = (
     <>
-      <label className="hz-bri"><span>Helderheid</span><input className="rng" type="range" min="1" max="100" value={bri} onChange={(e) => setBri(+e.target.value)} style={{ "--p": `${bri}%`, "--fill": "var(--sunf)" }} /><b>{bri}%</b></label>
+      <label className="hz-bri"><span>{briLabel}</span><input className="rng" type="range" min="1" max="100" disabled={vast} value={Math.max(1, stand)} onChange={(e) => (kies ? setLampBri : setBri)(+e.target.value)} style={{ "--p": `${stand}%`, "--fill": "var(--sunf)", opacity: vast ? 0.4 : 1 }} /><b>{vast ? "" : kies && !lamp.on && !lampBri ? "uit" : `${stand}%`}</b></label>
       {!d.live && <p className="note">Voorbeeld: de lampen reageren hier, maar thuis gebeurt nog niets tot de Pi draait.</p>}
-      <section className="hz-sec">
-        <div className="hz-sh"><h2>Scènes</h2><button className="act-link" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button></div>
-        <Scenes d={d} scene={scene} setScene={setScene} />
-      </section>
-      <section className="hz-sec">
-        <div className="hz-sh"><h2>Eén lamp precies instellen</h2></div>
+      <Uitklap titel="Scènes" sub="Starten, eigen scène maken, beheren" id="sc-beheer" open={beheer0}>
+        <div className="hz-sh" style={{ marginTop: 4 }}>
+          <span className="mute" style={{ fontSize: 13 }}>{beheer ? "Naam, kleur, lampen, volgorde" : "Tik om te starten"}</span>
+          <span style={{ display: "flex", gap: 16 }}>
+            {!beheer && <button className="act-link" onClick={() => { setScene(null); d.allOff(); }}>Alles uit</button>}
+            <button className="act-link" aria-pressed={beheer} onClick={() => setBeheer(!beheer)}>{beheer ? "Klaar" : "Beheer"}</button>
+          </span>
+        </div>
+        {beheer ? <SceneBeheer d={d} go={go} /> : <Scenes d={d} scene={scene} setScene={setScene} onBeheer={() => setBeheer(true)} />}
+      </Uitklap>
+      <Uitklap titel="Eén lamp precies instellen" sub={lamp ? `Gekozen: ${lamp.name}` : "Aan/uit, helderheid, kleur"} open={gekozen} stil>
         <div className="hz-chips" role="group" aria-label="Lamp kiezen">
           {d.lamps.map((l) => <button key={l.id} aria-pressed={l.id === sel} onClick={() => setSel(l.id)}><i style={{ background: l.on && !l.off ? l.c : "transparent" }} />{l.name}</button>)}
         </div>
         {lamp && <LampPanel d={d} lamp={lamp} />}
-      </section>
+      </Uitklap>
     </>
   );
-  const kop = <p className="hz-zin" aria-live="polite">{tip || (aan ? `${aan} van ${countAll(d.lamps)} lampen aan. Kies een kleur en veeg over de lampen.` : "Alles is uit. Kies een kleur en tik een lamp aan.")}</p>;
-  if (ipad) return <div className="hz-twee"><div>{kop}{plan}</div><div>{rest}</div></div>;
-  return <>{kop}{plan}{rest}</>;
+  const favs = <KnopRij d={d} ctx={ctx} go={go} scherm="licht" />;
+  const kop = <p className="hz-zin" aria-live="polite">{tip || (kies ? "Alleen kiezen: tik een lamp om hem in te stellen. Hij gaat niet aan of uit." : aan ? `${aan} van ${countAll(d.lamps)} lampen aan. Kies een kleur en veeg over de lampen.` : "Alles is uit. Kies een kleur en tik een lamp aan.")}</p>;
+  if (ipad) return <div className="hz-twee"><div>{favs}{kop}{plan}</div><div>{rest}</div></div>;
+  return <>{favs}{kop}{plan}{rest}</>;
 }

@@ -4,34 +4,48 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES, INVERTER_RE } from './thuis-config.js';
-import { getMap, toActual, reverse } from './entitymap.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER, DEVICES, vindLaadvermogen } from './thuis-config.js';
+import { getMap, setMappings, toActual, reverse } from './entitymap.js';
+import { haBase, haRequest } from './ha-net.js';
 
 export function haConfigured() {
   return Boolean(process.env.HA_URL && process.env.HA_TOKEN);
 }
 
 export async function haFetch(path, init = {}) {
-  const base = process.env.HA_URL.replace(/\/+$/, '');
-  let r;
-  try {
-    r = await fetch(`${base}${path}`, {
-      ...init,
-      headers: { Authorization: `Bearer ${process.env.HA_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
-    throw new HttpError(502, 'Home Assistant niet bereikbaar');
-  }
+  const r = await haRequest(path, { ...init, headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
   if (r.status === 401) throw new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)');
-  if (!r.ok) throw new HttpError(502, `Home Assistant gaf status ${r.status}`);
-  return r.json();
+  if (!r.ok) throw Object.assign(new HttpError(502, `Home Assistant gaf status ${r.status}`), { haStatus: r.status });
+  try {
+    return JSON.parse(r.buf.toString('utf8'));
+  } catch {
+    throw new HttpError(502, 'Onverwacht antwoord, controleer HA_URL');
+  }
+}
+
+// De app rekent in W; de Envoy-integratie geeft vermogen vaak in kW.
+const POWER_IDS = new Set([...Object.values(POWER), DEVICES.skoda.power]);
+export function toWatt(id, s) {
+  const unit = s.attributes?.unit_of_measurement;
+  const v = Number(s.state);
+  if (!POWER_IDS.has(id) || unit !== 'kW' || s.state === '' || !Number.isFinite(v)) return { state: s.state, unit };
+  return { state: String(Math.round(v * 1000)), unit: 'W' };
+}
+
+// Het laadvermogen van de auto koppelt zichzelf: de naam verschilt per auto en per taal.
+async function koppelLaadvermogen(list, map) {
+  const canon = DEVICES.skoda.power;
+  if (map[canon] || list.some((s) => s.entity_id === canon)) return map;
+  const actual = vindLaadvermogen(list);
+  if (!actual) return map;
+  return setMappings([{ canon, actual }]).catch(() => ({ ...map, [canon]: actual }));
 }
 
 // Alleen de entiteiten uit thuis-config.js, compact.
 export async function getStates() {
   const wanted = allEntities();
-  const [list, map] = await Promise.all([haFetch('/api/states'), getMap()]);
+  const [list, bekend] = await Promise.all([haFetch('/api/states'), getMap()]);
+  const map = await koppelLaadvermogen(list, bekend);
   const rev = reverse(map);
   const states = {};
   for (const s of list) {
@@ -39,8 +53,7 @@ export async function getStates() {
     if (!wanted.has(id) && !INVERTER_RE.test(id)) continue;
     const a = s.attributes || {};
     states[id] = {
-      state: s.state,
-      unit: a.unit_of_measurement,
+      ...toWatt(id, s),
       brightness: a.brightness,
       rgb: a.rgb_color,
       color_temp_kelvin: a.color_temp_kelvin,
@@ -56,37 +69,50 @@ export async function getStates() {
       files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
     };
   }
-  return { states, devices: discoverDevices(list, wanted) };
+  const tracker = list.find((s) => s.entity_id === toActual(map, DEVICES.skoda.position)); // met coördinaten, alleen voor de server
+  return { states, tracker, devices: discoverDevices(list, new Set([...wanted, ...Object.values(map)])), total: list.length, bruikbaar: Object.values(states).filter((x) => x.state != null && !['unavailable', 'unknown'].includes(x.state)).length };
 }
+
+// HA antwoordt wel, maar bijna leeg: net opgestart of koppelingen uitgevallen. Dan geen cijfers tonen
+// alsof ze gemeten zijn. Normaal heeft dit huis ~300 entiteiten.
+export const HA_MIN = 30;
+export const haLeegTekst = (n) => `Home Assistant start nog op of de koppelingen zijn uitgevallen: maar ${n} entiteiten. Even wachten, of in HA kijken bij Instellingen > Apparaten`;
 
 // Verbruik per apparaat, automatisch: alles in HA met een vermogenssensor (W/kW),
 // plus apparaten zonder meter waarvan de stand een redelijke schatting geeft
 // (tv aan, robotstofzuiger, Home Connect-programma loopt). Nieuw in HA = meteen zichtbaar.
 const SKIP_RE = /(envoy|inverter|omvormer|p1|zon_|net_|huis_|productie|production|opwek|grid|laadpaal|teruglever)/i;
-const RUN_RE = /(run|running|actief|active|bezig|inuse|programma)/i;
+const RUN_RE = /^(run|running|actief|active|bezig|inuse)$/i; // hele woord: "inactive" is uit
+// Home Connect noemt entities in de taal van HA, dus de status herkennen aan de mogelijke standen.
+const isProgramma = (s) => /operation_state/.test(s.entity_id) || ['run', 'delayedstart'].every((o) => s.attributes?.options?.includes(o));
 function estimateFor(s) {
   const id = s.entity_id, st = String(s.state).toLowerCase(), a = s.attributes || {};
   if (id.startsWith('media_player.') && (a.device_class === 'tv' || /tv/i.test(id))) return { kind: 'tv', w: ['on', 'playing', 'paused', 'idle'].includes(st) ? 80 : 0 };
   if (id.startsWith('vacuum.')) return { kind: 'stofzuiger', w: st === 'cleaning' ? 30 : st === 'docked' ? 3 : 0 };
-  if (id.startsWith('sensor.') && /operation_state/.test(id)) {
-    const on = RUN_RE.test(st);
-    if (/(vaat|dish)/i.test(id)) return { kind: 'vaatwasser', w: on ? 700 : 0 };
-    if (/(kook|cooktop|hob)/i.test(id)) return { kind: 'kookplaat', w: on ? 1500 : 0 };
-    if (/(was|washer)/i.test(id)) return { kind: 'wasmachine', w: on ? 500 : 0 };
-    if (/(droog|dryer)/i.test(id)) return { kind: 'droger', w: on ? 1000 : 0 };
-    if (/(oven)/i.test(id)) return { kind: 'oven', w: on ? 1200 : 0 };
+  if (id.startsWith('sensor.') && isProgramma(s)) {
+    const on = RUN_RE.test(st.split('.').pop()), naam = `${id} ${a.friendly_name || ''}`;
+    if (/(vaat|dish|afwas)/i.test(naam)) return { kind: 'vaatwasser', w: on ? 700 : 0 };
+    if (/(kook|inducti|fornuis|cooktop|hob)/i.test(naam)) return { kind: 'kookplaat', w: on ? 1500 : 0 };
+    if (/(was|washer)/i.test(naam)) return { kind: 'wasmachine', w: on ? 500 : 0 };
+    if (/(droog|dryer)/i.test(naam)) return { kind: 'droger', w: on ? 1000 : 0 };
+    if (/(oven)/i.test(naam)) return { kind: 'oven', w: on ? 1200 : 0 };
   }
+  // Een kookplaat geeft via Home Connect soms alleen een aan/uit-schakelaar. Aan = er wordt waarschijnlijk gekookt,
+  // maar niet hoe hard: daarom een laag vermogen. Het kinderslot en andere schakelaars tellen niet.
+  if (id.startsWith('switch.') && /(kook|inducti|fornuis|cooktop|hob)/i.test(id) && /(power|voeding|stroom|vermogen|aan.?uit)/i.test(`${id} ${a.friendly_name || ''}`)) return { kind: 'kookplaat', w: st === 'on' ? 50 : 0, terugval: true };
   return null;
 }
 export function discoverDevices(list, wanted = new Set()) {
   const out = [];
+  const kookStatus = list.some((s) => s.entity_id.startsWith('sensor.') && estimateFor(s)?.kind === 'kookplaat' && !['unavailable', 'unknown'].includes(s.state));
   for (const s of list) {
     const id = s.entity_id, a = s.attributes || {};
-    if (wanted.has(id) || INVERTER_RE.test(id) || SKIP_RE.test(id)) continue;
+    if (INVERTER_RE.test(id) || SKIP_RE.test(id)) continue;
     const name = a.friendly_name || id;
+    // Meters die de app al apart kent niet dubbel tellen; tv, Roomba en vaatwasser horen er wel bij.
     if (id.startsWith('sensor.') && a.device_class === 'power' && /^k?W$/.test(a.unit_of_measurement || '')) {
       const v = Number(s.state);
-      if (!Number.isFinite(v)) continue;
+      if (wanted.has(id) || !Number.isFinite(v)) continue;
       const w = a.unit_of_measurement === 'kW' ? v * 1000 : v;
       // PowerCalc zet source_entity/source_domain: dat is een schatting, geen meting.
       const est = !!a.source_entity || /powercalc/i.test(id);
@@ -94,7 +120,7 @@ export function discoverDevices(list, wanted = new Set()) {
       continue;
     }
     const e = estimateFor(s);
-    if (e) out.push({ id, name: name.replace(/ ?operation ?state| ?programmastatus/i, ''), w: e.w, how: 'geschat', kind: e.kind, at: s.last_reported || s.last_updated });
+    if (e && !(e.terugval && kookStatus)) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$| +(power|voeding|stroom|vermogen)$/i, ''), w: e.w, how: 'geschat', kind: e.kind, at: s.last_reported || s.last_updated });
   }
   return out;
 }
@@ -112,6 +138,12 @@ export async function callService(domain, service, entityIds, data = {}) {
     if (Array.isArray(data.rgb_color) && data.rgb_color.length === 3) clean.rgb_color = data.rgb_color.map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))));
     if (data.color_temp_kelvin != null) clean.color_temp_kelvin = Math.max(2000, Math.min(6500, Math.round(Number(data.color_temp_kelvin))));
   }
+  if (domain === 'media_player' && service === 'volume_mute') clean.is_volume_muted = Boolean(data.is_volume_muted);
+  if (domain === 'climate' && service === 'set_temperature') {
+    const t = Math.round(Number(data.temperature) * 2) / 2;
+    if (!(t >= 16 && t <= 28)) throw new HttpError(400, 'Temperatuur 16 tot 28 graden');
+    clean.temperature = t;
+  }
   if (domain === 'number' && service === 'set_value') {
     const v = Math.round(Number(data.value));
     if (!Number.isFinite(v) || v < 50 || v > 100) throw new HttpError(400, 'Laadlimiet moet tussen 50 en 100% liggen');
@@ -123,17 +155,34 @@ export async function callService(domain, service, entityIds, data = {}) {
     clean.variables = { wacht_s: v };
   }
   const map = await getMap();
-  return haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
+  try {
+    return await haFetch(`/api/services/${domain}/${service}`, { method: 'POST', body: JSON.stringify({ entity_id: ids.map((e) => toActual(map, e)), ...clean }) });
+  } catch (e) {
+    // HA geeft 400 als de Samsung-koppeling geen "aanzetten" kent: die heeft een automatisering nodig (docs/THUIS.md).
+    if (domain === 'media_player' && service === 'turn_on' && e.haStatus === 400) throw new HttpError(502, 'Home Assistant kan de tv nog niet aanzetten: de wek-automatisering ontbreekt');
+    throw e;
+  }
 }
 
 // Uurstatistieken (long-term statistics) via de HA-websocket: één aanroep geeft
 // per uur de toename van een kWh-teller, ook maanden terug. Werkt ook via
 // Nabu Casa en Tailscale Funnel. Geeft { [entity]: [{ start, change }] }.
-// opts: { period: '5minute' | 'hour', type: 'change' | 'mean', units } voor vermogen per 5 minuten.
-export async function haStatistics(entityIds, startMs, endMs, { period = 'hour', type = 'change', units = { energy: 'kWh' } } = {}) {
+// opts: { period: '5minute' | 'hour', type: 'change' | 'mean' | [meerdere], units } voor vermogen per 5 minuten.
+// Verbinden via Funnel kan traag zijn: lukt het niet, dan nog één keer.
+export async function haStatistics(...args) {
+  try {
+    return await statisticsOnce(...args);
+  } catch (e) {
+    if (!(e instanceof HttpError) || !/niet bereikbaar/.test(e.message)) throw e;
+    return statisticsOnce(...args);
+  }
+}
+
+async function statisticsOnce(entityIds, startMs, endMs, { period = 'hour', type = 'change', units = { energy: 'kWh' } } = {}) {
+  const types = [].concat(type);
   const map = await getMap();
   const actual = entityIds.map((e) => toActual(map, e));
-  const url = `${process.env.HA_URL.replace(/\/+$/, '').replace(/^http/, 'ws')}/api/websocket`;
+  const url = `${haBase().replace(/^http/, 'ws')}/api/websocket`;
   const result = await new Promise((resolve, reject) => {
     let ws;
     const timer = setTimeout(() => { try { ws?.close(); } catch { /* */ } reject(new HttpError(502, 'Home Assistant antwoordt niet (statistieken)')); }, 15000);
@@ -146,7 +195,7 @@ export async function haStatistics(entityIds, startMs, endMs, { period = 'hour',
     ws.onerror = () => done(reject, new HttpError(502, 'Home Assistant niet bereikbaar'));
     ws.onmessage = (ev) => {
       const msg = JSON.parse(String(ev.data));
-      if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: process.env.HA_TOKEN }));
+      if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: String(process.env.HA_TOKEN).trim() }));
       else if (msg.type === 'auth_invalid') done(reject, new HttpError(502, 'Home Assistant weigert de token (HA_TOKEN)'));
       else if (msg.type === 'auth_ok') {
         ws.send(JSON.stringify({
@@ -156,7 +205,7 @@ export async function haStatistics(entityIds, startMs, endMs, { period = 'hour',
           end_time: new Date(endMs).toISOString(),
           statistic_ids: actual,
           period,
-          types: [type],
+          types,
           units,
         }));
       } else if (msg.type === 'result' && msg.id === 1) {
@@ -167,7 +216,7 @@ export async function haStatistics(entityIds, startMs, endMs, { period = 'hour',
   });
   const out = {};
   entityIds.forEach((e, i) => {
-    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), [type]: r[type] }));
+    out[e] = (result[actual[i]] || []).map((r) => ({ start: typeof r.start === 'number' ? r.start : Date.parse(r.start), ...Object.fromEntries(types.map((k) => [k, r[k]])) }));
   });
   return out;
 }

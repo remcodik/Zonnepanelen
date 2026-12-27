@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useWerkweek, setWeek, useTravel, upcoming, toMin, fromMin, syncWeek } from "../werkweek.js";
 import { time } from "../format.js";
+import { useKlok, klokTekst, klokPrompt } from "../klok.jsx";
 
 const SHORTCUT = "Thuis wekker";
 const dayLabel = (u) => (u.dayOffset === 0 ? "vandaag" : u.dayOffset === 1 ? "morgen" : new Date(`${u.date}T12:00:00`).toLocaleDateString("nl-NL", { weekday: "long" }));
@@ -21,7 +22,7 @@ const CAR_STEPS = [
   ["Actie: Open URL's", "URL = Inhoud van URL. Zet hem binnen Als."],
 ];
 
-function Steps({ steps }) {
+export function Steps({ steps }) {
   return steps.map(([t, s], i) => (
     <div key={t} style={{ display: "flex", gap: 12 }}>
       <span className="num" style={{ width: 22, height: 22, borderRadius: 11, flex: "none", display: "grid", placeItems: "center", fontSize: 12, background: "var(--chip)" }}>{i + 1}</span>
@@ -31,6 +32,22 @@ function Steps({ steps }) {
       </span>
     </div>
   ));
+}
+
+// Controle in Klok: twee prompts om te plakken, dan weet het startscherm of de wekker echt aan staat.
+function KlokKoppelen({ url, copy }) {
+  const k = useKlok();
+  const t = klokTekst(k);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <b style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>Controleren of de wekker echt aan staat</b>
+      {t && <span style={{ fontSize: 14 }}>{t.kop}{t.sub && <span className="mute">, {t.sub}</span>}</span>}
+      {k?.lijst && <span className="mute" style={{ fontSize: 14, lineHeight: 1.45 }}>Doorgegeven door je iPhone: {k.lijst.length ? k.lijst.map((w) => (w.label ? `${w.hm} (${w.label})` : w.hm)).join(", ") : "geen wekker aan"}.</span>}
+      <span className="mute" style={{ fontSize: 12, lineHeight: 1.45 }}>Plak de prompt in Opdrachten &gt; Automatisering &gt; +. De eerste controleert elke avond. De tweede kijkt opnieuw zodra je Klok sluit, dus ook als je een wekker uitzet.</span>
+      <button className="pill" onClick={() => copy(klokPrompt(url, "elke dag om 21:05"), "Prompt")}>Kopieer prompt 1: elke avond</button>
+      <button className="pill" onClick={() => copy(klokPrompt(url, "elke keer als ik de app Klok sluit"), "Prompt")}>Kopieer prompt 2: na Klok sluiten</button>
+    </div>
+  );
 }
 
 // setup = Instellingen: minuten voor vertrek + automatisering. Anders (Laden): wektijd + knop.
@@ -57,7 +74,7 @@ export default function Wekker({ d, setup, go }) {
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--sun)" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 1.5M5 4 2.5 6.5M19 4l2.5 2.5" /></svg>
         </span>
         <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-          <span className="mute" style={{ fontSize: 12 }}>{next ? `Wekker ${dayLabel(next)}` : "Wekker"}</span>
+          <span className="mute" style={{ fontSize: 12 }}>{next ? `Berekende wektijd ${dayLabel(next)}` : "Wekker"}</span>
           <span className="num" style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1 }}>{wake}</span>
         </div>
         <span className="mute" style={{ fontSize: 12, textAlign: "right", lineHeight: 1.4 }}>{next && <>vertrek {next.depart}<br /></>}{week.wake} min ervoor</span>
@@ -90,6 +107,8 @@ export default function Wekker({ d, setup, go }) {
           </span>
         </div>
       )}
+
+      {setup && url && <KlokKoppelen url={url} copy={copy} />}
 
       {setup && url && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

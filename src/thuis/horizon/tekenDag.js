@@ -5,7 +5,7 @@ import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, FONT } from "./kleur.j
 // L = maten uit de pagina: { W, H, mid:{y,h}, flow:{x0,x1,l:[y,y],r:[y,y,y]}, pad }
 export function tekenDag(g, L, D, t, f, ts) {
   const { W, H, mid, pad } = L;
-  const as = mid.y + mid.h - 34; // uurlabels, daaronder de prijsbalkjes
+  const as = mid.y + mid.h - 16; // uurlabels
   const hy = Math.round(mid.y + (as - mid.y) * 0.54);
   const boven = hy - mid.y, onder = as - 14 - hy;
   const X = (q) => (q / 24) * W;
@@ -41,10 +41,15 @@ export function tekenDag(g, L, D, t, f, ts) {
   G = g.createLinearGradient(0, hy, 0, H); G.addColorStop(0, rgb(g1)); G.addColorStop(1, rgb(g2));
   g.fillStyle = G; g.fillRect(0, hy, W, H - hy);
 
-  // Heuvels: links van nu vol (gemeten), rechts lichter (verwacht)
-  const split = D.nu ?? 0;
-  const vlak = (top, bot, c, o) => [[0, split, 1], [split, 24, 0.45]].forEach(([q0, q1, m]) => {
-    if (q1 - q0 < 0.05) return;
+  // Heuvels: gemeten is vol, geschat iets lichter, na nu het lichtst (verwacht)
+  const split = D.nu ?? 0, delen = [];
+  for (let i = 0; i * STAP < split; i++) {
+    const m = D.echt[i] ? 1 : 0.7, van = i * STAP, tot = Math.min(split, van + STAP), v = delen.at(-1);
+    if (v?.[2] === m) v[1] = tot; else delen.push([van, tot, m]);
+  }
+  delen.push([split, 24, 0.45]);
+  const vlak = (top, bot, c, o) => delen.forEach(([q0, q1, m]) => {
+    if (q1 - q0 < 0.01) return;
     const i0 = Math.floor(q0 / STAP), i1 = Math.min(N, Math.ceil(q1 / STAP));
     g.save(); g.beginPath(); g.rect(X(q0), 0, X(q1) - X(q0), H); g.clip();
     g.beginPath();
@@ -73,35 +78,61 @@ export function tekenDag(g, L, D, t, f, ts) {
   g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, hy - 0.75, W, 1.5);
   D.events.forEach((e) => { g.beginPath(); g.arc(clamp(X(e.t), 6, W - 6), hy, 4, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = rgb(g1); g.stroke(); });
 
-  // Het huis reist mee met de tijd; het bliksempje is de auto die laadt
-  const b = L.huis, lit = alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
-  g.save(); g.translate(clamp(x, b * 1.1, W - b * 2.2), hy);
+  // Het huis reist mee met de tijd. Ramen: rond nu (±30 min) de echte lampen uit Home Assistant
+  // (brandt er één, dan geel); verder op de tijdlijn een gok op tijd van de dag.
+  // Ernaast de Škoda (groen, SUV-silhouet). Vandaag altijd in beeld: thuis naast het huis, weg of
+  // onbekend verder ervandaan en vaag, met het woord erboven. Morgen alleen als er laden gepland is;
+  // het roze bliksembolletje erboven betekent dat hij laadt.
+  const b = L.huis, rondNu = D.offset === 0 && D.nu != null && Math.abs(t - D.nu) < 0.5 && D.lampenAan != null;
+  const lit = rondNu ? D.lampenAan > 0 : alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
+  const laadt = f.car > 0.05, auto = laadt || D.offset === 0;
+  const vaag = auto && !laadt && D.autoPlek !== "thuis" ? D.autoPlek : null, gat = b * (vaag ? 2.4 : 1); // afstand huis tot auto
+  const w = b * 2, h = b * 0.82; // auto
+  g.save(); const links = auto && x > W / 2; // auto aan de kant waar ruimte is, weg van de nu-lijn
+  g.translate(clamp(x, links ? gat + b * 2.3 : b * 1.1, W - (auto && !links ? gat + b * 2.3 : b * 2.2)), hy);
   g.fillStyle = "#0b1022"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath();
   [[-0.72, 0], [-0.72, -0.62], [-0.9, -0.62], [0, -1.25], [0.9, -0.62], [0.72, -0.62], [0.72, 0]].forEach(([p, q], i) => (i ? g.lineTo(b * p, b * q) : g.moveTo(b * p, b * q)));
   g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = lit ? "#ffc96b" : "#39446a"; g.fillRect(-b * 0.44, -b * 0.5, b * 0.32, b * 0.28); g.fillRect(b * 0.12, -b * 0.5, b * 0.32, b * 0.28);
-  if (f.car > 0.05) {
-    const cx = b * 1.5, cy = -b * 0.62, q = b * 0.46;
+  if (lit) { g.shadowColor = "rgba(255,201,107,.8)"; g.shadowBlur = b * 0.5; }
+  g.fillStyle = lit ? "#ffc96b" : "#2a3352"; g.fillRect(-b * 0.44, -b * 0.5, b * 0.32, b * 0.28); g.fillRect(b * 0.12, -b * 0.5, b * 0.32, b * 0.28);
+  g.shadowBlur = 0;
+  if (auto) {
+    // Zijaanzicht SUV (Enyaq): lange motorkap, hoog dak, schuine achterklep. Neus wijst naar het huis.
+    const ax = links ? -gat - w : gat, neus = links ? 1 : -1, mx = links ? 0 : w;
+    if (vaag) g.globalAlpha = 0.5;
+    const P = (pts) => { g.beginPath(); pts.forEach(([p, q], i) => { const X = ax + mx + neus * w * p - (links ? 0 : 0); return i ? g.lineTo(X, h * q) : g.moveTo(X, h * q); }); g.closePath(); };
+    // p = 0 achterkant, 1 neus (in de rijrichting)
+    P([[0, -0.2], [0, -0.66], [0.05, -0.86], [0.16, -1], [0.56, -1], [0.74, -0.68], [0.96, -0.6], [1, -0.46], [1, -0.2]]);
+    g.fillStyle = "#3ccf7e"; g.fill(); g.strokeStyle = laadt ? AUTO : "#1e7a4a"; g.lineWidth = laadt ? 1.6 : 1; g.stroke();
+    g.fillStyle = "#0b1022"; P([[0.17, -0.93], [0.35, -0.93], [0.35, -0.68], [0.1, -0.68], [0.08, -0.78]]); g.fill();
+    P([[0.39, -0.93], [0.54, -0.93], [0.68, -0.68], [0.39, -0.68]]); g.fill();
+    g.fillStyle = "#fff6c8"; P([[0.95, -0.58], [1, -0.5], [0.93, -0.5]]); g.fill();
+    g.lineWidth = 1; g.strokeStyle = "rgba(255,255,255,.55)";
+    [0.2, 0.8].forEach((p) => { g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.22, 0, 7); g.fillStyle = "#0b1022"; g.fill(); g.stroke();
+      g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.09, 0, 7); g.fillStyle = "#8f9bcb"; g.fill(); });
+    if (vaag) {
+      g.globalAlpha = 1; g.font = `500 12px ${FONT}`; g.textAlign = "center"; g.fillStyle = "rgba(226,232,250,.9)";
+      g.fillText(vaag, ax + w / 2, -h - 8);
+    }
+  }
+  if (laadt) {
+    const cx = auto ? (links ? -gat - w / 2 : gat + w / 2) : b * 1.5, cy = auto ? -h - b * 0.55 : -b * 0.62, q = b * 0.42;
     g.fillStyle = AUTO; g.beginPath(); g.arc(cx, cy, q, 0, 7); g.fill(); g.fillStyle = "#0b1022"; g.beginPath();
     [[0.15, -0.7], [-0.45, 0.12], [-0.02, 0.12], [-0.15, 0.7], [0.45, -0.12], [0.02, -0.12]].forEach(([p, r]) => g.lineTo(cx + p * q, cy + r * q));
     g.closePath(); g.fill();
   }
   g.restore();
 
-  // Uren en beursprijs per uur
+  // Uren, en aan de kant zonder huisje wat boven en onder de lijn staat
   g.font = `500 12px ${FONT}`; g.fillStyle = "rgba(226,232,250,.82)";
   const step = W > 700 ? 3 : 6;
   for (let q = 0; q <= 24; q += step) { g.textAlign = q === 0 ? "left" : q === 24 ? "right" : "center"; g.fillText(String(q).padStart(2, "0"), q === 0 ? pad : q === 24 ? W - pad : X(q), as + 10); }
-  if (D.prijs) {
-    const p = D.prijs.filter((v) => v != null), lo = Math.min(...p), hi = Math.max(...p);
-    D.prijs.forEach((v, i) => {
-      if (v == null) return;
-      const q = hi > lo ? (v - lo) / (hi - lo) : 0, h = 4 + q * 12;
-      g.fillStyle = rgb(mix([79, 211, 170], [238, 120, 92], q), i === Math.floor(clamp(t, 0, 23.99)) ? 1 : 0.6);
-      g.fillRect(X(i) + 1, as + 34 - h, W / 24 - 2, h);
-    });
-  }
-  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as + 34); g.stroke();
+  const kant = x > W / 2, lx = kant ? pad : W - pad, i0 = kant ? 0 : Math.round(N * 0.84), i1 = kant ? Math.round(N * 0.16) : N;
+  const top = (l) => { let m = 0; for (let i = i0; i <= i1; i++) m = Math.max(m, l(i) || 0); return u(m); };
+  g.textAlign = kant ? "left" : "right";
+  g.fillStyle = rgb(inkt(sk), 0.85); g.fillText("opwek", lx, hy - 7 - top((i) => D.pv[i]));
+  g.fillStyle = "rgba(226,232,250,.82)"; g.fillText("verbruik", lx, Math.min(hy + 16 + top((i) => D.hu[i] + D.car[i]), as - 8));
+  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as - 2); g.stroke();
 
   linten(g, L.flow, f, ts);
 }

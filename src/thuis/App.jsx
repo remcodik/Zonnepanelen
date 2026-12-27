@@ -3,13 +3,17 @@ import { useThuis } from "./useThuis.js";
 import { applyTheme } from "./main.jsx";
 import Horizon from "./horizon/Horizon.jsx";
 
-const SCHERMEN = ["nu", "lampen", "inzicht", "laden", "huis", "acties", "instellingen", "wand"];
+const SCHERMEN = ["nu", "lampen", "inzicht", "laden", "huis", "recepten", "acties", "instellingen", "wand"];
+
+sessionStorage.removeItem("thuis:intern"); // na openen of herladen: terug gaat naar Dag
 
 function parseHash() {
   const [screen, sub] = location.hash.replace("#", "").split("/");
   // oude adressen huis/instellingen en huis/koppelen wijzen naar het nieuwe Instellingen
   if (screen === "huis" && sub === "instellingen") return { screen: "instellingen", sub: "menu" };
   if (screen === "huis" && sub === "koppelen") return { screen: "instellingen", sub: "koppelen" };
+  // Sinds 27 dec staan alle knoppen op Huis; #acties is alleen nog Knoppen indelen.
+  if (screen === "acties" && !sub?.startsWith("indelen")) return { screen: "huis", sub: sub || "zon" };
   if (screen && !SCHERMEN.includes(screen)) return { screen: "nu", sub: "zon" };
   return { screen: screen || "nu", sub: sub || (screen === "inzicht" ? "zuinig" : screen === "instellingen" ? "menu" : "zon") };
 }
@@ -52,6 +56,7 @@ export default function App({ auth }) {
   }, []);
 
   const go = (screen, sub) => {
+    sessionStorage.setItem("thuis:intern", "1"); // er is een vorig scherm in de app om naar terug te gaan
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
   const toggleTheme = () => {

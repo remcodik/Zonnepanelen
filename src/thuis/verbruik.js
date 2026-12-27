@@ -1,0 +1,130 @@
+// Verbruik van huis en auto voor Inzicht: ophalen, voorbeeld, periodes, kosten en vergelijken.
+// De splitsing zelf staat in api/_lib/verbruik.js (gedeeld met de server).
+import { useEffect, useMemo, useState } from "react";
+import { getJson } from "./api.js";
+import { demoHours } from "../../api/_lib/dynamisch.js";
+import { splits, samenvatting, mediaan } from "../../api/_lib/verbruik.js";
+import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
+import { addDays, nlDate } from "./format.js";
+
+const HOUR = 3600000, DAG = 86400000;
+
+// ---- Voorbeeld: een vast patroon van 14 maanden, met de echte zonopbrengst per dag ----
+let bewaard = null;
+export function voorbeeld(days, now = Date.now()) {
+  const sleutel = `${days?.length || 0}:${Math.floor(now / HOUR)}`;
+  if (bewaard?.sleutel === sleutel) return bewaard.data;
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const zon = Object.fromEntries((days || []).map((d) => [d.date, d.wh]));
+  const eind = Math.floor(now / HOUR) * HOUR, start = eind - 425 * DAG;
+  const ev = new Map();
+  for (let t = Math.floor(start / DAG) * DAG; t < eind; t += DAG) {
+    if (rnd() > 0.38) continue;
+    let kwh = 8 + rnd() * 26;
+    for (let h = t + (17 + Math.floor(rnd() * 3)) * HOUR; kwh > 0 && h < eind; h += HOUR) { ev.set(h, Math.min(10.8, kwh)); kwh -= 10.8; }
+  }
+  let f = 1, dag = null;
+  const temp = {};
+  const rows = demoHours(start, eind, zon, ev).map((u) => {
+    const uur = Math.floor(u.t / DAG);
+    if (uur !== dag) { dag = uur; f = 0.82 + rnd() * 0.4 - (0.08 * (u.t - start)) / (eind - start); }
+    const huis = u.huis * f + rnd() * 0.05, auto = ev.get(u.t) || 0, net = huis + auto - u.zon, d = nlDate(u.t);
+    temp[d] ??= Math.round((10.5 - 7.5 * Math.cos((2 * Math.PI * (new Date(u.t).getUTCMonth() + new Date(u.t).getUTCDate() / 30 - 0.7)) / 12) + rnd() * 6 - 3) * 10) / 10;
+    const warm = Math.max(0, 16 - temp[d]) * 0.4 + 0.5;
+    return { t: u.t, imp: Math.max(0, net), exp: Math.max(0, -net), zonW: u.zon * 1000, netMax: net * 1000 + (auto ? 11000 - auto * 1000 : 300), gas: (warm / 24) * (0.7 + (temp[`${d}g`] ??= rnd() * 0.6)) };
+  });
+  const s = samenvatting(splits(rows), now);
+  const data = { mode: "demo", ...s, dagen: s.dagen.map((d) => ({ ...d, temp: temp[d.date] })) };
+  bewaard = { sleutel, data };
+  return data;
+}
+
+// Geeft { v, demo, laden, fout }. v is het echte verbruik zodra Home Assistant meet, anders het voorbeeld.
+export function useVerbruik(d) {
+  const [r, setR] = useState(null);
+  const [fout, setFout] = useState(null);
+  useEffect(() => {
+    let weg = false;
+    const haal = () => getJson("/api/thuis/verbruik").then((x) => { if (!weg) { setR(x); setFout(null); } }).catch((e) => !weg && setFout(e.message));
+    haal();
+    const t = setInterval(() => document.visibilityState === "visible" && haal(), 15 * 60000);
+    return () => { weg = true; clearInterval(t); };
+  }, []);
+  return useMemo(() => {
+    if (r?.mode === "live") return { v: r, demo: false };
+    if (r?.mode === "demo") return { v: voorbeeld(d.history?.days), demo: true };
+    return { v: null, laden: !fout, fout };
+  }, [r, fout, d.history]);
+}
+
+// ---- Kosten ----
+// Huis: netstroom tegen het stroomtarief, eigen zon tegen wat terugleveren had opgebracht.
+export function huisKosten(d, tariffs) {
+  const t = tariffFor(tariffs, d.date);
+  if (t?.stroom == null) return null;
+  return (d.huis - d.huisZon) * t.stroom + d.huisZon * (zonWaarde(t, d.date) ?? 0);
+}
+export const som = (list, f) => list.reduce((n, x) => n + (f(x) || 0), 0);
+export const kostenVan = (list, tariffs) => {
+  const k = list.map((d) => huisKosten(d, tariffs));
+  return !k.length || k.some((x) => x == null) ? null : k.reduce((a, b) => a + b, 0);
+};
+
+// ---- Periodes voor de staven ----
+const kort = (iso, opt) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", { timeZone: "UTC", ...opt });
+const maandag = (iso) => addDays(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+export function periodes(dagen, soort, vandaag = nlDate()) {
+  const vakken = [];
+  if (soort === "dag") for (let i = 13; i >= 0; i--) { const k = addDays(vandaag, -i); vakken.push({ k, van: k, tot: k, label: kort(k, { weekday: "short" }).slice(0, 2), naam: i === 0 ? "vandaag tot nu" : i === 1 ? "gisteren" : kort(k, { weekday: "long", day: "numeric", month: "long" }) }); }
+  if (soort === "week") for (let i = 11; i >= 0; i--) { const k = addDays(maandag(vandaag), -7 * i), tot = addDays(k, 6); vakken.push({ k, van: k, tot, label: i % 2 ? "" : kort(k, { day: "numeric" }), naam: `week van ${kort(k, { day: "numeric", month: "long" })}` }); }
+  if (soort === "maand") {
+    const [y, m] = vandaag.split("-").map(Number);
+    for (let i = 11; i >= 0; i--) { const k = new Date(Date.UTC(y, m - 1 - i, 15)).toISOString().slice(0, 7); vakken.push({ k, van: `${k}-01`, tot: `${k}-31`, label: kort(`${k}-15`, { month: "short" })[0], naam: kort(`${k}-15`, { month: "long", year: "numeric" }) }); }
+  }
+  return vakken.map((x) => {
+    const list = dagen.filter((d) => d.date >= x.van && d.date <= x.tot);
+    return { ...x, list, dagen: list.length, huis: som(list, (d) => d.huis), auto: som(list, (d) => d.auto), loopt: x.tot >= vandaag };
+  });
+}
+
+// ---- Vergelijken: met vorig jaar als dat gemeten is, anders met de periode ervoor ----
+// f(dag) geeft een getal of null. Uitkomst: { pct, nu, toen, met, n } per dag gemiddeld, of { nodig: dagen }.
+const MIN = 7;
+export function vergelijk(dagen, f) {
+  const goed = dagen.filter((d) => d.vol && f(d) != null);
+  const by = new Map(goed.map((d) => [d.date, d]));
+  const jaar = goed.filter((d) => d.date.slice(0, 4) === goed.at(-1)?.date.slice(0, 4))
+    .map((d) => [d, by.get(`${Number(d.date.slice(0, 4)) - 1}${d.date.slice(4)}`)]).filter(([, b]) => b);
+  const uit = (nu, toen, met) => {
+    const a = som(nu, f) / nu.length, b = som(toen, f) / toen.length;
+    return { nu: a, toen: b, pct: b ? Math.round(((a - b) / b) * 100) : null, met, n: nu.length };
+  };
+  if (jaar.length >= 28) return uit(jaar.map((x) => x[0]), jaar.map((x) => x[1]), "vorig jaar");
+  const n = Math.min(28, Math.floor(goed.length / 2));
+  if (n < MIN) return { nodig: 2 * MIN - goed.length };
+  return uit(goed.slice(-n), goed.slice(-2 * n, -n), `de ${n} dagen ervoor`);
+}
+
+export function maandenTegenVorigJaar(dagen, f, jaar = nlDate().slice(0, 4)) {
+  const by = new Map(dagen.filter((d) => d.vol && f(d) != null).map((d) => [d.date, d]));
+  return Array.from({ length: 12 }, (_, i) => {
+    const mm = String(i + 1).padStart(2, "0"), a = [], b = [];
+    for (const [k, d] of by) {
+      if (!k.startsWith(`${jaar}-${mm}`)) continue;
+      const v = by.get(`${Number(jaar) - 1}${k.slice(4)}`);
+      if (v) { a.push(d); b.push(v); }
+    }
+    const t = som(b, f);
+    return a.length >= 10 && t ? Math.round(((som(a, f) - t) / t) * 100) : null;
+  });
+}
+
+// Wat altijd aan staat: mediaan van het laagste nachtuur, laatste 14 nachten (W).
+export const sluipNu = (dagen) => mediaan(dagen.filter((d) => d.sluip != null).slice(-14).map((d) => d.sluip));
+
+// Waarde van een kWh die je straks minder gebruikt: na het salderen telt het volle stroomtarief.
+export function besparing(tariffs) {
+  const v = nlDate(), t = tariffFor(tariffs, v < SALDERING_END ? SALDERING_END : v);
+  return t?.stroom ?? null;
+}

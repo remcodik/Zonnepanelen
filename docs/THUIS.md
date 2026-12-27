@@ -5,8 +5,8 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 
 ## Ontwerp: de horizon (21 dec)
 - Tabs Dag, Licht, Auto, Inzicht, Huis; de schil staat in `src/thuis/horizon/`. Adressen: `#nu`, `#lampen`, `#laden`,
-  `#inzicht`, `#huis`, `#acties`, `#instellingen` en `#wand`. Het eerdere ontwerp met tegels is op 22 december verwijderd (zie git).
-- Rechtsboven op elk scherm: ververs, wandstand, alle acties, instellingen. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
+  `#inzicht`, `#huis`, `#instellingen` en `#wand`; `#acties/indelen-…` is Knoppen indelen en elk ander `#acties`-adres opent Huis. Het eerdere ontwerp met tegels is op 22 december verwijderd (zie git).
+- Rechtsboven op elk scherm: het tandwiel (instellingen); op de iPad ook de wandstand. Verversen: tik op "Live gemeten" op Dag, of Instellingen > App. In de wandstand keert de app na 90 s zonder tik terug naar Dag.
 - Licht: de kwast "Kies" selecteert een lamp zonder te schakelen; daarna stel je hem eronder precies in. Het cijfer bij de tab is het aantal lampen dat aan is.
 - Dag: boven de lijn wat het dak levert, eronder wat huis en auto vragen. Links van nu is gemeten zodra HA draait
   (`/api/thuis/dag`, 5-minutenstatistiek), rechts is verwachting. Even vasthouden (350 ms) en dan slepen kijkt terug of vooruit; een losse tik doet niets.
@@ -41,7 +41,8 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |
 | Huis/net-vermogen, lampen, Skoda, Roomba, TV, vaatwasser, reistijd, afval, regels | Home Assistant | voorbeeld tot HA gekoppeld is |
-| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik) | HA-historie | voorbeeld |
+| Verbruik van het huis en de auto apart (Inzicht > Verbruik) | HA-uurstatistieken (`/api/thuis/verbruik`) | echt met HA; auto geschat uit het vermogen tot de paal of laadsessies gemeten zijn |
+| Verbanden (eigen verbruik, gas vs temperatuur, sluipverbruik, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
 
 ## Home Assistant koppelen
@@ -50,6 +51,14 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 3. In Vercel (alleen Production): `HA_URL`, `HA_TOKEN` en `APP_PASSWORD` (als dat er nog niet staat).
 4. Entity-namen controleren in `api/_lib/thuis-config.js`. Dat is het enige
    bestand met HA-namen; de server leest en schakelt alleen wat daar staat.
+
+Zon en net mogen rechtstreeks aan de Envoy- en HomeWizard-sensor gekoppeld worden (Huis > Aansluiten); `packages/bronnen.yaml`
+is daarvoor niet nodig. kW wordt omgerekend naar W, en de app rekent het huisverbruik zelf uit (zon + net - auto).
+Gebruik voor `HA_TOKEN` een aparte HA-gebruiker zonder beheerdersrechten.
+
+Verbinden loopt via `api/_lib/ha-net.js`: maximaal 25 s, bij lezen na 5 s een tweede poging ernaast, schakelen altijd precies
+één keer. De melding in de app noemt de oorzaak (te traag, adres niet gevonden, geweigerd, certificaat, token).
+Hapert het even, dan blijven de laatste echte cijfers 5 minuten staan.
 
 `GET /api/thuis/state` geeft `{mode:"demo"}` zolang HA niet gekoppeld is.
 `POST /api/thuis/service` schakelt alleen ingelogd, en alleen toegestane acties op
@@ -68,7 +77,9 @@ Vol (tot laadlimiet) vóór vertrek, zoveel mogelijk zon:
 1. Per uur tot vertrek: zonverwachting (uur-instraling × eigen ijkfactor) min huisverbruik.
 2. "Zon eerst": laden in uren met ≥ 2,5 kW overschot. De Alfen laadt 3-fase,
    minimaal 4,1 kW; het net vult aan.
-3. Rest in de goedkoopste EPEX-uren vóór vertrek. "Nu vol" laadt direct.
+3. Rest in de goedkoopste EPEX-uren vóór vertrek.
+Het plan is een advies: niets start of stopt het laden vanzelf. Alleen "Nu vol" stuurt de auto echt (switch van de
+Škoda-integratie), met een melding als de kabel los is of het starten mislukt.
 Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 min) of handmatig.
 
 ## Werkweek en rijtijd
@@ -90,8 +101,8 @@ Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 mi
 4. Inloggegevens → API-sleutel maken → Sleutel beperken: API-beperking op alleen die twee API's.
 5. In Vercel (Production): `GOOGLE_MAPS_API_KEY`. Daarna opnieuw deployen.
 6. Optioneel: budgetmelding van €1 in Facturering.
-Geld: werkgever vergoedt elke kWh (laadtarief); zon kost alleen de gemiste
-terugleververgoeding, net het stroomtarief.
+Geld: werkgever vergoedt elke kWh (laadtarief); zon kost wat hij anders had opgebracht
+(tot 2027 het stroomtarief door salderen, daarna de terugleververgoeding), net het stroomtarief.
 De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
 Accucapaciteit staat op 77 kWh (gok) in `src/thuis/derive.js` (`CAR`).
 
@@ -111,7 +122,7 @@ Rechtstreeks via het geheime iCal-adres, alleen lezen, zonder Home Assistant of 
 - Het adres is een geheim en komt nooit in een antwoord of foutmelding. Gelekt: in Google op "Resetten" klikken.
 - Zonder `APP_PASSWORD` geeft de route geen afspraken. Cache 10 minuten in Redis (`agenda:v1`).
 - Herhalingen, uitzonderingen en tijdzones: `api/_lib/agenda.js` (bibliotheek `ical.js`). Afgewezen en geannuleerde afspraken vallen weg.
-- Dag toont de eerste drie; `#nu/agenda` toont twee weken. "Verberg" geldt per titel, op alle toestellen (Redis `agenda:verborgen`).
+- Dag toont de eerste twee (kleine of liggende iPhone: één), samen met de eerste taak in één vlak (`.hz-dagvak`); `#nu/agenda` toont twee weken. "Verberg" geldt per titel, op alle toestellen (Redis `agenda:verborgen`).
 
 ## Wekker (iPhone Opdrachten)
 
@@ -132,6 +143,23 @@ ook op de server (`/api/thuis/week`, Redis `thuis:werkweek`, alleen ingelogd op 
 - Feestdagen (`holiday` in `api/_lib/week.js`) tellen als vrij; `week.work` bevat de datums met "Toch werken".
   Goede Vrijdag en Bevrijdingsdag staan er bewust niet in.
 
+### Staat de wekker echt aan?
+
+De app kan Klok niet zelf lezen. Een iPhone-automatisering stuurt de ingeschakelde wekkers naar
+`POST /api/thuis/klok?t=<wekkersleutel>` met `{ "wekkers": "06:25 | Werk | nooit" }` (één per regel).
+Het startscherm toont dan de echte wektijd met de controletijd (`api/_lib/klok.js`):
+
+- "Staat aan" alleen als de laatste controle een wekker vond die op tijd is voor je werkdag.
+- Is de controle ouder dan 26 uur, of na 21:15 nog van vóór 21:00, dan "Wekker niet zeker".
+- Eenmalige wekkers tellen alleen tot ze zijn afgegaan. Een onbekende herhaling telt niet als zeker.
+- Elke controle vervangt de vorige. Een leeg veld of `{}` betekent geen wekker aan; een onleesbaar verzoek
+  wist de oude lijst ook ("Wekkerlijst is onleesbaar").
+- Komt de app weer in beeld, dan kijkt hij meteen en daarna nog 5 keer in een minuut, want de opdracht is
+  na het sluiten van Klok vaak nog bezig (`src/thuis/terug.js`, ook voor de andere gegevens op Dag).
+- Instellingen > Werkweek en wekker toont welke wekkers de iPhone het laatst doorgaf.
+- Niet te zien: een wekker die je na de laatste controle uitzet, een overgeslagen herhaling, en
+  waarschijnlijk de slaapwekker uit Gezondheid.
+
 ## Laadsessies en declaratie
 
 Auto > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
@@ -142,6 +170,23 @@ Bronnen (`/api/thuis/sessions`): `demo` zolang er niets is; `import` zodra je ee
 inleest (kolommen worden herkend op naam: start/gestart, eind/gestopt, kWh/energie, bedrag, laadpas; dubbele
 starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home Assistant de Alfen via Modbus leest.
 
+### Wat laden oplevert
+Auto > "Wat laden oplevert" (per maand of jaar) en Laadsessies (per beurt en per periode), `src/thuis/screens/Opbrengst.jsx`:
+- Vergoeding = kWh x laadtarief. **Over** = vergoeding min betaalde netstroom, met zon als gratis.
+- **Netto** = over min wat die zon anders had opgebracht: tot 2027 het stroomtarief (salderen), daarna het teruglevertarief
+  uit Instellingen, in beide gevallen min de terugleverkosten. Is dat vanaf 1-1-2027 niet ingevuld,
+  dan is netto "onbekend"; het oude tarief telt nooit stil door.
+- Zon of net, per uur (`sunSplit` in `api/_lib/dynamisch.js`): eerst het huis, dan de auto. Gemeten met de HomeWizard-uren
+  uit Home Assistant (`api/_lib/meter.js`); ontbreekt een uur, dan geschat uit de Enphase-dagopbrengst en een gemiddeld huis.
+- Voorbeeldsessies en echte sessies komen nooit samen: na de eerste import verdwijnt het voorbeeld.
+
+## Tarieven
+Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugleverkosten (`kost`), laadvergoeding, gas en vaste kosten
+(`vast`, `net`, `gasVast`, `gasNet` per maand, `korting` = vermindering energiebelasting per jaar). `api/_lib/zonprijs.js` rekent:
+- Terugleverkosten gelden voor elke teruggeleverde kWh, ook tijdens salderen. Teruggeleverd is dus tot 2027 stroom min kosten waard, daarna vergoeding min kosten.
+- Waarde van de opwek (Dag, Inzicht, widget): 30% direct zelf gebruikt tegen het stroomtarief (schatting), de rest teruggeleverd.
+- Tarieven klaarzetten met een link: `#instellingen/tarieven/<base64url van [{from, stroom, ...}]>` vult het scherm in. Opslaan kan alleen ingelogd.
+
 ## Vast of dynamisch (schaduwberekening)
 `GET /api/thuis/dynamisch` geeft per maand (12 maanden t/m nu) sommen; de app rekent de bedragen
 (`src/thuis/dynamisch.js`), zodat opslag (1/2/3 ct) en scenario in de app te kiezen zijn.
@@ -149,13 +194,119 @@ starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home As
 - "Zoals 2026": saldering per jaar (overschot krijgt alleen terugleververgoeding; bij dynamisch geen belastingteruggave over het overschot).
 - "Vanaf 2027": zelfde uren zonder saldering, vast met het tarief dat op 1-1-2027 geldt (Instellingen), teruglevering dynamisch = uurprijs.
 - Slim laden: net-deel van elke laadsessie in de goedkoopste uren binnen 14 uur na de start (11 kW).
+- Vast telt de terugleverkosten mee over elke teruggeleverde kWh; bij dynamisch zijn die niet meegerekend.
 - Alleen kosten per kWh; vaste kosten, netbeheer en heffingskorting tellen niet mee.
 - Verbruik per uur: met `HA_URL`/`HA_TOKEN` via de HA-websocket (`recorder/statistics_during_period`, uur, `change`) van
   `METER.import`/`METER.export` in `api/_lib/thuis-config.js` (HomeWizard-tellers; naam aan te passen via de koppeltabel).
   Hele maanden komen in Redis (`meter:YYYY-MM`), EPEX ook (`epex:YYYY-MM`). Zonder HA: huisprofiel (~3.100 kWh/jr) + echte
   Enphase-dagopbrengst + laadsessies.
 
+## Scènes
+- Avond, Film, Helder en Nacht staan in `SCENES` in `api/_lib/thuis-config.js`. De app schakelt de lampen zelf via `light.turn_on`/`turn_off`; er is geen scène of script in HA nodig. "Alles uit" werkt net zo.
+
 ## Afval en Acties (19 dec)
 - Afval: `/api/thuis/afval` leest de open afvalwijzer van Lingewaard (postcode + huisnummer uit het thuisadres in Instellingen, 12 u cache in Redis `afval:v1`). Kaart bovenaan Huis, regel op Nu, widget `w.html#afval`, Scriptable-parameter `afval`.
 - Herinnering: Vercel Cron `/api/avond` om 18:00 UTC (19:00–20:00 NL) stuurt via ntfy "Morgen GFT" als er morgen iets wordt opgehaald.
 - Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Dag staan max. 4 vastgezette acties. Andere schermen houden alleen hun eigen knoppen (laadmodus bij Auto, scènes bij Licht); Huis verwijst met "Acties ›".
+
+## Scènes en favorieten beheren (23 dec)
+- Licht > Alle scènes > **Beheer**: per scène ★ (bovenaan Licht bij Favorieten), volgorde (↑↓), Wijzig (naam, kleur, "Leg huidige lampen vast", Probeer). Vaste scènes (thuis-config SCENES) kun je aanpassen, verbergen en terugzetten ("Standaard terug"); eigen scènes verwijderen met bevestiging. Herkomst staat erbij ("Vast", "Eigen, 19 dec"); dubbele namen krijgen een label.
+- Opslag: Redis `thuis:scenes`. Een regel met de id van een vaste scène is een aanpassing daarop (lights leeg = standaardstand); volgorde van de lijst = volgorde in de app.
+- Acties > Indeling: eigen naam voor vaste acties, en "Ook bovenaan op" Licht / Auto / Huis (max 8 per scherm). Opslag `thuis:knoppen` velden `tabs` en `namen`. Auto en Huis tonen die als "Snel", Licht samen met de ★-scènes als "Favorieten".
+
+## Knoppen opgeruimd (23 dec, PR na 44)
+- Elke tab dezelfde opbouw: **Knoppen** bovenaan met "Wijzig ›" rechts (KnopRij), dan de inhoud, onderaan ingeklapte blokken (Uitklap). Dag is de uitzondering: hij scrolt niet, de knoppen staan onderaan met "Wijzig" als vijfde tegel.
+- Eén beheerplek: **Knoppen indelen** (`#acties/indelen-<dag|licht|auto|huis|acties>`): per scherm ↑↓✕, toevoegen met +, eigen knoppen maken, vaste namen wijzigen. Max 12 per scherm: de eerste 4 altijd in beeld, de rest achter "Meer knoppen" (op Dag een paneel boven de strook). In Knoppen indelen: "▼ Naar Meer" / "▲ Altijd in beeld". Scènes zijn knoppen `scene:<id>`.
+- Opslag `thuis:knoppen` v 2: `{ v: 2, knoppen, namen, schermen: { dag, licht, auto, huis, acties } }`. Oude opslag (pins, tabs, meer, ★-scènes) wordt bij lezen omgezet, niets gaat verloren.
+- Op zon / Goedkoopst zijn knoppen die alleen het laadadvies wijzigen (met uitleg). Nu vol en Verwarm staan niet meer dubbel in het laadadvies.
+- "Kies" op Licht heet "Alleen kiezen" (handje): selecteert een lamp zonder te schakelen en klapt "Eén lamp precies instellen" open.
+- Terug gaat naar het vorige scherm in de app. Huis: Škoda → Auto, Roomba/Tv → Acties > Huis, Vaatwasser → Acties met Vaatwasser open. Instellingen kreeg "Knoppen".
+
+### Laadlimiet en temperatuur als knop (23 dec, PR 46)
+Knoppen "Limiet 80%", "Limiet 100%" (number.set_value op de Škoda-laadlimiet) en "Auto 20°" (tik = 18 → 20 → 22 → 24°, climate.set_temperature, server staat 16–28° toe). Ook als stap in een eigen knop: `limiet-80|100`, `temp-18|20|22|24`. Roomba/andere apparaten volgen als ze in HA gekoppeld zijn: nieuwe knop = item in basisActies + stap in stepList/runSteps + STEP_RE.
+
+## Verbruik: huis en auto apart
+
+De meter ziet huis en laadpaal samen. `api/_lib/verbruik.js` rekent per uur `huis = zon + afname - teruglevering - auto`.
+De auto komt uit, in deze volgorde:
+
+1. ingelezen laadsessies ("gemeten");
+2. het vermogen van de laadpaal ("gemeten");
+3. het laadvermogen dat de Škoda-koppeling meldt (elke 5 minuten), als de meter minstens de helft ervan ook ziet;
+   anders laadt de auto ergens anders ("geschat");
+4. herkenning zonder gemeld vermogen ("geschat"): de accu liep op en het huis vroeg meer dan normaal, met de
+   stijging van de accu als maximum; of zon + net piekte boven 9,5 kW terwijl de accu niet aantoonbaar gelijk bleef.
+
+Er is dus geen vast laadvermogen aangenomen: 1 fase, 3 fasen en terugregelen bij een volle accu tellen mee.
+Niet herkend wordt voorverwarmen aan de kabel zonder dat de accu oploopt; dat telt bij het huis.
+De sensor voor het laadvermogen koppelt de app zelf (`vindLaadvermogen`). "Laadt nu" gebruikt dezelfde regels (`laadNu`).
+Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
+en blijven bewaard als Home Assistant opnieuw begint.
+
+## Herinneringen op Dag (24 dec)
+
+Apple geeft een website geen toegang tot Herinneringen. De Home Assistant-app op de iPhone kan wel één lijst
+gelijk houden met een takenlijst in Home Assistant (Reminders Sync, twee kanten op). De app leest die takenlijst.
+
+- Eenmalig: Lokale takenlijst "Herinneringen" in HA (`todo.herinneringen`, `TAKEN` in `thuis-config.js`), dan de
+  lijst koppelen in de HA-app. Stappen: Instellingen > Herinneringen. Andere naam: kies hem bij Aansluiten.
+- `GET /api/thuis/herinneringen` geeft de open herinneringen, `POST { uid, klaar }` vinkt af of zet weer open. Alleen
+  ingelogd; er wordt niets opgeslagen in Redis. Titels gaan nooit mee in `/api/thuis/state`, alleen het aantal.
+- Dag toont één regel (te laat en vandaag eerst); tik klapt de lijst uit. Niets open of niet gekoppeld: geen regel.
+- Grens: staat de HA-app dicht, dan bepaalt iOS wanneer hij ververst. Prioriteit, labels, subtaken en herhaling gaan niet mee.
+
+## Recepten (24 dec)
+Huis > Recepten (`#recepten`): eigen recepten met tags, opmerkingen, omrekenen naar personen en boodschappen.
+- Opslag: Redis-hash `thuis:recepten` (één veld per recept, max 500), binnengekomen stukken in `thuis:recepten:nieuw`. Alleen met inlog; er staat geen recept in de code of in de cache van de service worker.
+- Tekst naar recept: vaste regels in `src/thuis/recept.js`, geen AI-dienst. Regels die niet passen komen onder "Niet herkend". `zonderScherm` haalt eerst de randen van schermafdrukken weg (klok, terugknop, batterij, knoppen, accountnamen, reacties na de hashtags of datum) en plakt overlappende schermafdrukken aan elkaar. Een regel die op een dubbele punt eindigt, wordt een kopje (`kop: true`) en gaat niet mee naar de boodschappen. De tekst wordt bij het recept bewaard (`tekst`); wijzig je die, dan past `herlees` alleen het verschil toe. `schoonOp` doet hetzelfde voor recepten van daarvoor. Niet-bewaarde wijzigingen blijven in localStorage (`thuis:receptconcept:<id>`).
+- Link van een receptensite: de server haalt de pagina op en leest de schema.org-gegevens (`api/_lib/thuis/receptlink.js`). Niet elke site heeft die of laat de app toe; dan zegt het scherm dat en plak je de tekst. ah.nl weigert zulke verzoeken (getest 24 dec, 403); daar werkt alleen tekst plakken of een schermafdruk. Dat omzeilen we niet. Plakken leest meteen uit; tags komen er vanzelf bij (`raadTags`). Instagram geeft alleen de link.
+- Foto: van de receptensite (receptgegevens of deelfoto) als die hem geeft, anders zelf kiezen. De app verkleint hem tot 1000 px JPEG (rond 100 kB); opslag per recept in `thuis:receptfoto:<id>`. Instagram en ah.nl geven geen foto.
+- Webpagina zonder schermafdrukken: opdracht "Lees recept" draait `src/thuis/pagina-lezer.js` op de pagina die in Safari open staat en stuurt `{ tekst: <uitkomst> }` naar hetzelfde adres. Getest met een opgeslagen echte ah.nl-pagina. Instagram op het web is niet getest; de officiële oEmbed-dienst van Meta mag niet gebruikt worden om gegevens uit een post te halen.
+- iPhone: één opdracht "Bewaar recept" stuurt `{ link, tekst, foto }` naar `POST /api/thuis/recepten?t=<sleutel>`: de gedeelde link, de tekst uit schermafdrukken van de laatste 10 minuten en de eerste daarvan als base64-foto (max 1,5 miljoen tekens). Alles mag ontbreken; losse tekst binnen een half uur na de link hoort bij die link (oude opdracht "Recept tekst" blijft dus werken). De sleutel kan alleen toevoegen. De prompt staat in de app (`#recepten/instellen`).
+- Boodschappen: takenlijst `todo.boodschappen` in Home Assistant (Lokale takenlijst "Boodschappen", via Reminders Sync gelijk met de iPhone). Zonder die lijst kopieert de knop de ingrediënten. Wat al open staat, komt er niet dubbel op.
+
+## Auto op Dag
+
+De auto staat vandaag altijd in beeld (`plekAuto` in `src/thuis/horizon/model.js`): thuis naast het huis, "weg" of
+"onbekend" vaag en verder ervandaan. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
+terwijl de locatie ontbreekt of terwijl hij
+vandaag al aan de eigen meter laadde. De live-verdeling telt 7% laadverlies bij het vermogen dat de auto meldt. Staat de zone Thuis
+in Home Assistant verkeerd, dan leert de app de plek zelf (`api/_lib/autothuis.js`): waar de auto stond terwijl hij
+minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:autothuis`, coördinaten gaan niet naar de app).
+Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
+"accu onbekend" in plaats van een voorbeeldpercentage.
+
+## Apparaten meten: vaatwasser, wasmachine, droger, oven, inductie en korte proeven (24 dec)
+Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
+Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.
+- `api/_lib/beurten.js`: per 5 minuten huis = zon + net - auto, min het normale verbruik (de lijn tussen de mediaan van het uur
+  ervoor en het uur erna). Definitief 70 minuten na het einde, tot dan "voorlopig".
+- Telt niet mee in het gemiddelde: auto laadde tegelijk, twee genoteerde apparaten tegelijk, te weinig metingen, vermogen dat het
+  apparaat niet haalt, of een onwaarschijnlijke uitkomst. "Meestal" is de middelste van de goede beurten.
+- Grens: koken tijdens een beurt telt mee als het totaal onder het maximum van het apparaat blijft. Dat is niet te herkennen.
+- Duur, maximum en grenzen per apparaat (`APPARATEN`) zijn aannames. Een nieuw apparaat = een regel daar en in `src/thuis/beurten.js`.
+- Opslag: Redis-hashes `thuis:beurten` en `thuis:beurten:uit`. Home Assistant bewaart 5-minutencijfers ongeveer 10 dagen; de uitkomst blijft.
+- **Iets anders kort meten** (`app: "vrij"`, `meetVrij`): elk apparaat met een eigen naam, liefst 3 keer 2 minuten aan of juist uit (langer kan). Uitkomst in W: het verschil
+  met de 5 minuten ervoor en erna, uit de losse meetwaarden (HA-historie). De proef loopt tot Remco tikt dat het apparaat terug is; de uitkomst
+  komt 6 minuten later. Onder 2,5 x de schommeling van het huis zegt de app "te klein om te zien" en noemt de grens. Geen kosten per dag of jaar:
+  een koelkast slaat zelf aan en af. Vanaf 2 minuten; meerdere proeven met dezelfde naam geven samen de middelste (`perProef`).
+
+## Tv aanzetten (27 dec)
+De Samsung-koppeling kan een tv alleen uitzetten. Aanzetten lukt pas met een automatisering in Home Assistant met de trigger
+"Apparaat is verzocht om in te schakelen" (`samsungtv.turn_on`) en een actie die de tv wekt, zoals een Wake on LAN-pakket.
+Zonder die automatisering antwoordt HA met status 400. De app zegt dan dat de wek-automatisering ontbreekt; Film en eigen knoppen
+voeren hun andere stappen gewoon uit.
+
+## Rustiger schermen (27 dec)
+- Dag toont geen beursprijs en geen zin meer. Bij slepen of "Morgen" staat er alleen iets als er op dat moment iets gebeurt (zon onder, vertrek).
+- Bediening staat per apparaat in `screens/Apparaten.jsx`: één regel met de stand en de belangrijkste knop, de rest klapt uit. Dit staat op Huis. Het losse scherm Acties is daarin opgegaan: knoppen die daar vaststonden komen achter de knoppenrij van Huis (max. 24), `schermen.acties` blijft leeg in de opslag. Een nieuwe actie in `actions()` komt vanzelf bij het apparaat waar de id mee begint (`tv-`, `roomba-`, `beurt-`), anders onderaan.
+- Adressen: `#huis/tv`, `#huis/roomba`, `#huis/vaat`, `#huis/auto`, `#huis/licht`, `#huis/meten` openen die regel (oude `#acties/…` ook); `#huis/regels` opent de slimme regels.
+- Inzicht: het eerste onderdeel per tab staat open, de rest is ingeklapt met de conclusie onder de titel (`Uitklap`, `sub`). Uitleg staat achter "Hoe weet de app dit?" en dergelijke.
+- Staafgrafieken hebben een maatlijn op een rond getal (`Maatlijn` in `viz.jsx`). De beursprijs staat onder Inzicht > Prijzen, ingeklapt, met staven vanaf nul.
+- Inzicht opent op Verbruik. Elke staaf is gesplitst in "altijd aan" (laagste nachtuur van die dag maal de gemeten uren) en de rest. Per uur staat er een streepje op het gemiddelde van dat uur over 28 dagen. "Altijd aan, per nacht" vergelijkt de laatste nacht met de mediaan van de nachten ervoor; binnen 10 W heet dat "zoals normaal". Grafieken staan open, alle tekst zit achter "Uitleg".
+
+## Nu aan en taken op Dag (27 dec)
+- Het rondje voor de eerste taak op Dag vinkt meteen af. De taak blijft 5 seconden doorgestreept staan; nog een tik zet hem terug. Mislukt het, dan komt hij terug met een melding. Tik op de tekst voor de hele lijst.
+- Onder de wekkerregel op Dag staat wat er nu aanstaat (`aan.js`, `horizon/NuAan.jsx`). Niets aan = geen regel. Bronnen, in volgorde: Home Assistant (auto, tv, Roomba, en zodra gekoppeld Home Connect en meetstekkers, herkend aan de naam), daarna genoteerde beurten. Altijd-aan-apparaten staan er niet bij. Home Connect wordt herkend aan de mogelijke standen (`run`, `delayedstart`) en de naam van het apparaat, want HA vertaalt de entity-namen; alleen `run` telt als aan. Geeft de kookplaat geen stand door, dan telt zijn aan/uit-schakelaar (het kinderslot niet).
+- "Wat staat er aan?" verschijnt als het huis zonder auto minstens 1000 W boven normaal zit (normaal = 20e percentiel van vandaag, of 400 W zolang er minder dan 2 uur gemeten is) en minstens één heel vak van 5 minuten dat ook laat zien. De app raadt niet welk apparaat het is: verwarmende apparaten trekken allemaal ongeveer 2 kW. Een tik op een apparaat noteert een beurt vanaf het begin van de piek. "Iets anders" verbergt de vraag tot er een nieuwe piek begint. Loopt er al iets zwaars dat de app kent, dan komt de vraag niet.
+- Een taak staat op Dag als hij te laat is of vandaag of morgen moet (`hoortOpDag`). De knop "Dag" per taak gaat daarvoor; opslag in Redis `thuis:takendag` (`uid` met ja of nee, geen titels) via `POST /api/thuis/herinneringen { uid, dag }`. Alle taken staan op Huis onder "Taken" (`#huis/taken`), verdeeld in "Nu doen" (te laat of vandaag) en "Straks". De notitie bij een herinnering zit achter "Uitleg". Boodschappen zijn een aparte lijst en komen niet op Dag.

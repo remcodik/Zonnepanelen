@@ -2,7 +2,8 @@
 // api/_lib/thuis-config.js). Zonder HA_URL/HA_TOKEN: { mode: 'demo' }.
 import { sendError } from '../enphase.js';
 import { requireRead, loginRequired } from '../auth.js';
-import { haConfigured, getStates } from '../ha.js';
+import { haConfigured, getStates, HA_MIN, haLeegTekst } from '../ha.js';
+import { metAutoThuis } from '../autothuis.js';
 
 export default async function handler(req, res) {
   if (!requireRead(req, res)) return;
@@ -11,8 +12,9 @@ export default async function handler(req, res) {
   // Huisdata (aanwezigheid, auto-locatie, lampen) nooit zonder inlog.
   if (!loginRequired()) return res.status(200).json({ mode: 'demo', reason: 'Zet eerst APP_PASSWORD in Vercel' });
   try {
-    const { states, devices } = await getStates();
-    return res.status(200).json({ mode: 'live', states, devices, fetched_at: Date.now() });
+    const { states, tracker, devices, total, bruikbaar } = await getStates();
+    if (total < HA_MIN || bruikbaar < 3) return res.status(200).json({ mode: 'fout', leeg: true, error: haLeegTekst(total) });
+    return res.status(200).json({ mode: 'live', states: await metAutoThuis(states, tracker), devices, fetched_at: Date.now() });
   } catch (err) {
     return sendError(res, err);
   }

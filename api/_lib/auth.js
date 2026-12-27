@@ -110,3 +110,13 @@ export function widgetTokenValid(t) {
   const want = widgetToken();
   return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
 }
+
+// Eigen sleutel voor de iPhone-opdrachten "Bewaar recept". Kan alleen iets toevoegen, niets lezen.
+export function receptToken() {
+  if (!loginRequired()) return null;
+  return crypto.createHmac('sha256', secret()).update('recept').digest('base64url').slice(0, 24);
+}
+export function receptTokenValid(t) {
+  const want = receptToken();
+  return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
+}

@@ -24,6 +24,15 @@ export const METER = {
   export: 'sensor.p1_meter_energy_export',
 };
 
+// Herkenning van de echte sensoren in de aansluit-checklist (Engelse en Nederlandse namen van
+// HomeWizard en Envoy). Getest op entity-id plus weergavenaam; een treffer staat bovenaan de keuzelijst.
+export const HINTS = {
+  [POWER.zon]: /current[ _]power[ _]production|huidige[ _](stroom|energie|vermogens)?productie/i,
+  [POWER.net]: /p1[ _]meter[ _](active[ _])?(power|vermogen)$/i,
+  [METER.import]: /energy[ _]import$|energie[ _]?afname([ _]totaal)?$/i,
+  [METER.export]: /energy[ _]export$|energie[ _]?teruglevering([ _]totaal)?$/i,
+};
+
 // x/y in % van de plattegrond (zelfde ontwerp als het designconcept).
 // type: color (kleur + wittint) | ct (alleen wittint) | dim (alleen helderheid) | plug (aan/uit).
 // Echte entity-namen uit laptop-HA (16 dec). Wat een lamp kan, leest de app live uit HA
@@ -53,12 +62,20 @@ export const LAMPS = [
   { id: 'staand', name: 'Staande lamp', room: 'Woonkamer', x: 10.0, y: 89.3, type: 'color', entities: ['light.woonkamer_staande_lamp'] },
 ];
 
-// Hue-scènes in HA heten scene.<ruimte>_<naam>. [Gok] tot HA draait.
+// Vaste scènes: de app schakelt de lampen zelf, in HA is er niets voor nodig.
+// lampen = stand per lamp-id, blijf = niet aanraken, alle andere lampen gaan naar `rest`.
+// Kan een lamp geen kleur of wittint, dan gebruikt hij alleen de helderheid.
+const BUITEN = ['achter_l', 'achter_r', 'voordeur'];
 export const SCENES = [
-  { id: 'avond', label: 'Avond', dot: '#FFB866', entity: 'scene.thuis_avond' },
-  { id: 'film', label: 'Film', dot: '#9B7BFF', entity: 'scene.thuis_film' },
-  { id: 'helder', label: 'Helder', dot: '#EAF2FF', entity: 'scene.thuis_helder' },
-  { id: 'nacht', label: 'Nacht', dot: '#FF8A5C', entity: 'scene.thuis_nacht' },
+  { id: 'avond', label: 'Avond', dot: '#FFB866', blijf: ['achter_l', 'achter_r'], rest: { on: false }, lampen: {
+    eettafel: { on: true, bri: 70 }, boog: { on: true, bri: 70 }, keuken: { on: true }, spots_w: { on: true, bri: 35 },
+    spots_c: { on: true, bri: 30, c: '#9B7BFF' }, voordeur: { on: true, bri: 50, kelvin: 2700 },
+    go: { on: true, bri: 45, c: '#FF9A3D' }, bol: { on: true, bri: 45, c: '#FF9A3D' }, staand: { on: true, bri: 45, c: '#FF9A3D' } } },
+  { id: 'film', label: 'Film', dot: '#9B7BFF', blijf: BUITEN, rest: { on: false }, lampen: {
+    spots_c: { on: true, bri: 20, c: '#7C6BFF' }, staand: { on: true, bri: 25, c: '#FF9A3D' } } },
+  { id: 'helder', label: 'Helder', dot: '#EAF2FF', blijf: BUITEN, rest: { on: true, bri: 100, kelvin: 4000 }, lampen: {} },
+  { id: 'nacht', label: 'Nacht', dot: '#FF8A5C', blijf: [], rest: { on: false }, lampen: {
+    gang: { on: true, bri: 8 }, voordeur: { on: true, bri: 30, kelvin: 2200 } } },
 ];
 
 export const DEVICES = {
@@ -71,6 +88,7 @@ export const DEVICES = {
   skoda: {
     soc: 'sensor.skoda_battery_state_of_charge', range: 'sensor.skoda_electric_range',
     plug: 'binary_sensor.skoda_charging_cable', chargeState: 'sensor.skoda_charging_state',
+    power: 'sensor.skoda_charging_power', // laadvermogen in kW, elke 5 min
     climate: 'climate.skoda_air_conditioning', limit: 'number.skoda_charge_limit', charging: 'switch.skoda_charging',
     lock: 'binary_sensor.skoda_lock', doors: 'binary_sensor.skoda_doors', windows: 'binary_sensor.skoda_windows',
     mileage: 'sensor.skoda_mileage', position: 'device_tracker.skoda',
@@ -84,6 +102,39 @@ export const DEVICES = {
   // Namen [Gok]: standaard Ring-integratie met een bel die "Voordeur" heet.
   deurbel: { ding: 'event.voordeur_ding', camera: 'camera.voordeur_live_view', fotos: 'sensor.deurbel' },
 };
+
+// De Škoda-integratie noemt entities naar de naam van de auto en in de taal van HA. Daarom
+// herkennen op soort (device_class en mogelijke standen), met de naam alleen waar het moet.
+const dc = (s) => s.attributes?.device_class;
+const nm = (s) => `${s.entity_id} ${s.attributes?.friendly_name || ''}`;
+const K = DEVICES.skoda;
+export const isCarState = (s) => s.entity_id.startsWith('sensor.') && ['ready_for_charging', 'connect_cable'].every((o) => s.attributes?.options?.includes(o));
+// Alle entities van de auto beginnen met dezelfde naam; de laadstatus verraadt welke dat is.
+export const firstWord = (s) => s.entity_id.split('.')[1].split('_')[0];
+export const carWord = (all) => { const s = all.find(isCarState); return s ? firstWord(s) : null; };
+// Het laadvermogen van de auto, als er precies één vermogenssensor van de auto is.
+export function vindLaadvermogen(all) {
+  const car = carWord(all);
+  const c = car ? all.filter((s) => s.entity_id.startsWith('sensor.') && firstWord(s) === car && dc(s) === 'power') : [];
+  return c.length === 1 ? c[0].entity_id : null;
+}
+export const MATCH = {
+  [K.soc]: (s) => dc(s) === 'battery' && s.attributes?.unit_of_measurement === '%',
+  [K.range]: (s) => dc(s) === 'distance' && /electric|elektri/i.test(nm(s)),
+  [K.plug]: (s) => dc(s) === 'plug',
+  [K.chargeState]: isCarState,
+  [K.power]: (s) => dc(s) === 'power',
+  [K.climate]: () => true,
+  [K.limit]: (s) => dc(s) === 'battery' || /limit|limiet/i.test(nm(s)),
+  [K.charging]: (s) => /charging|laden/i.test(nm(s)) && !/reduced|verminder|beperk|verlaag|gereduceer/i.test(nm(s)),
+  [K.lock]: (s) => dc(s) === 'lock' && !/cable|kabel/i.test(nm(s)),
+  [K.doors]: (s) => dc(s) === 'door',
+  [K.windows]: (s) => dc(s) === 'window' && !/sunroof|dak/i.test(nm(s)),
+  [K.mileage]: (s) => dc(s) === 'distance' && /mileage|kilometer|odometer/i.test(nm(s)),
+  [K.position]: () => true,
+};
+// Rekent de app zelf uit als HA hem niet heeft.
+export const COMPUTED = { [POWER.huis]: 'rekent de app zelf uit' };
 
 // Verbruik per (soort) apparaat. Een slimme meter meet alleen het hele huis, dus:
 // - meter: eigen meting (meetstekker, bv. HomeWizard Energy Socket) [Gok-namen]
@@ -110,6 +161,12 @@ export const DAILY = {
   afval: 'sensor.afval_volgende',
 };
 
+// Herinneringen: een takenlijst in HA (integratie Lokale takenlijst, naam "Herinneringen") die de
+// Home Assistant-app op de iPhone gelijk houdt met één lijst uit Herinneringen (Reminders Sync).
+export const TAKEN = 'todo.herinneringen';
+// Boodschappen uit een recept: tweede lokale takenlijst, op dezelfde manier gelijk met de iPhone.
+export const BOODSCHAPPEN = 'todo.boodschappen';
+
 // Slimme regels = HA-automations (aan/uit te zetten vanuit de app).
 export const RULES = [
   { id: 'vaat', entity: 'automation.vaatwasser_op_zon', t: 'Vaatwasser draait op zon', s: 'Een uur lang meer dan 1,5 kW over → vaatwasser start', c: 'var(--sunf)', def: true },
@@ -124,11 +181,10 @@ export const RULES = [
 // Acties die de app via HA mag uitvoeren (domein -> toegestane services).
 export const ALLOWED_SERVICES = {
   light: ['turn_on', 'turn_off', 'toggle'],
-  scene: ['turn_on'],
   automation: ['turn_on', 'turn_off'],
-  vacuum: ['start', 'return_to_base', 'stop'],
-  media_player: ['turn_on', 'turn_off'],
-  climate: ['turn_on', 'turn_off'],
+  vacuum: ['start', 'return_to_base', 'stop', 'pause'],
+  media_player: ['turn_on', 'turn_off', 'volume_up', 'volume_down', 'volume_mute'],
+  climate: ['turn_on', 'turn_off', 'set_temperature'],
   number: ['set_value'],
   switch: ['turn_on', 'turn_off'],
   script: ['turn_on'],
@@ -137,27 +193,26 @@ export const ALLOWED_SERVICES = {
 export function allEntities() {
   const out = new Set([...Object.values(POWER), ...Object.values(METER)]);
   for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
-  for (const s of SCENES) out.add(s.entity);
   out.add(DEVICES.presence);
   for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
-  out.add('script.alles_uit');
+  out.add(TAKEN);
+  out.add(BOODSCHAPPEN);
   return out;
 }
 
 // Bronnen voor de aansluit-checklist: welke entiteiten bij welke stap horen,
 // met een leesbaar label. Volgorde = volgorde van koppelen.
-const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeState: 'Laadstatus', climate: 'Airco/voorverwarmen', limit: 'Laadlimiet', charging: 'Laden aan/uit', lock: 'Slot', doors: 'Deuren', windows: 'Ramen', mileage: 'Kilometerstand', position: 'Locatie' };
+const SKODA_NL = { soc: 'Accu %', range: 'Bereik', plug: 'Laadkabel', chargeState: 'Laadstatus', power: 'Laadvermogen', climate: 'Airco/voorverwarmen', limit: 'Laadlimiet', charging: 'Laden aan/uit', lock: 'Slot', doors: 'Deuren', windows: 'Ramen', mileage: 'Kilometerstand', position: 'Locatie' };
 export function sourceGroups() {
   return [
-    { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie, plus packages/bronnen.yaml uit het HA-pakket.', items: [
+    { key: 'energie', label: 'Energie (HomeWizard P1 + Envoy)', how: 'In HA: HomeWizard- en Enphase Envoy-integratie.', items: [
       { e: POWER.zon, t: 'Zon vermogen' }, { e: POWER.net, t: 'Net vermogen' }, { e: POWER.huis, t: 'Huis verbruik' }, { e: POWER.gasVandaag, t: 'Gas vandaag' },
       { e: METER.import, t: 'Teller afname (kWh)' }, { e: METER.export, t: 'Teller teruglevering (kWh)' }] },
     { key: 'lampen', label: 'Lampen (Hue)', how: 'In HA: Philips Hue-integratie, knop op de Bridge indrukken.', items: [
-      ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name }))),
-      ...SCENES.map((s) => ({ e: s.entity, t: `Scène ${s.label}` })), { e: 'script.alles_uit', t: 'Script alles uit' }] },
+      ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name })))] },
     { key: 'skoda', label: 'Škoda', how: 'In HA: integratie "Škoda" (HA 2026.11+), API-sleutel uit MyŠkoda > Profiel > Smart Home + VIN.', items: Object.entries(DEVICES.skoda).map(([k, e]) => ({ e, t: SKODA_NL[k] || k })) },
     { key: 'laadpaal', label: 'Laadpaal (Alfen via Modbus)', how: 'Modbus TCP op de Alfen aan (installateur/E-Flux), dan Modbus-config in HA. Pas daarna stuurt het laadplan de paal echt.', items: [{ e: POWER.auto, t: 'Laadpaal vermogen' }] },
     { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, Home Connect (Siemens vaatwasser en kookplaat).', items: [
@@ -168,6 +223,8 @@ export function sourceGroups() {
     { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: APPLIANCES.map((a) => ({ e: a.meter, t: a.name })) },
     { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
+    { key: 'herinneringen', label: 'Herinneringen (iPhone)', how: 'Stappen staan in Instellingen > Herinneringen.', items: [{ e: TAKEN, t: 'Takenlijst' }] },
+    { key: 'boodschappen', label: 'Boodschappen (iPhone)', how: 'Stappen staan in Huis > Recepten > iPhone instellen.', items: [{ e: BOODSCHAPPEN, t: 'Boodschappenlijst' }] },
     { key: 'regels', label: 'Slimme regels', how: 'Komen mee met het HA-pakket (packages/), na installatie aanwezig.', items: RULES.map((r) => ({ e: r.entity, t: r.t })) },
   ];
 }

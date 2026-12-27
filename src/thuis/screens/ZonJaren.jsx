@@ -1,6 +1,7 @@
 // Zon in jaren en maanden: alle jaren naast elkaar tot en met vandaag, en per maand
 // de opbrengst met de waarde in euro. Plus de waarschuwing als de opbrengst niet klopt.
 import { useState } from "react";
+import Uitklap from "./Uitklap.jsx";
 import { zonJaren, zonMaanden } from "../derive.js";
 import { kwh, euro } from "../format.js";
 
@@ -25,8 +26,7 @@ export function Jaren({ s }) {
   const wat = heel ? s.year : `${maand(s.today)} ${s.year}`;
   const kop = vol.length < 2 ? `${wat}: ${kwh(nu.wh, 0)} kWh tot nu` : plek === 1 ? `${wat} is de beste van ${vol.length} jaren` : plek === vol.length ? `${wat} is de laagste van ${vol.length} jaren` : `${wat} staat op plek ${plek} van ${vol.length} jaren`;
   return (
-    <div className="card zj">
-      <h2 className="h2b zj-kop">{kop}</h2>
+    <Uitklap titel="Naast eerdere jaren" sub={kop[0].toUpperCase() + kop.slice(1)}>
       <div className="seg" role="group" aria-label="Vergelijk" style={{ gridTemplateColumns: "1fr 1fr" }}>
         <button aria-pressed={!heel} onClick={() => setHeel(false)}>Deze maand</button>
         <button aria-pressed={heel} onClick={() => setHeel(true)}>Heel het jaar</button>
@@ -46,7 +46,7 @@ export function Jaren({ s }) {
           );
         })}
       </div>
-    </div>
+    </Uitklap>
   );
 }
 
@@ -55,10 +55,9 @@ export function Maanden({ s, tariffs }) {
   if (!r.length) return null;
   const max = Math.max(1, ...r.map((x) => x.wh));
   const eur = r.reduce((a, x) => a + (x.eur || 0), 0), met = r.filter((x) => x.eur != null).length;
-  const deels = r.some((x) => x.deels), na = r.some((x) => x.bovengrens);
+  const deels = r.some((x) => x.deels);
   return (
-    <div className="card zj">
-      <h2 className="h2b zj-kop">{met ? `≈ ${euro(eur, 0)} aan zonnestroom in ${met} ${met === 1 ? "maand" : "maanden"}` : "Opbrengst per maand"}</h2>
+    <Uitklap titel="Waarde per maand" sub={met ? `≈ ${euro(eur, 0)} aan zonnestroom in ${met} ${met === 1 ? "maand" : "maanden"}` : "kWh en euro"}>
       <div>
         {r.map((x) => (
           <div key={x.ym} className="zj-rij mnd">
@@ -70,10 +69,9 @@ export function Maanden({ s, tariffs }) {
         ))}
       </div>
       <p className="note">
-        {met ? "Elke kWh tegen je stroomtarief van die dag." : "Vul je stroomtarief in bij Instellingen, dan zie je hier ook euro's."}
+        {met ? "Geschat: 30% gebruik je direct zelf (dat bespaart inkoop), de rest lever je terug, na aftrek van terugleverkosten." : "Vul je stroomtarief in bij Instellingen, dan zie je hier ook euro's."}
         {deels && " * Niet elke dag van die maand heeft een tarief."}
-        {na && " Vanaf 2027 is dit het maximum, omdat salderen dan stopt."}
       </p>
-    </div>
+    </Uitklap>
   );
 }

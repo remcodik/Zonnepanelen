@@ -7,7 +7,7 @@ import { getJson, sendError, HttpError, nlDate, addDays } from '../enphase.js';
 import { isAuthed, loginRequired, wakeTokenValid } from '../auth.js';
 import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor, dayPlan, toMin, fromMin } from '../week.js';
 import { getRoute, travelFor } from '../route.js';
-import { nlTs } from './travel.js';
+import { nlTs } from '../nltime.js';
 import { WEEK_KEY } from './week.js';
 import { redis } from '../enphase.js';
 import { notify } from '../notify.js';

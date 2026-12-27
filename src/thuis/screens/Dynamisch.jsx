@@ -4,6 +4,7 @@ import { getJson } from "../api.js";
 import { compare } from "../dynamisch.js";
 import { euro, nf } from "../format.js";
 import { P, Icon } from "../icons.jsx";
+import Uitklap from "./Uitklap.jsx";
 
 const OPSLAG = [0.01, 0.02, 0.03];
 
@@ -56,24 +57,17 @@ export default function Dynamisch() {
   }, []);
   const c = useMemo(() => compare(data, { scenario, opslag }), [data, scenario, opslag]);
 
-  if (err) return <div className="banner err">Vast of dynamisch: {err}</div>;
-  if (!data) return <div className="card mute" style={{ fontSize: 13 }}>Vast of dynamisch wordt berekend…</div>;
-  if (!c) return <div className="banner">Nog geen maanden met verbruik en prijzen.</div>;
+  const leeg = err ? `Lukt nu niet: ${err}` : !data ? "Wordt berekend…" : !c ? "Nog geen maanden met verbruik en prijzen" : null;
+  if (leeg) return <Uitklap titel="Vast of dynamisch contract" sub={leeg}><p className="note">Hier vergelijkt de app wat je met uurprijzen had betaald.</p></Uitklap>;
 
   const cheaper = c.diff != null && c.diff < 0;
   const big = c.diff == null ? null : Math.abs(c.diff);
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <Uitklap titel="Vast of dynamisch contract" sub={big == null ? "Tarief ontbreekt" : `Dynamisch was ${euro(big, 0)} ${cheaper ? "goedkoper" : "duurder"}${data.source !== "ha" ? " · geschat verbruik" : ""}`}>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span className="mute" style={{ fontSize: 13 }}>Vast of dynamisch? · {c.first} t/m {c.last}{c.partialLast ? " (lopende maand t/m nu)" : ""}</span>
-        {c.diff == null ? (
-          <h2 className="h2b" style={{ lineHeight: 1.3 }}>Vul je stroomtarief in bij Instellingen om te vergelijken.</h2>
-        ) : (
-          <span style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.25 }}>
-            Dynamisch was <span style={{ color: cheaper ? "var(--good)" : "var(--bad)" }}><span className="num">{euro(big, 0)}</span> {cheaper ? "goedkoper" : "duurder"}</span>
-          </span>
-        )}
-        <span className="mute" style={{ fontSize: 12 }}>
+        <span className="mute" style={{ fontSize: 14 }}>{c.first} t/m {c.last}{c.partialLast ? " (lopende maand t/m nu)" : ""}</span>
+        {c.diff == null && <p className="note">{scenario === "zonder" ? "Vul bij Instellingen je stroomtarief en teruglevertarief vanaf 1 januari 2027 in om te vergelijken." : "Vul je stroomtarief in bij Instellingen om te vergelijken."}</p>}
+        <span className="mute" style={{ fontSize: 14 }}>
           Vast {euro(c.fixed, 0)} · dynamisch {euro(c.dyn, 0)} · {nf(c.imp, 0)} kWh afgenomen, {nf(c.exp, 0)} kWh teruggeleverd
         </span>
       </div>
@@ -103,18 +97,18 @@ export default function Dynamisch() {
         </div>
       </div>
 
-      <p className="note">
+      <details className="va-uitleg"><summary>Hoe is dit berekend?</summary><p className="note">
         {scenario === "zonder"
-          ? <>Zelfde verbruik en uurprijzen, maar zonder saldering en met belasting 2027 ({euro(data.eb2027, 4)}/kWh). Vast rekent met je tarief per 1 januari 2027{data.tariff2027?.terug != null ? ` (terug ${euro(data.tariff2027.terug, 2)})` : ""}. Teruglevering levert bij dynamisch de uurprijs op.</>
+          ? <>Zelfde verbruik en uurprijzen, maar zonder saldering en met belasting 2027 ({euro(data.eb2027, 4)}/kWh). Vast rekent met je tarief per 1 januari 2027{data.tariff2027?.terug != null ? ` (terug ${euro(data.tariff2027.terug, 3)}${data.tariff2027.kost ? ` min ${euro(data.tariff2027.kost, 3)} terugleverkosten` : ""})` : ""}. Teruglevering levert bij dynamisch de uurprijs op.</>
           : <>Met saldering zoals nu: teruglevering wordt weggestreept tegen afname{c.surplus > 0 ? `; het overschot (${nf(c.surplus, 0)} kWh) krijgt alleen de terugleververgoeding` : ""}.</>}{" "}
-        Dynamisch = EPEX-uurprijs + btw + {nf(opslag * 100, 0)} ct opslag + energiebelasting. Alleen kosten per kWh: vaste kosten en netbeheer zijn bij beide gelijk. De laadvergoeding van je werkgever (per kWh) verandert niet.
-      </p>
+        Dynamisch = EPEX-uurprijs + btw + {nf(opslag * 100, 0)} ct opslag + energiebelasting. Eventuele terugleverkosten bij een dynamisch contract zijn niet meegerekend. Alleen kosten per kWh: vaste kosten en netbeheer zijn bij beide gelijk. De laadvergoeding van je werkgever (per kWh) verandert niet.
+      </p></details>
       {data.source !== "ha" && (
         <div className="banner">
           <Icon d={P.info} size={16} style={{ flex: "none" }} />
           {data.warning || "Voorbeeldverbruik: geschat huisprofiel + je echte zonopbrengst + laadsessies. Echt zodra Home Assistant de HomeWizard-meter doorgeeft."} Prijzen en tarieven zijn echt.
         </div>
       )}
-    </div>
+    </Uitklap>
   );
 }

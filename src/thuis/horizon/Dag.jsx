@@ -3,12 +3,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../api.js";
 import { solar, expectation } from "../derive.js";
-import { tariffFor } from "../../calc.js";
+import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
 import { komende, wanneer } from "../agenda.js";
-import { buildDay, verdeling, zin, dichtbij, hm, kw, clamp } from "./model.js";
+import Herinneringen from "./Herinneringen.jsx";
+import NuAan from "./NuAan.jsx";
+import { useKlok, WekkerStand } from "../klok.jsx";
+import { bijTerugkomst } from "../terug.js";
+import { buildDay, verdeling, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
 import { lucht, inkt, rgb, scherp } from "./kleur.js";
 
@@ -24,8 +28,8 @@ function useLog(live) {
     const load = () => document.visibilityState === "visible" && getJson("/api/thuis/dag").then(setLog).catch(() => {});
     load();
     const t = setInterval(load, 5 * 60000);
-    document.addEventListener("visibilitychange", load);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", load); };
+    const klaar = bijTerugkomst(load);
+    return () => { clearInterval(t); klaar(); };
   }, [live]);
   return log;
 }
@@ -39,13 +43,15 @@ function Punt({ naam, w, extra, uit, onClick, rechts }) {
   );
 }
 
-export default function Dag({ d, ctx, now, go, knoppen, melding }) {
+export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
+  const klok = useKlok();
+  const ctx = useMemo(() => ({ ...plan, klok }), [plan, klok]);
   const log = useLog(d.live);
   const [dag, setDag] = useState(0);
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
   const [intro, setIntro] = useState(null);
   const minuut = Math.floor(now / 30000);
-  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, d.agenda, ctx.plan, ctx.wk, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D = useMemo(() => buildDay(d, ctx, log, dag, now), [d.energy, d.forecast, d.history, d.summary, d.prices, d.rain, d.daily, d.agenda, ctx.plan, ctx.wk, klok, log, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = kies ?? intro ?? D.nu ?? 12;
   const f = D.at(t), v = verdeling(f);
   const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
@@ -149,14 +155,13 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
   const uitX = (e) => { const r = root.current.getBoundingClientRect(); zet(((e.clientX - r.left) / r.width) * 24); };
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
 
-  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
-  const afspraken = d.agenda?.items ? komende(d.agenda.items, now).slice(0, 3) : null;
-  const tarief = tariffFor(d.settings?.tariffs, nlDate(now));
+  const afspraken = d.agenda?.items ? komende(d.agenda.items, now).slice(0, 2) : null;
+  const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
-  const p = D.prijs?.[Math.floor(clamp(t, 0, 23.99))];
   const live = kies == null && dag === 0;
-  const zelf = f.pv > 0.02 ? Math.round(((v.zh + v.za) / f.pv) * 100) : null;
+  const moment = live || intro != null ? null : dichtbij(D.events, t, 0.25)?.zin; // alleen bij een ander moment: wat er dan gebeurt
   const pc = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}% zon` : "");
 
   return (
@@ -173,23 +178,33 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">
           <span className="hz-datum">{kies != null && dag === 0 ? SOORT[f.kind] : new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
-          {live || intro != null ? <span><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</span> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
-          {p != null && <button onClick={() => go("inzicht", "prijzen")}>Beursprijs {Math.round(p * 100)} cent</button>}
+          {live || intro != null ? <button className="hz-ververs" onClick={d.reload} aria-label={`${SOORT[f.kind]}, tik om te verversen`}>{d.loading ? "Verversen…" : <><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</>}</button> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
         </div>
-        <p>{zin(D, t, f)}</p>
+        <WekkerStand k={klok} go={go} className="hz-klok" />
+        {(live || intro != null) && <NuAan d={d} log={log} now={now} go={go} />}
       </div>
       <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
         onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => { const st = { ArrowRight: 0.25, ArrowLeft: -0.25 }[e.key]; if (st) { e.preventDefault(); setKies(clamp(t + st, 0, 23.99)); } if (e.key === "Escape") naarDag(0); }}>
-        {(pakt || tip) && <span className="hz-tip" role="status">{pakt ? "Sleep naar links of rechts" : "Houd even vast om te slepen"}</span>}
+        {(moment || pakt || tip) && <span className="hz-tip" role="status">{moment || (pakt ? "Sleep naar links of rechts" : "Houd even vast om te slepen")}</span>}
       </div>
 
       <div className="hz-onder">
+        <div className="hz-dagvak">
+          {d.agenda && (
+            <button className="hz-agenda" onClick={() => go("nu", "agenda")} aria-label="Agenda, tik voor alle afspraken">
+              {afspraken?.map((x) => <span key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i><b>{x.title}</b></span>)}
+              {!afspraken?.length && <span className="leeg"><i>Agenda</i><b>{d.agenda.none ? "nog koppelen" : d.agenda.error ? "niet bereikbaar" : "geen afspraken"}</b></span>}
+              {(d.agenda.stale || d.agenda.warning) && <small>Agenda niet bijgewerkt</small>}
+            </button>
+          )}
+          <Herinneringen d={d} now={now} go={go} />
+        </div>
         <div className="hz-kort">
           <button onClick={() => go("nu", "alles")}>
             <span>Dak vandaag</span>
             <b>{dagKwh != null ? `${nf(dagKwh, 1)} kWh` : "geen meting"}{ex?.today != null && <i> van {nf(ex.today, ex.today < 10 ? 1 : 0)} verwacht</i>}</b>
-            <em>{[dagKwh != null && tarief?.stroom != null && `${euro(dagKwh * tarief.stroom)} waard`, zelf != null ? `${zelf}% zelf` : ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
+            <em>{[dagKwh != null && zonPrijs != null && `≈ ${euro(dagKwh * zonPrijs)}`, ex?.tomorrow != null && `morgen ${nf(ex.tomorrow, ex.tomorrow < 10 ? 1 : 0)} kWh`].filter(Boolean).join(", ")}</em>
           </button>
           <button onClick={() => (straks[0]?.go ? go(...straks[0].go) : go("nu", "alles"))} className="hz-hierna">
             <span>Hierna</span>
@@ -197,13 +212,6 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
             {!straks.length && <b>Niets gepland</b>}
           </button>
         </div>
-        {d.agenda && (
-          <button className="hz-agenda" onClick={() => go("nu", "agenda")}>
-            <span>Agenda{d.agenda.stale || d.agenda.warning ? ", niet bijgewerkt" : ""}</span>
-            {afspraken?.map((x) => <b key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i> {x.title}</b>)}
-            {!afspraken?.length && <b>{d.agenda.none ? "Koppel je Google Agenda" : d.agenda.error ? "Agenda niet bereikbaar" : "Geen afspraken"}</b>}
-          </button>
-        )}
         <div className="hz-flow" ref={flow}>
           <div className="hz-kol">
             <Punt naam="Zon" w={kw(f.pv)} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
@@ -212,7 +220,7 @@ export default function Dag({ d, ctx, now, go, knoppen, melding }) {
           <div className="hz-lint" />
           <div className="hz-kol">
             <Punt rechts naam="Huis" w={kw(f.hu)} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={`Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam={d.live && !d.car.live ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : dag === 0 && D.autoPlek === "weg" ? "is weg" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
             <Punt rechts naam="Terug naar net" w={kw(v.zn)} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>

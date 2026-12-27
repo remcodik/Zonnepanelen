@@ -100,7 +100,7 @@ function Euro({ data }) {
         <div><span>Deze maand</span><b className="num">{eur(e.month)}</b></div>
         <div><span>Dit jaar</span><b className="num">{eur(e.year)}</b></div>
       </div>
-      <div className="wg-foot">{e.tariff != null ? `tegen €${nf(e.tariff, 2)}/kWh · ${nf(e.kwh_year)} kWh dit jaar` : "Vul je stroomtarief in bij Instellingen"}</div>
+      <div className="wg-foot">{e.tariff != null ? `≈ €${nf(e.tariff, 2)}/kWh · ${nf(e.kwh_year)} kWh dit jaar` : "Vul je stroomtarief in bij Instellingen"}</div>
     </>
   );
 }
