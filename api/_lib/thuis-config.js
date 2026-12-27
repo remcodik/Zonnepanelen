@@ -6,7 +6,7 @@
 //
 // Namen van lampen komen uit /plattegrond/lampen.json (Hue-namen).
 // Sensoren volgen packages/bronnen.yaml (vaste namen zon/net/huis).
-// Apparaten (Skoda, Roomba, TV, vaatwasser, iPad) zijn [Gok]: standaardnamen
+// Apparaten (Skoda, Roomba, TV, vaatwasser) zijn [Gok]: standaardnamen
 // van de integraties, pas aan zodra ze in HA staan.
 
 export const POWER = {
@@ -96,7 +96,6 @@ export const DEVICES = {
   roomba: { vacuum: 'vacuum.roomba', maxPerWeek: 3 },
   tv: { player: 'media_player.samsung_tv' },
   vaat: { state: 'sensor.vaatwasser_operation_state', remote: 'binary_sensor.vaatwasser_remote_start', program: 'select.vaatwasser_selected_program', start: 'script.vaatwasser_start' }, // Siemens via Home Connect; script uit packages/vaatwasser.yaml
-  ipad: { battery: 'sensor.ipad_battery_level' },
   // Ring-deurbel zonder abonnement. HA maakt bij elke druk op de bel een foto in
   // /media/deurbel (packages/deurbel.yaml); de Folder-integratie houdt de lijst bij.
   // Namen [Gok]: standaard Ring-integratie met een bel die "Voordeur" heet.
@@ -194,7 +193,7 @@ export function allEntities() {
   const out = new Set([...Object.values(POWER), ...Object.values(METER)]);
   for (const l of LAMPS) l.entities.forEach((e) => out.add(e));
   out.add(DEVICES.presence);
-  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'ipad', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
+  for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
   for (const r of RULES) out.add(r.entity);
   Object.values(DAILY).forEach((e) => out.add(e));
@@ -215,9 +214,9 @@ export function sourceGroups() {
       ...LAMPS.flatMap((l) => l.entities.map((e, i) => ({ e, t: l.entities.length > 1 ? `${l.name} ${i + 1}` : l.name })))] },
     { key: 'skoda', label: 'Škoda', how: 'In HA: integratie "Škoda" (HA 2026.11+), API-sleutel uit MyŠkoda > Profiel > Smart Home + VIN.', items: Object.entries(DEVICES.skoda).map(([k, e]) => ({ e, t: SKODA_NL[k] || k })) },
     { key: 'laadpaal', label: 'Laadpaal (Alfen via Modbus)', how: 'Modbus TCP op de Alfen aan (installateur/E-Flux), dan Modbus-config in HA. Pas daarna stuurt het laadplan de paal echt.', items: [{ e: POWER.auto, t: 'Laadpaal vermogen' }] },
-    { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone/iPad (aanwezigheid, accu), iRobot, Samsung Smart TV, Home Connect (Siemens vaatwasser en kookplaat).', items: [
+    { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone (aanwezigheid), iRobot, Samsung Smart TV, Home Connect (Siemens vaatwasser en kookplaat).', items: [
       { e: DEVICES.presence, t: 'Aanwezigheid' }, { e: DEVICES.roomba.vacuum, t: 'Roomba' }, { e: DEVICES.tv.player, t: 'Samsung TV' },
-      { e: DEVICES.vaat.state, t: 'Vaatwasser status' }, { e: DEVICES.vaat.remote, t: 'Vaatwasser op afstand' }, { e: DEVICES.vaat.program, t: 'Vaatwasser programma' }, { e: DEVICES.vaat.start, t: 'Vaatwasser start-script' }, { e: DEVICES.ipad.battery, t: 'iPad accu' }] },
+      { e: DEVICES.vaat.state, t: 'Vaatwasser status' }, { e: DEVICES.vaat.remote, t: 'Vaatwasser op afstand' }, { e: DEVICES.vaat.program, t: 'Vaatwasser programma' }, { e: DEVICES.vaat.start, t: 'Vaatwasser start-script' }] },
     { key: 'deurbel', label: 'Ring-deurbel (foto bij aanbellen)', how: 'In HA: Ring-integratie, Folder-integratie op /media/deurbel en packages/deurbel.yaml uit het HA-pakket.', items: [
       { e: DEVICES.deurbel.ding, t: 'Bel ingedrukt' }, { e: DEVICES.deurbel.camera, t: 'Camera' }, { e: DEVICES.deurbel.fotos, t: 'Fotomap' }] },
     { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: APPLIANCES.map((a) => ({ e: a.meter, t: a.name })) },
