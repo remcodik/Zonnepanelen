@@ -343,10 +343,15 @@
 .hz-her em.laat{color:#FFC75A}
 .her-paneel{bottom:100%;padding:6px 14px}
 .her-paneel{--ink:#fff;--mute:#B4BDDC;--line:#28315C;--grid:#9FB0FF}
-.her-paneel .tk{max-height:min(46dvh,420px);overflow-y:auto;overscroll-behavior:contain}
+.her-paneel .tk{max-height:min(38dvh,420px);overflow-y:auto;overscroll-behavior:contain}
 .her-rest{min-height:44px;border:0;background:none;padding:0;color:#9FB0FF;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.tk{list-style:none;margin:0;padding:0}
-.tk li{display:flex;align-items:center;gap:10px}
+.tk ul{list-style:none;margin:0;padding:0}
+.tk h4{margin:0;padding:6px 0 2px;font-size:14px;line-height:20px;font-weight:600;color:var(--mute)}.tk section+section h4{padding-top:16px}
+.tk li{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}
+.tk details{flex:0 0 100%;box-sizing:border-box;padding-left:36px;margin-top:-6px}
+.tk summary{min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--grid);cursor:pointer;list-style:none}
+.tk summary::-webkit-details-marker{display:none}.tk summary::after{content:"▾";margin-left:6px;font-size:12px}.tk details[open] summary::after{content:"▴"}
+.tk details p{margin:0;padding:0 0 12px;font-size:15px;line-height:21px;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 .tk li+li{border-top:1px solid var(--line)}
 .tk-taak{flex:1;min-width:0;min-height:52px;padding:8px 0;border:0;background:none;color:var(--ink);font:inherit;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer}
 .tk-taak i{flex:none;width:24px;height:24px;border-radius:12px;border:2px solid #5C6BB0;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700}

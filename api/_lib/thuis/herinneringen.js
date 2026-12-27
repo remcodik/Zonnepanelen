@@ -36,7 +36,7 @@ export default async function herinneringen(req, res) {
     const keuze = getJson(DAG).catch(() => null); // zonder opslag gelden de standaardregels
     const r = await dienst('get_items', { entity_id: id, status: ['needs_action'] }, true);
     const items = (r?.service_response?.[id]?.items || []).slice(0, MAX)
-      .map((x) => ({ uid: String(x.uid), titel: String(x.summary || '').slice(0, 200), due: x.due || null, notitie: x.description ? String(x.description).slice(0, 300) : null }));
+      .map((x) => ({ uid: String(x.uid), titel: String(x.summary || '').slice(0, 200), due: x.due || null, notitie: x.description ? String(x.description).slice(0, 1000) : null }));
     return res.status(200).json({ items, dag: (await keuze) || {} });
   } catch (err) {
     return sendError(res, err);

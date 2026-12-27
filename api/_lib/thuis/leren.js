@@ -14,7 +14,7 @@ import { POWER } from '../thuis-config.js';
 import { getMap, toActual } from '../entitymap.js';
 
 const DAYS = 14, PRE_MS = 10 * 60000, KEY = 'verbruik:leren:v1', TTL = 6 * 3600;
-const ON_RE = /(run|running|on|playing|cleaning|actief|active)$/i;
+const ON_RE = /^(run|running|on|playing|cleaning|actief|active)$/i; // hele woord: "inactive" is uit;
 const isOn = (st) => ON_RE.test(String(st).split('.').pop());
 
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
