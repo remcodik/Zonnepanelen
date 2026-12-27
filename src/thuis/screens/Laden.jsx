@@ -9,18 +9,17 @@ import Opbrengst from "./Opbrengst.jsx";
 import Wekker from "./Wekker.jsx";
 import Uitklap from "./Uitklap.jsx";
 
-// Alles onder de accubalk (horizon/Accu.jsx): laadplan, werkweek, wekker, wat laden oplevert en laadsessies. Beide delen ctx.
+// Auto > Werkweek en wekker (#laden/week). De vaste werkdagen en marges staan bij Instellingen, via "Rooster".
+export function Week({ d, go, ipad }) {
+  if (ipad) return <div className="two"><div className="col"><WorkWeek d={d} go={go} /></div><div className="col"><Wekker d={d} go={go} /></div></div>;
+  return <><WorkWeek d={d} go={go} /><Wekker d={d} go={go} /></>;
+}
+
+// Alles onder de accubalk (horizon/Accu.jsx): laadplan, wat laden oplevert en laadsessies. Beide delen ctx.
 export default function Laden({ d, ipad, go, ctx }) {
   const [data, setData] = useState(null);
   useEffect(() => { getJson("/api/thuis/sessions").then(setData).catch(() => setData({ sessions: [] })); }, []);
   const list = useMemo(() => enrich(data?.sessions || [], d.settings?.tariffs), [data, d.settings]);
-  // Onderaan ingeklapt, zoals op elke tab: werkweek en wekker, en wat laden oplevert.
-  const week = (
-    <Uitklap titel="Werkweek en wekker" sub="Vertrek per dag, vrij, vakantie, wekker">
-      <WorkWeek d={d} go={go} />
-      <Wekker d={d} go={go} />
-    </Uitklap>
-  );
   const extra = (
     <>
       <Uitklap titel="Wat laden oplevert" sub="Laadpaal, vergoeding en terugleveren">
@@ -38,13 +37,12 @@ export default function Laden({ d, ipad, go, ctx }) {
     return (
       <div className="two">
         <div className="col"><PlanCard d={d} ctx={ctx} /></div>
-        <div className="col">{week}{extra}</div>
+        <div className="col">{extra}</div>
       </div>
     );
   return (
     <>
       <PlanCard d={d} ctx={ctx} />
-      {week}
       {extra}
     </>
   );

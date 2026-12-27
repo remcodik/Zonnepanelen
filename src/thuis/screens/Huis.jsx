@@ -1,25 +1,27 @@
-// Huis, per onderdeel: Knoppen (per apparaat en eigen knoppen) en Meer (wie er thuis is, deurbel, regels, iPhone en wat nog
-// niet werkt). Meten en Recepten zijn eigen schermen; de rij met onderdelen staat in Horizon.jsx.
+// Huis, per onderdeel: Knoppen, Apparaten (met Meten) en Rond het huis (afval, wie er thuis is, deurbel). Recepten is een
+// eigen scherm; de rij met onderdelen staat in Horizon.jsx. Slimme regels en uitleg staan bij Instellingen.
 import { useState } from "react";
+import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
-import Uitklap from "./Uitklap.jsx";
-import { EigenKnoppen, IphoneUitleg, useAlles } from "./Acties.jsx";
+import { BeurtRij } from "./Beurten.jsx";
+import { EigenKnoppen, useAlles } from "./Acties.jsx";
 import { useRoomba } from "../roomba.js";
 
 export default function Huis({ d, ctx, auth, go, sub, deel }) {
   const { all } = useAlles(d, ctx);
   useRoomba(d.live);
-  if (deel === "knoppen") return <><Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} /><EigenKnoppen all={all} go={go} /></>;
+  if (deel === "knoppen") return <EigenKnoppen all={all} go={go} />;
+  if (deel === "apparaten") return <><Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} /><BeurtRij d={d} go={go} /></>;
   const live = d.live;
   // person.* in HA: "home", "not_home", een zone-naam, of unknown/unavailable als de HA-app niets doorgeeft.
   const pr = d.devices.presence;
   const home = pr === "home";
   const onbekend = !pr || ["unknown", "unavailable"].includes(pr);
   const waar = home ? "Remco is thuis" : onbekend ? "Onbekend of je thuis bent" : pr === "not_home" ? "Remco is weg" : `Remco is bij ${pr}`;
-  const actief = d.rules.filter((r) => r.on && r.known).length;
 
   return (
     <>
+      <Afval d={d} />
       <div className="hs-thuis">
         <i style={{ background: home ? "var(--good)" : onbekend ? "transparent" : "var(--bar)" }} className={onbekend ? "leeg" : ""} />
         <span>{waar}{live ? "" : <small> · voorbeeld</small>}</span>
@@ -27,26 +29,6 @@ export default function Huis({ d, ctx, auth, go, sub, deel }) {
       </div>
       {live && onbekend && <p className="note">De HA-app op je iPhone geeft geen locatie door. Log in de HA-app in op de Pi en zet Locatie op Altijd.</p>}
       {d.doorbell && <Deurbel d={d} />}
-      <Uitklap titel="Slimme regels" sub={`${actief} ${actief === 1 ? "staat" : "staan"} aan${live ? "" : " · voorbeeld"}`} id="hs-regels" open={sub === "regels"}>
-        {d.rules.map((r) => (
-          <div key={r.id} className="row" style={{ opacity: r.known ? 1 : 0.5 }}>
-            <span style={{ width: 10, height: 10, borderRadius: 5, flex: "none", background: r.c }} />
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-              <span style={{ fontSize: 15, fontWeight: 500 }}>{r.t}</span>
-              <span className="mute" style={{ fontSize: 13, lineHeight: 1.35 }}>{r.s}{r.known ? "" : " · nog niet in Home Assistant"}</span>
-            </div>
-            <button className="switch sm" aria-label={r.t} aria-pressed={r.on && r.known} onClick={() => d.toggleRule(r)}>
-              <span />
-            </button>
-          </div>
-        ))}
-      </Uitklap>
-      <IphoneUitleg />
-      {!d.doorbell && (
-        <Uitklap titel="Nog niet gekoppeld" sub="Ring-deurbel">
-          <p className="note">Wacht op de Ring in Home Assistant. Daarna komt hier bij elke druk op de bel een foto, zonder abonnement, 30 dagen bewaard.</p>
-        </Uitklap>
-      )}
       {auth?.required ? null : <p className="note" style={{ padding: "12px 0" }}>Inloggen staat nog uit. Zodra APP_PASSWORD in Vercel staat, vraagt de app om je wachtwoord en kan hij lampen en de auto bedienen.</p>}
     </>
   );

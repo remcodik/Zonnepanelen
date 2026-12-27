@@ -115,13 +115,13 @@ const opScherm = (kn, all, t) => kn.schermen[t].map((id) => all.find((a) => a.id
 
 // Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig knoppen ›", daaronder 4 tegels.
 // Heeft het scherm meer knoppen, dan klapt "Meer knoppen" de rest uit (zelfde tegels).
-export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen" }) {
+export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen", alles = false }) {
   useRoomba(d.live);
   const { kn, all } = useAlles(d, ctx);
   const [open, setOpen] = useState(false);
   const list = opScherm(kn, all, scherm);
-  const extra = list.slice(ZICHTBAAR);
-  const zicht = open ? list : list.slice(0, ZICHTBAAR);
+  const extra = alles ? [] : list.slice(ZICHTBAAR); // alles = meteen alle knoppen (Huis > Knoppen)
+  const zicht = open || alles ? list : list.slice(0, ZICHTBAAR);
   return (
     <section className="kr" aria-label={`${titel} op ${NAAM[scherm]}`}>
       <div className="hz-sh"><h2>{titel}</h2><button className="act-link" onClick={() => go("acties", `indelen-${scherm}`)}>Wijzig knoppen ›</button></div>

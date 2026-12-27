@@ -2,14 +2,12 @@
 // Tik op de tekst = de hele lijst klapt uit over het scherm, want Dag scrolt niet.
 // Niets voor Dag of nog niet gekoppeld: geen regel. Alle taken staan bij de agenda (#nu/agenda).
 import { useEffect, useRef, useState } from "react";
-import { useHerinneringen, wanneer } from "../herinneringen.js";
+import { wanneer } from "../herinneringen.js";
 import { TaakLijst } from "../screens/Taken.jsx";
 
 const TERUG = 5000; // zo lang blijft een afgevinkte taak staan om hem terug te zetten
 
-export default function Herinneringen({ d, now, go }) {
-  const [open, setOpen] = useState(false);
-  const h = useHerinneringen(d, open);
+export default function Herinneringen({ h, open, setOpen, now, go }) {
   const [bij, setBij] = useState([]); // wat er stond bij het openklappen: weghalen van Dag laat de regel nog even staan
   const [net, setNet] = useState(null); // net afgevinkt op de regel zelf
   const el = useRef();
@@ -25,7 +23,7 @@ export default function Herinneringen({ d, now, go }) {
     document.addEventListener("pointerdown", buiten);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", buiten); document.removeEventListener("keydown", esc); };
-  }, [open]);
+  }, [open, setOpen]);
 
   const dag = h.openstaand.filter(h.opDag), n = dag.length;
   if (!h.er || (!open && !n && !net && !(h.fout && !h.geladen))) return null;

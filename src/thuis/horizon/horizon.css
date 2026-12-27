@@ -54,7 +54,7 @@
 .hz-main .stack>.ag-kop+.card{border-top:0;padding-top:6px!important}
 .hz-agenda b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hz-agenda i{flex:none;font-style:normal;font-weight:700;font-feature-settings:"tnum";color:#FFC75A}
-.hz-agenda .leeg i{color:#B4BDDC;font-weight:500}
+.hz-agenda .leeg b{color:#B4BDDC;font-weight:500}
 .hz-agenda small{display:block;font-size:13px;line-height:18px;color:#B4BDDC}
 .hz-agenda+.hz-her{border-top:1px solid #33407A}
 .hz-hierna b i{font-feature-settings:"tnum";color:#FFC75A;font-weight:600}

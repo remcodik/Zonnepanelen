@@ -7,8 +7,7 @@ import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
-import { opDag, wanneer } from "../agenda.js";
-import Herinneringen from "./Herinneringen.jsx";
+import Dagvak from "./Dagvak.jsx";
 import NuAan from "./NuAan.jsx";
 import { useKlok, WekkerStand } from "../klok.jsx";
 import { bijTerugkomst } from "../terug.js";
@@ -157,7 +156,6 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
 
   const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, ctx.week, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
-  const afspraken = d.agenda?.items ? opDag(d.agenda.items, now, 2) : null;
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const live = kies == null && dag === 0;
@@ -190,16 +188,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
       </div>
 
       <div className="hz-onder">
-        <div className="hz-dagvak">
-          {d.agenda && (
-            <button className="hz-agenda" onClick={() => go("nu", "agenda")} aria-label="Agenda, tik voor alle afspraken en taken">
-              {afspraken?.map((x) => <span key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i><b>{x.title}</b></span>)}
-              {!afspraken?.length && <span className="leeg"><i>Agenda</i><b>{d.agenda.none ? "nog koppelen" : d.agenda.error ? "niet bereikbaar" : "geen afspraken"}</b></span>}
-              {(d.agenda.stale || d.agenda.warning) && <small>Agenda niet bijgewerkt</small>}
-            </button>
-          )}
-          <Herinneringen d={d} now={now} go={go} />
-        </div>
+        <Dagvak d={d} now={now} go={go} />
         <div className="hz-kort">
           <button onClick={() => go("nu", "alles")}>
             <span>Dak vandaag</span>
