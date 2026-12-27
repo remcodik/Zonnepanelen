@@ -8,7 +8,7 @@ import { nlMidnightUtc } from './nltime.js';
 
 const CACHE = 'agenda:v1';
 const HIDDEN = 'agenda:verborgen';
-const MAX_AGE = 10 * 60000;
+const MAX_AGE = 2 * 60000; // kort, zodat een nieuwe afspraak er snel staat
 export const DAGEN = 14;
 const MAX_STAPPEN = 50000; // rem op een kapotte herhaling
 

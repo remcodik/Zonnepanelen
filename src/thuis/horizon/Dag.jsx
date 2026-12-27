@@ -7,7 +7,7 @@ import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
-import { komende, wanneer } from "../agenda.js";
+import { opDag, wanneer } from "../agenda.js";
 import Herinneringen from "./Herinneringen.jsx";
 import NuAan from "./NuAan.jsx";
 import { useKlok, WekkerStand } from "../klok.jsx";
@@ -157,7 +157,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
 
   const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, ctx.week, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
   const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
-  const afspraken = d.agenda?.items ? komende(d.agenda.items, now).slice(0, 2) : null;
+  const afspraken = d.agenda?.items ? opDag(d.agenda.items, now, 2) : null;
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const live = kies == null && dag === 0;

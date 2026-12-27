@@ -1,7 +1,7 @@
 // Sobere "Vandaag"-kaart: regen (echt, Buienradar), afval, agenda + reistijd.
 import { nf } from "../format.js";
 import { rainSummary } from "../rain.js";
-import { komende, wanneer } from "../agenda.js";
+import { opDag, wanneer } from "../agenda.js";
 
 function leaveAt(start, min) {
   const m = /^(\d{1,2}):(\d{2})/.exec(start?.includes("T") ? start.split("T")[1] : start || "");
@@ -30,7 +30,7 @@ function Row({ k, v, demo, children }) {
 export default function Vandaag({ d, go }) {
   const r = rainSummary(d.rain);
   const { agenda, reistijd, afval } = d.daily;
-  const lijst = d.agenda?.items ? komende(d.agenda.items, Date.now()).slice(0, 4) : null;
+  const lijst = d.agenda?.items ? opDag(d.agenda.items, Date.now(), 4) : null;
   const leave = leaveAt(agenda.start, reistijd.min);
   return (
     <div className="card" style={{ padding: "6px 20px" }}>
