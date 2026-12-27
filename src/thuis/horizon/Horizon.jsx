@@ -1,5 +1,5 @@
 // Schil van de Thuis-app: kop, menu en welk scherm er staat. Adressen: #nu, #lampen, #laden, …
-//   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = knoppen, taken, meten, recepten en meer · tandwiel = instellingen
+//   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = knoppen, meten, recepten en meer · tandwiel = instellingen
 import { useEffect, useRef } from "react";
 import "./horizon.css";
 import { Icon, P } from "../icons.jsx";
@@ -11,7 +11,9 @@ import NuKort, { flowNote } from "../screens/NuKort.jsx";
 import Vandaag from "../screens/Vandaag.jsx";
 import { zonMelding } from "../screens/ZonJaren.jsx";
 import { BronRegel } from "../screens/Bronnen.jsx";
+import Afval from "../screens/Afval.jsx";
 import Agenda from "../screens/Agenda.jsx";
+import Taken from "../screens/Taken.jsx";
 import { Indelen, KnopRij } from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
 import Laden from "../screens/Laden.jsx";
@@ -30,8 +32,8 @@ import Vergelijk from "./Vergelijk.jsx";
 const TABS = [["nu", "Dag"], ["lampen", "Licht"], ["laden", "Auto"], ["inzicht", "Inzicht"], ["huis", "Huis"]];
 const INZICHT = [["zuinig", "Verbruik"], ["zon", "Zon"], ["prijzen", "Prijzen"], ["verbanden", "Verbanden"]];
 // Onderdelen van Huis, met hun adres. Alles wat geen eigen onderdeel is (#huis/tv, #huis/vaat, …) hoort bij Knoppen.
-const HUIS = [["knoppen", "Knoppen", ["huis"]], ["taken", "Taken", ["huis", "taken"]], ["beurten", "Meten", ["huis", "beurten"]], ["recepten", "Recepten", ["recepten"]], ["meer", "Meer", ["huis", "meer"]]];
-const huisDeel = (sub) => (sub === "regels" ? "meer" : ["taken", "beurten", "meer"].includes(sub) ? sub : "knoppen");
+const HUIS = [["knoppen", "Knoppen", ["huis"]], ["beurten", "Meten", ["huis", "beurten"]], ["recepten", "Recepten", ["recepten"]], ["meer", "Meer", ["huis", "meer"]]];
+const huisDeel = (sub) => (sub === "regels" ? "meer" : ["beurten", "meer"].includes(sub) ? sub : "knoppen");
 function HuisDelen({ deel, go }) {
   const { nieuw } = useRecepten();
   return (
@@ -107,7 +109,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
 
   const receptLijst = scherm === "recepten" && receptNaam(route.sub) === "Recepten";
   const deel = receptLijst ? "recepten" : scherm === "huis" ? huisDeel(route.sub) : null;
-  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", recepten: receptLijst ? "Huis" : receptNaam(route.sub), acties: "Knoppen" }[scherm];
+  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda en taken" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: "Huis", recepten: receptLijst ? "Huis" : receptNaam(route.sub), acties: "Knoppen" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
   const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden") : scherm === "recepten" && !receptLijst ? naar("recepten") : null;
@@ -130,7 +132,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         {scherm === "inzicht" && route.sub === "zon" && zonFout && <div className="banner err">{zonFout}</div>}
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
-          {scherm === "nu" && (route.sub === "agenda" ? <Agenda d={d} now={now} /> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
+          {scherm === "nu" && (route.sub === "agenda" ? <><Afval d={d} /><Taken d={d} go={go} /><Agenda d={d} now={now} /></> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
           {scherm === "acties" && <Indelen key={route.sub} d={d} ctx={ctx} go={go} scherm={route.sub.split("-")[1]} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ipad={ipad} go={go} ctx={ctx} /></>)}
@@ -138,7 +140,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {deel === "beurten" && <Beurten d={d} />}
           {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" />}
           {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
-          {["knoppen", "taken", "meer"].includes(deel) && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} deel={deel} />}
+          {["knoppen", "meer"].includes(deel) && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} deel={deel} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>
       </main>

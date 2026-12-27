@@ -49,6 +49,9 @@
 .hz-dagvak:empty{display:none}
 .hz-agenda{display:block;width:100%;border:0;background:none;color:#fff;padding:5px 0;text-align:left;font:inherit;cursor:pointer}
 .hz-agenda span{display:flex;align-items:baseline;gap:10px;font-size:17px;line-height:30px}
+.hz-agenda span:first-child::after{content:"›";flex:none;color:#B4BDDC}
+.hz-main .stack>.ag-kop{margin-top:20px}
+.hz-main .stack>.ag-kop+.card{border-top:0;padding-top:6px!important}
 .hz-agenda b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hz-agenda i{flex:none;font-style:normal;font-weight:700;font-feature-settings:"tnum";color:#FFC75A}
 .hz-agenda .leeg i{color:#B4BDDC;font-weight:500}

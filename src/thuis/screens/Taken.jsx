@@ -1,5 +1,5 @@
 // Taken (iPhone-herinneringen): de lijst met afvinken en per taak een schakelaar "Dag". Gebruikt op Dag
-// (alleen de taken die daar horen) en op Huis (alles).
+// (alleen de taken die daar horen) en bij de agenda (alles).
 import { useState } from "react";
 import { useHerinneringen, wanneer } from "../herinneringen.js";
 

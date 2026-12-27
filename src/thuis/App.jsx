@@ -12,6 +12,7 @@ function parseHash() {
   // oude adressen huis/instellingen en huis/koppelen wijzen naar het nieuwe Instellingen
   if (screen === "huis" && sub === "instellingen") return { screen: "instellingen", sub: "menu" };
   if (screen === "huis" && sub === "koppelen") return { screen: "instellingen", sub: "koppelen" };
+  if (screen === "huis" && sub === "taken") return { screen: "nu", sub: "agenda" }; // taken staan bij de agenda
   // Sinds 27 dec staan alle knoppen op Huis; #acties is alleen nog Knoppen indelen.
   if (screen === "acties" && !sub?.startsWith("indelen")) return { screen: "huis", sub: sub || "zon" };
   if (screen && !SCHERMEN.includes(screen)) return { screen: "nu", sub: "zon" };

@@ -1,18 +1,15 @@
-// Huis, per onderdeel: Knoppen (per apparaat en eigen knoppen), Taken (met afval) en Meer (wie er thuis is, deurbel, regels,
-// iPhone en wat nog niet werkt). Meten en Recepten zijn eigen schermen; de rij met onderdelen staat in Horizon.jsx.
+// Huis, per onderdeel: Knoppen (per apparaat en eigen knoppen) en Meer (wie er thuis is, deurbel, regels, iPhone en wat nog
+// niet werkt). Meten en Recepten zijn eigen schermen; de rij met onderdelen staat in Horizon.jsx.
 import { useState } from "react";
-import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
 import Uitklap from "./Uitklap.jsx";
 import { EigenKnoppen, IphoneUitleg, useAlles } from "./Acties.jsx";
-import Taken from "./Taken.jsx";
 import { useRoomba } from "../roomba.js";
 
 export default function Huis({ d, ctx, auth, go, sub, deel }) {
   const { all } = useAlles(d, ctx);
   useRoomba(d.live);
   if (deel === "knoppen") return <><Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} /><EigenKnoppen all={all} go={go} /></>;
-  if (deel === "taken") return <><Afval d={d} /><Taken d={d} go={go} /></>;
   const live = d.live;
   // person.* in HA: "home", "not_home", een zone-naam, of unknown/unavailable als de HA-app niets doorgeeft.
   const pr = d.devices.presence;

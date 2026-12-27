@@ -1,4 +1,4 @@
-// Knoppen: elke tab (Dag, Licht, Auto, Huis) heeft bovenaan een rij knoppen met "Wijzig ›".
+// Knoppen: elke tab (Dag, Licht, Auto, Huis) heeft bovenaan een rij knoppen met "Wijzig knoppen ›".
 // Beheren gebeurt op één plek: Knoppen indelen (#acties/indelen-<scherm>).
 // Alles per apparaat staat op Huis (Apparaten.jsx).
 import { useState } from "react";
@@ -113,7 +113,7 @@ export const useAlles = (d, ctx) => {
 };
 const opScherm = (kn, all, t) => kn.schermen[t].map((id) => all.find((a) => a.id === id)).filter(Boolean);
 
-// Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig ›", daaronder 4 tegels.
+// Knoppenrij bovenaan een tab: kop "Knoppen", rechts "Wijzig knoppen ›", daaronder 4 tegels.
 // Heeft het scherm meer knoppen, dan klapt "Meer knoppen" de rest uit (zelfde tegels).
 export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen" }) {
   useRoomba(d.live);
@@ -124,7 +124,7 @@ export function KnopRij({ d, ctx, go, scherm, titel = "Knoppen" }) {
   const zicht = open ? list : list.slice(0, ZICHTBAAR);
   return (
     <section className="kr" aria-label={`${titel} op ${NAAM[scherm]}`}>
-      <div className="hz-sh"><h2>{titel}</h2><button className="act-link" onClick={() => go("acties", `indelen-${scherm}`)}>Wijzig ›</button></div>
+      <div className="hz-sh"><h2>{titel}</h2><button className="act-link" onClick={() => go("acties", `indelen-${scherm}`)}>Wijzig knoppen ›</button></div>
       <div className="act-grid">
         {zicht.map((a) => <Tegel key={a.id} a={a} />)}
         {!list.length && <button className="act-tile more" onClick={() => go("acties", `indelen-${scherm}`)}><span className="act-ic">+</span><span>Knop kiezen</span></button>}
@@ -146,7 +146,7 @@ export function VasteActies({ d, go, ctx }) {
     <div className="dag-knoppen">
       {open && (
         <div className="dag-meer" role="dialog" aria-label="Meer knoppen">
-          <div className="hz-sh"><h2>Meer knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-dag")}>Wijzig ›</button></div>
+          <div className="hz-sh"><h2>Meer knoppen</h2><button className="act-link" onClick={() => go("acties", "indelen-dag")}>Wijzig knoppen ›</button></div>
           <div className="act-grid">{extra.map((a) => <Tegel key={a.id} a={{ ...a, run: () => { setOpen(false); a.run(); } }} />)}</div>
         </div>
       )}

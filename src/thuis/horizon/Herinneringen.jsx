@@ -1,6 +1,6 @@
 // Eén regel op Dag met de eerste taak die daar hoort. Het rondje vinkt hem meteen af; nog een tik zet hem terug.
 // Tik op de tekst = de hele lijst klapt uit over het scherm, want Dag scrolt niet.
-// Niets voor Dag of nog niet gekoppeld: geen regel. Alle taken staan op Huis.
+// Niets voor Dag of nog niet gekoppeld: geen regel. Alle taken staan bij de agenda (#nu/agenda).
 import { useEffect, useRef, useState } from "react";
 import { useHerinneringen, wanneer } from "../herinneringen.js";
 import { TaakLijst } from "../screens/Taken.jsx";
@@ -44,7 +44,7 @@ export default function Herinneringen({ d, now, go }) {
           <TaakLijst h={h} taken={lijst} now={now} />
           {h.fout && <p>{h.fout}</p>}
           {!h.fout && !n && <p>Niets meer voor Dag.</p>}
-          {rest > 0 && <button className="her-rest" onClick={() => go("huis", "taken")}>Nog {rest} {rest === 1 ? "andere taak" : "andere taken"} op Huis ›</button>}
+          <button className="her-rest" onClick={() => go("nu", "agenda")}>{rest > 0 ? `Nog ${rest} ${rest === 1 ? "andere taak" : "andere taken"}, alles bekijken ›` : "Agenda en alle taken ›"}</button>
         </div>
       )}
       <div className="her-rij">

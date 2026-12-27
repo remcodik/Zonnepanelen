@@ -192,7 +192,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
       <div className="hz-onder">
         <div className="hz-dagvak">
           {d.agenda && (
-            <button className="hz-agenda" onClick={() => go("nu", "agenda")} aria-label="Agenda, tik voor alle afspraken">
+            <button className="hz-agenda" onClick={() => go("nu", "agenda")} aria-label="Agenda, tik voor alle afspraken en taken">
               {afspraken?.map((x) => <span key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i><b>{x.title}</b></span>)}
               {!afspraken?.length && <span className="leeg"><i>Agenda</i><b>{d.agenda.none ? "nog koppelen" : d.agenda.error ? "niet bereikbaar" : "geen afspraken"}</b></span>}
               {(d.agenda.stale || d.agenda.warning) && <small>Agenda niet bijgewerkt</small>}

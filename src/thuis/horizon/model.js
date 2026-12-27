@@ -169,8 +169,8 @@ function events(d, ctx, { date, offset, sun, laad }) {
   const thuis = ctx?.week ? homeWakeOn(ctx.week, date) : null;
   if (thuis && echt?.date !== date) add(uur(thuis), "Opstaan", "Opstaan, je werkt vandaag thuis.", ["instellingen", "werk"]);
   const a = d.daily?.afval;
-  if (a?.live && a.days === offset) add(7.5, `${a.what} opgehaald`, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["huis", "taken"]);
-  if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten zetten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["huis", "taken"]);
+  if (a?.live && a.days === offset) add(7.5, `${a.what} opgehaald`, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["nu", "agenda"]);
+  if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten zetten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["nu", "agenda"]);
   if (offset === 0) {
     const r = rainSummary(d.rain);
     if (r?.start) add(uur(r.start), "Regen", r.text, ["nu", "alles"]);
