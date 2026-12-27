@@ -120,8 +120,9 @@ Rechtstreeks via het geheime iCal-adres, alleen lezen, zonder Home Assistant of 
 1. Google Agenda op de laptop > tandwiel > Instellingen > je agenda > Agenda integreren > "Geheim adres in iCal-indeling".
 2. Vercel (Production): `AGENDA_ICAL_URL`. Meerdere agenda's: adressen met een spatie ertussen. Daarna opnieuw deployen.
 - Het adres is een geheim en komt nooit in een antwoord of foutmelding. Gelekt: in Google op "Resetten" klikken.
-- Zonder `APP_PASSWORD` geeft de route geen afspraken. Cache 10 minuten in Redis (`agenda:v1`).
+- Zonder `APP_PASSWORD` geeft de route geen afspraken. Cache 2 minuten in Redis (`agenda:v1`).
 - Herhalingen, uitzonderingen en tijdzones: `api/_lib/agenda.js` (bibliotheek `ical.js`). Afgewezen en geannuleerde afspraken vallen weg.
+- Een lopende meerdaagse afspraak (vakantie) staat op Dag als "t/m 4 jan", onder de komende afspraak. Hij wijkt alleen als er vandaag en morgen al twee afspraken zijn (`opDag`).
 - Dag toont de eerste twee (kleine of liggende iPhone: één), samen met de eerste taak in één vlak (`.hz-dagvak`); `#nu/agenda` toont twee weken. "Verberg" geldt per titel, op alle toestellen (Redis `agenda:verborgen`).
 
 ## Wekker (iPhone Opdrachten)
