@@ -6,7 +6,7 @@ import { Icon, P } from "../icons.jsx";
 import { addDays, nlDate, time } from "../format.js";
 import { nlTs } from "../../../api/_lib/nltime.js";
 import { MAX_DUUR } from "../../../api/_lib/beurten.js";
-import { APPARATEN, bewaar, duurVan, klaarNu, kortst, lopend, stapVan, useBeurten, verwijder } from "../beurten.js";
+import { APPARATEN, bewaar, duurVan, gezien, klaarNu, kortst, lopend, stapVan, useBeurten, verwijder } from "../beurten.js";
 import { nuAan } from "../aan.js";
 
 const NEGEER = "thuis:onbekend"; // "weet ik niet": pas weer vragen als het daarna opnieuw begint
@@ -62,19 +62,24 @@ export default function NuAan({ d, log, now, go }) {
   if (!lijst.length) return null;
   const gevraagd = () => { sessionStorage.setItem(NEGEER, String(now)); setWeg(now); setOpen(null); };
   const kies = (app) => {
-    const start = vraag.sinds, vast = app === "magnetron"; // zo kort dat er niets aan te passen is
-    const eind = start + duurVan(app) * MIN;
-    bewaar({ app, start, eind: vast ? eind : Math.max(eind, Date.now() + 10 * MIN) })
+    // De vraag komt pas na minstens 5 minuten: een magnetron draait dan langer dan zijn standaardtijd, en is zo klaar.
+    const start = vraag.sinds, vast = app === "magnetron";
+    bewaar({ app, start, eind: Math.max(start + duurVan(app) * MIN, Date.now() + (vast ? 1 : 10) * MIN) })
       .then(() => { gevraagd(); d.say(`${APPARATEN[app].naam} genoteerd vanaf ${time(start)}`); if (!vast) setOpen(app); }).catch((e) => d.say(e.message));
   };
   const beurt = open && open !== "vraag" ? lopend(open) : null;
-  const tik = (x) => { const doel = x.vraag ? "vraag" : x.beurt?.app; if (doel) setOpen(open === doel ? null : doel); else go(...x.naar); };
+  const tik = (x) => {
+    if (x.klaar) return gezien(x.klaar).catch((e) => d.say(e.message));
+    const doel = x.vraag ? "vraag" : x.beurt?.app;
+    if (doel) setOpen(open === doel ? null : doel);
+    else go(...x.naar);
+  };
   return (
     <div className="hz-aan" ref={el}>
       <div className="hz-aan-rij" role="group" aria-label="Nu aan">
         {lijst.map((x) => (
-          <button key={x.id} aria-expanded={x.vraag ? open === "vraag" : x.beurt ? open === x.beurt.app : undefined} className={x.vraag ? "vraag" : ""} onClick={() => tik(x)}>
-            <Icon d={x.icon} size={16} style={{ color: x.kleur }} /><b>{x.naam}</b>{x.tekst && <span>{x.tekst}</span>}
+          <button key={x.id} aria-expanded={x.vraag ? open === "vraag" : x.beurt ? open === x.beurt.app : undefined} className={x.vraag ? "vraag" : x.klaar ? "klaar" : ""} aria-label={x.klaar ? `${x.naam} om ${x.tekst}, tik om weg te halen` : undefined} onClick={() => tik(x)}>
+            <Icon d={x.icon} size={16} style={{ color: x.kleur }} /><b>{x.naam}</b>{x.tekst && <span>{x.tekst}</span>}{x.klaar && <i aria-hidden="true">✕</i>}
           </button>
         ))}
       </div>

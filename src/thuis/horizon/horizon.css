@@ -560,6 +560,7 @@ button.ap-kop{cursor:pointer}
 .hz-aan-rij button{position:relative;flex:none;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px 0 9px;border:0;border-radius:17px;background:#10173A;color:#fff;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
 .hz-aan-rij button::after{content:"";position:absolute;inset:-5px 0}
 .hz-aan-rij b{font-weight:600}.hz-aan-rij span{color:#C6CDE8}
+.hz-aan-rij .klaar{box-shadow:inset 0 0 0 1.5px #5FE0A0}.hz-aan-rij i{font-style:normal;font-size:12px;color:#C6CDE8;margin-left:2px}
 .hz-aan-rij .vraag{box-shadow:inset 0 0 0 1.5px #FFB627}
 .hz-aan-kies{position:absolute;z-index:4;left:0;top:calc(100% + 4px);width:min(100%,420px);padding:14px;border-radius:18px;background:#10173A;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px}
 .hz-aan-kies>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}

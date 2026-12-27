@@ -5,7 +5,7 @@
 //      inductie trekken allemaal rond de 2 kW, dus de app raadt niet welke het is, maar vraagt het.
 // Wat altijd aan staat (koelkast, vriezer, wifi) hoort hier niet in.
 import { nf, time } from "./format.js";
-import { APPARATEN, soort } from "./beurten.js";
+import { APPARATEN, ongezien, soort } from "./beurten.js";
 import { P } from "./icons.jsx";
 
 const KIND = {
@@ -56,9 +56,14 @@ export function nuAan(d, log, beurten, now) {
     if (al) { al.beurt = b; al.tekst ||= `tot ${time(b.eind)}`; continue; }
     zet(b.app === "vrij" ? b.id : b.app, { beurt: b.open ? null : b, naam: soort(b).naam, tekst: b.open ? "wordt gemeten" : `tot ${time(b.eind)}`, icon: P[b.app] || P.nu, kleur: soort(b).kleur, naar: ["huis", "beurten"] });
   }
+  // Klaar, en nog niet weggetikt. Draait hetzelfde apparaat weer (of volgens Home Assistant nog), dan geen melding.
+  const klaar = new Map();
+  if (!vb) for (const b of ongezien(beurten, nu)) {
+    if (!uit.has(b.app) && !(klaar.get(b.app)?.eind > b.eind)) klaar.set(b.app, { id: `klaar-${b.app}`, naam: `${soort(b).naam} klaar`, tekst: time(b.eind), icon: P.check, kleur: "#5FE0A0", klaar: b.app, eind: b.eind });
+  }
   // Draait er al iets zwaars dat we kennen, dan is het extra verbruik niet toe te wijzen.
   const zwaar = [...uit.keys()].some((id) => ZWAAR.has(id)) || d.car.climate;
   const o = d.live && !zwaar ? onbekend(e.huis, log, now) : null;
   if (o) zet("onbekend", { naam: "Wat staat er aan?", tekst: `±${watt(o.w)}`, icon: P.info, kleur: "var(--sunf)", vraag: o });
-  return [...uit.values()];
+  return [...klaar.values(), ...uit.values()];
 }

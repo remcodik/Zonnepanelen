@@ -65,12 +65,13 @@ async function laad() {
   bezig = false;
 }
 
-export async function bewaar(b) {
+// gezien = geen melding "klaar" op Dag meer; elke gewone wijziging zet dat terug.
+export async function bewaar(b, gezien = false) {
   if (stand.demo) {
     if (stand.beurten.some((x) => x.id !== b.id && x.app === b.app && x.start < b.eind && (x.open || x.eind > b.start))) throw new Error(`${SPEC[b.app]?.naam || "Een andere meetproef"} staat in die tijd al genoteerd`);
     return zet({ beurten: demoLijst([...stand.beurten.filter((x) => x.id !== b.id), { ...b, id: b.id || `d${Date.now()}` }]) });
   }
-  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind, naam: b.naam, om: b.om, open: b.open });
+  const { beurt } = await postJson(PAD, { id: b.id, app: b.app, start: b.start, eind: b.eind, naam: b.naam, om: b.om, open: b.open, gezien });
   zet({ beurten: sorteer([...(stand.beurten || []).filter((x) => x.id !== beurt.id), { ...beurt, uit: null }]) });
   laad();
 }
@@ -90,9 +91,15 @@ export const stapVan = (app) => ({ magnetron: 1, oven: 5, kook: 5 })[app] || 15;
 export const begin = (app) => { const start = Date.now(); return bewaar({ app, start, eind: start + duurVan(app) * MIN }); };
 export const beginProef = (naam, om, duur) => { const start = Date.now(); return bewaar({ app: "vrij", naam, om, open: true, start, eind: start + duur * MIN }); };
 export async function klaarNu(b) {
-  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + kortst(b.app) * MIN) });
+  await bewaar({ ...b, open: false, eind: Math.max(Date.now(), b.start + kortst(b.app) * MIN) }, true);
   if (b.app === "vrij") setTimeout(laad, VRIJ.na + 20000); // uitkomst meteen tonen als het scherm open blijft
 }
+
+// Vanzelf klaar op de eindtijd: per apparaat de laatste beurt die Remco nog niet wegtikte. Een week terug, en een dag
+// voor beurten van voor deze melding. De magnetron is te kort om te melden.
+const DAG = 86400000;
+export const ongezien = (beurten, now) => (beurten || []).filter((b) => b.app !== "vrij" && b.app !== "magnetron" && !b.gezien && b.eind <= now && b.eind > now - (b.gezien === false ? 7 : 1) * DAG);
+export const gezien = (app) => Promise.all(ongezien(stand.beurten, Date.now()).filter((b) => b.app === app).map((b) => bewaar(b, true)));
 
 // Knop voor de knoppenrijen: noteert alleen, zet het apparaat zelf niet aan.
 export function beurtKnop(app, say) {
