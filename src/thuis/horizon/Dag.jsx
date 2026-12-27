@@ -8,6 +8,7 @@ import { nf, euro, nlDate } from "../format.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
 import Herinneringen from "./Herinneringen.jsx";
+import NuAan from "./NuAan.jsx";
 import { useKlok, WekkerStand } from "../klok.jsx";
 import { bijTerugkomst } from "../terug.js";
 import { buildDay, verdeling, dichtbij, hm, kw, clamp } from "./model.js";
@@ -178,6 +179,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
           {live || intro != null ? <button className="hz-ververs" onClick={d.reload} aria-label={`${SOORT[f.kind]}, tik om te verversen`}>{d.loading ? "Verversen…" : <><i className={`hz-live ${d.live ? "aan" : ""}`} />{SOORT[f.kind]}</>}</button> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
         </div>
         <WekkerStand k={klok} go={go} className="hz-klok" />
+        {(live || intro != null) && <NuAan d={d} log={log} now={now} go={go} />}
       </div>
       <div className="hz-mid" ref={mid} role="slider" tabIndex={0} aria-label="Tijd van de dag" aria-valuemin={0} aria-valuemax={24} aria-valuenow={Math.round(t * 4) / 4} aria-valuetext={`${hm(t)}, zon ${kw(f.pv)}, huis ${kw(f.hu)}, auto ${kw(f.car)}`}
         onPointerDown={neer} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los} onContextMenu={(e) => e.preventDefault()}
@@ -186,7 +188,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
       </div>
 
       <div className="hz-onder">
-        <Herinneringen d={d} now={now} />
+        <Herinneringen d={d} now={now} go={go} />
         <div className="hz-kort">
           <button onClick={() => go("nu", "alles")}>
             <span>Dak vandaag</span>

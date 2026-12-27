@@ -17,7 +17,7 @@ export default function HerinneringenUitleg({ d }) {
     <>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <h2 className="h2b">{st ? "Gekoppeld" : "Nog niet gekoppeld"}</h2>
-        <p className="note">{st ? (n ? `${n === 1 ? "Er staat 1 herinnering" : `Er staan ${n} herinneringen`} open. Op Dag zie je de eerste; tik erop voor de hele lijst en om af te vinken.` : "Er staat niets open. Zodra je iets toevoegt, komt de regel op Dag terug.") : "Na deze stappen staat je lijst vanzelf op Dag."}</p>
+        <p className="note">{st ? (n ? `${n === 1 ? "Er staat 1 herinnering" : `Er staan ${n} herinneringen`} open. Op Dag staan te laat, vandaag en morgen. Alles staat op Huis onder Taken; daar kies je per taak of hij op Dag hoort.` : "Er staat niets open. Zodra je iets toevoegt, komt de regel op Dag terug.") : "Na deze stappen staat je lijst vanzelf op Dag."}</p>
       </div>
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <h2 className="h2b">Eenmalig instellen</h2>

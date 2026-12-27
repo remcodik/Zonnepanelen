@@ -266,7 +266,7 @@ minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:auto
 Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.
 
-## Apparaten meten: vaatwasser, wasmachine, oven en korte proeven (24 dec)
+## Apparaten meten: vaatwasser, wasmachine, droger, oven, inductie en korte proeven (24 dec)
 Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Verbruik, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
 Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.
 - `api/_lib/beurten.js`: per 5 minuten huis = zon + net - auto, min het normale verbruik (de lijn tussen de mediaan van het uur
@@ -288,3 +288,8 @@ Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. 
 - Inzicht: het eerste onderdeel per tab staat open, de rest is ingeklapt met de conclusie onder de titel (`Uitklap`, `sub`). Uitleg staat achter "Hoe weet de app dit?" en dergelijke.
 - Staafgrafieken hebben een maatlijn op een rond getal (`Maatlijn` in `viz.jsx`). De beursprijs staat onder Inzicht > Prijzen, ingeklapt, met staven vanaf nul.
 - Inzicht opent op Verbruik. Elke staaf is gesplitst in "altijd aan" (laagste nachtuur van die dag maal de gemeten uren) en de rest. Per uur staat er een streepje op het gemiddelde van dat uur over 28 dagen. "Altijd aan, per nacht" vergelijkt de laatste nacht met de mediaan van de nachten ervoor; binnen 10 W heet dat "zoals normaal". Grafieken staan open, alle tekst zit achter "Uitleg".
+
+## Nu aan en taken op Dag (27 dec)
+- Onder de wekkerregel op Dag staat wat er nu aanstaat (`aan.js`, `horizon/NuAan.jsx`). Niets aan = geen regel. Bronnen, in volgorde: Home Assistant (auto, tv, Roomba, en zodra gekoppeld Home Connect en meetstekkers, herkend aan de naam), daarna genoteerde beurten. Altijd-aan-apparaten staan er niet bij.
+- "Wat staat er aan?" verschijnt als het huis zonder auto minstens 1000 W boven normaal zit (normaal = 20e percentiel van vandaag, of 400 W zolang er minder dan 2 uur gemeten is) en minstens één heel vak van 5 minuten dat ook laat zien. De app raadt niet welk apparaat het is: verwarmende apparaten trekken allemaal ongeveer 2 kW. Een tik op een apparaat noteert een beurt vanaf het begin van de piek. "Iets anders" verbergt de vraag tot er een nieuwe piek begint. Loopt er al iets zwaars dat de app kent, dan komt de vraag niet.
+- Een taak staat op Dag als hij te laat is of vandaag of morgen moet (`hoortOpDag`). De knop "Dag" per taak gaat daarvoor; opslag in Redis `thuis:takendag` (`uid` met ja of nee, geen titels) via `POST /api/thuis/herinneringen { uid, dag }`. Alle taken staan op Huis onder "Taken" (`#huis/taken`). Boodschappen zijn een aparte lijst en komen niet op Dag.

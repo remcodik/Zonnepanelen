@@ -41,7 +41,7 @@ const Tegels = ({ list }) => list.length > 0 && <div className="act-grid">{list.
 
 // `all` = actions() uit Acties.jsx. `toon` beperkt de lijst tot een paar apparaten.
 export default function Apparaten({ d, ctx, all, go, sub, toon }) {
-  const beurt = useBeurtTekst(d, ["was", "oven"]);
+  const beurt = useBeurtTekst(d, ["was", "droger", "oven", "kook"]);
   const [kop, setKop] = useState(null); // melding bij de kamers
   const bij = (f) => all.filter((a) => a.group !== "eigen" && f(a.id, a));
   const een = (id) => all.find((a) => a.id === id);
@@ -93,7 +93,7 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
       </Rij>
     ),
     meten: (
-      <Rij id="meten" icon={P.was} kleur={APPARATEN.was.kleur} naam="Wasmachine en oven" status={beurt || "Zie wat een beurt kost"} open={sub === "meten"}>
+      <Rij id="meten" icon={P.was} kleur={APPARATEN.was.kleur} naam="Wassen en koken" status={beurt || "Zie wat een beurt kost"} open={sub === "meten"}>
         <Tegels list={bij(isMeet)} />
         <button className="act-link" onClick={() => go("huis", "beurten")}>Alle metingen en kosten ›</button>
       </Rij>

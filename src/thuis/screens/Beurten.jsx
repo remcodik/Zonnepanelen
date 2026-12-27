@@ -1,4 +1,4 @@
-// Apparaten meten (#huis/beurten): tik als je de vaatwasser, wasmachine of oven aanzet, de app schat
+// Apparaten meten (#huis/beurten): tik als je een apparaat aanzet, de app schat
 // uit de slimme meter wat die beurt kostte. Eerder aangezet? Dan vul je de tijd achteraf in.
 import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
@@ -71,14 +71,14 @@ function Formulier({ b, klaar, demo }) {
   };
   return (
     <div className="bt-form">
-      {vrij ? <Naam naam={naam} zet={setNaam} /> : <div className="seg" role="group" aria-label="Apparaat" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>
+      {vrij ? <Naam naam={naam} zet={setNaam} /> : <div className="seg" role="group" aria-label="Apparaat" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(100px,1fr))" }}>
         {APPS.map((a) => <button key={a} aria-pressed={a === app} onClick={() => { setApp(a); if (!b.id) setDuur(duurVan(a)); }}>{APPARATEN[a].naam}</button>)}
       </div>}
       <div className="bt-tijd">
         <label>Dag<input type="date" value={dag} min={addDays(nlDate(), -8)} max={addDays(nlDate(), 1)} onChange={(e) => setDag(e.target.value)} /></label>
         <label>{b.om ? "Uitgezet om" : "Aangezet om"}<input type="time" value={tijd} onChange={(e) => setTijd(e.target.value)} /></label>
       </div>
-      <Duur duur={duur} zet={setDuur} start={start} laagst={vrij ? VRIJ.kort : 5} stap={vrij ? 1 : app === "oven" ? 5 : 15} />
+      <Duur duur={duur} zet={setDuur} start={start} laagst={vrij ? VRIJ.kort : 5} stap={vrij ? 1 : ["oven", "kook"].includes(app) ? 5 : 15} />
       {fout && <p className="rc-fout" role="alert">{fout}</p>}
       <div className="rc-weg">
         <button className="pill on" disabled={!start || bezig} onClick={sla}>{bezig ? "Bezig…" : "Bewaar"}</button>
@@ -157,7 +157,7 @@ function Loopt({ b, say }) {
     <div className="bt-loopt" style={{ "--bc": a.kleur }}>
       <div className="bt-kop"><Icon d={P[b.app]} size={22} /><span><b>{a.naam} {straks ? `begint ${wanneer(b.start)}` : "loopt"}</b><small>{straks ? "" : `Aangezet ${wanneer(b.start)}`}</small></span>
         {!straks && b.uit?.kwh != null && <span className="bt-kwh num">{k2(b.uit.kwh)} kWh<small>tot nu</small></span>}</div>
-      <Duur duur={duur} start={b.start} stap={b.app === "oven" ? 5 : 15} zet={(m) => b.start + m * MIN > Date.now() ? doe(bewaar({ ...b, eind: b.start + m * MIN })) : say("Al voorbij die tijd. Is hij klaar? Tik op Hij is klaar.")} />
+      <Duur duur={duur} start={b.start} stap={["oven", "kook"].includes(b.app) ? 5 : 15} zet={(m) => b.start + m * MIN > Date.now() ? doe(bewaar({ ...b, eind: b.start + m * MIN })) : say("Al voorbij die tijd. Is hij klaar? Tik op Hij is klaar.")} />
       <div className="rc-weg">
         {!straks && <button className="pill on" onClick={() => doe(klaarNu(b))}>Hij is klaar</button>}
         <button className="pill" onClick={() => doe(verwijder(b.id))}>Toch niet</button>

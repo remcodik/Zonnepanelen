@@ -6,6 +6,7 @@ import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
 import Uitklap from "./Uitklap.jsx";
 import { EigenKnoppen, IphoneUitleg, useAlles } from "./Acties.jsx";
+import Taken from "./Taken.jsx";
 import { ReceptenRij } from "./Recepten.jsx";
 import { useRoomba } from "../roomba.js";
 
@@ -35,6 +36,7 @@ export default function Huis({ d, ctx, auth, go, sub }) {
       <Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} />
       <EigenKnoppen all={all} go={go} />
       <Afval d={d} />
+      <Taken d={d} open={sub === "taken"} />
       <div className="hs-thuis">
         <i style={{ background: home ? "var(--good)" : onbekend ? "transparent" : "var(--bar)" }} className={onbekend ? "leeg" : ""} />
         <span>{waar}{live ? "" : <small> · voorbeeld</small>}</span>
