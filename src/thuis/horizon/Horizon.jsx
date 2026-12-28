@@ -96,23 +96,26 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   // Bolletje naast verversen: groen = live. Bij rood staat de reden ernaast; tik daarop voor Bronnen en status.
   const stand = liveStand(d, now), opDag = scherm === "nu" && !["alles", "agenda"].includes(route.sub);
   // Rechtsboven: Instellingen, en op Dag ook verversen en de wandstand. Op de iPad staat de wandstand op elk scherm.
+  // In de wandstand is Dag schermvullend: geen menu, en alleen nog Sluit (en de reden als hij niet live is).
+  const naarWandKnop = ipad || (scherm === "nu" && !(van && stand.kort)); // met de terugknop naar de widgets én een reden past hij niet
   const knoppen = (
     <div className="hz-knoppen">
       {opDag && stand.kort && <button className="hz-stand" onClick={() => go("instellingen", "bronnen")} aria-label={`Niet live: ${stand.lang}. Tik voor de bronnen`}><i className={`hz-live ${stand.k}`} /><span>{stand.kort}</span></button>}
-      {scherm === "nu" && (
+      {scherm === "nu" && !wand && (
         <button className={`hz-ververs${d.loading ? " draait" : ""}`} onClick={d.reload} disabled={d.loading} aria-label={`${d.loading ? "Verversen…" : "Verversen"}, ${stand.lang}`}>
           {!(opDag && stand.kort) && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
         </button>
       )}
-      {van && <button onClick={() => { location.href = `/thuis/w.html#${van}`; }} aria-label="Terug naar de widgets"><Icon d={P.widgets} size={21} /></button>}
-      {(ipad || wand || (scherm === "nu" && !van)) && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
-      <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Icon d={P.tandwiel} size={22} sw={1.6} /></button>
+      {van && !wand && <button onClick={() => { location.href = `/thuis/w.html#${van}`; }} aria-label="Terug naar de widgets"><Icon d={P.widgets} size={21} /></button>}
+      {wand ? <button className="hz-sluit" onClick={() => { naarWand.current = false; go("nu"); }} aria-label="Wandstand uit">Sluit</button>
+        : naarWandKnop && <button onClick={() => { naarWand.current = false; go("wand"); }} aria-label="Wandstand aan"><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
+      {!wand && <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Icon d={P.tandwiel} size={22} sw={1.6} /></button>}
     </div>
   );
   const aan = countOn(d.lamps);
   const tabs = (
     <nav className="hz-tabs" aria-label="Hoofdmenu">
-      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k, k === "inzicht" ? "zuinig" : undefined)} aria-current={(k === scherm || (k === "huis" && scherm === "recepten")) && !["alles", "agenda"].includes(route.sub) ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
+      {TABS.map(([k, l]) => <button key={k} onClick={() => go(k === "nu" && naarWand.current ? "wand" : k, k === "inzicht" ? "zuinig" : undefined)} aria-current={(k === scherm || (k === "huis" && scherm === "recepten")) && !["alles", "agenda"].includes(route.sub) ? "page" : "false"} aria-label={k === "lampen" && aan ? `Licht, ${aan} lampen aan` : undefined}>{l}{k === "lampen" && aan > 0 && <sup>{aan}</sup>}</button>)}
     </nav>
   );
   const fouten = d.errors, stil = stilTekst(d);
@@ -125,9 +128,9 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
       : fouten.length ? <button className="hz-fout" onClick={() => go("instellingen", "bronnen")}>{fouten.length === 1 ? fouten[0] : `${fouten.length} bronnen reageren niet. Tik voor details.`}</button>
       : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;
     return (
-      <div className={`hz-app dag${soort}`}>
+      <div className={`hz-app dag${soort}${wand ? " wand" : ""}`}>
         <Dag morgen={route.sub === "morgen"} d={d} ctx={ctx} now={now} go={go} knoppen={knoppen} melding={melding} />
-        {tabs}
+        {!wand && tabs}
         {d.toast && <div className="toast">{d.toast}</div>}
       </div>
     );
