@@ -63,6 +63,12 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg-index p{margin:0;font-size:14px;line-height:1.45}
 .wg-list{display:flex;flex-direction:column;gap:8px}
 .wg-link{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.35}
+.wg-link>a:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none}
+.wg-stappen{margin:0;padding-left:20px;font-size:14px;line-height:1.6}
+.wg-safari{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;box-sizing:border-box;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-family:inherit;font-size:14px;font-weight:500;text-decoration:none;cursor:pointer}
+.wg-los{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.wg-grid .wg-los{grid-column:1/-1}
+.wg-solo:has(.wg-los){align-content:center;gap:18px}
 .wg-link-ico{width:36px;height:36px;border-radius:12px;background:var(--chip);display:grid;place-items:center;font-size:18px;flex:none}
 
 /* Afval */
@@ -207,6 +213,7 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
   /* Terug als ronde knop links, in de strook naast de tegels: boven het camera-eiland, dus geen tegel wordt kleiner op een iPhone met eiland */
   .wg-grid .wg-terug,.wg-solo .wg-terug{position:fixed;top:42px;left:8px;width:44px;height:44px;padding:0;justify-content:center}
   .wg-grid .wg-terug span,.wg-solo .wg-terug span{display:none}
+  .wg-los{display:none}
   .wg-index{max-width:none;padding:18px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
   .wg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
