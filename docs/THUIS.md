@@ -22,6 +22,8 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 ## Op het beginscherm zetten (iPhone)
 Safari > `https://<jouw-domein>/thuis/` > Deel > "Zet op beginscherm".
 
+Randen: iOS legt zelf een waas achter de statusbalk en laat de app soms één statusbalk te kort starten. Beide kleurt het met de achtergrond van de pagina. Dag zet die op de kleur van de lucht (`--lucht`, `--schema`); vanaf het beginscherm is de pagina minstens zo hoog als het hele scherm, waarna iOS de app oprekt. De waas zelf is met `black-translucent` niet uit te zetten.
+
 ## Inloggen
 Zet in Vercel (Production) `APP_PASSWORD` (lang, uniek) en deploy opnieuw. Vanaf dan:
 - vraagt de app om het wachtwoord (iPhone bewaart het in de sleutelhanger, Face ID vult in);

@@ -58,6 +58,14 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   const punt = D.at(t), isNu = kies == null && dag === 0;
   const f = { ...punt, leeg: dag === 0 && (punt.kind === "niets" || (isNu && d.energy.net == null)) }, v = verdeling(f);
   const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
+  // De pagina achter de app krijgt de kleur van de lucht (zonder de intro), zodat de statusbalk erbij past.
+  const boven = lucht(D.alt(kies ?? D.nu ?? 12), D.cloud), rand = rgb(boven[0]), schema = inkt(boven)[0] > 128 ? "dark" : "light";
+  useLayoutEffect(() => {
+    const st = document.documentElement.style;
+    st.setProperty("--lucht", rand);
+    st.setProperty("--schema", schema);
+    return () => { st.removeProperty("--lucht"); st.removeProperty("--schema"); };
+  }, [rand, schema]);
   const s = useMemo(() => solar(d), [d.history, d.summary, d.settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const ex = useMemo(() => expectation(d), [d.history, d.forecast]); // eslint-disable-line react-hooks/exhaustive-deps
 

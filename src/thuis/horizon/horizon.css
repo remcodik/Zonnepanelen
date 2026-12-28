@@ -2,6 +2,12 @@
 :root.hz{--bg:#F3F1EA;--card:#FBFAF6;--ink:#0F1430;--mute:#4F5672;--line:#D9D6CC;--chip:#E5E2D8;--bar:#C2BFB4;--sun:#8A5200;--sunf:#F0A010;--grid:#3F55B8;--car:#C23A5C;--good:#0F7147;--bad:#B3341C}
 :root.hz.dark{--bg:#080C1E;--card:#2B3563;--ink:#FFFFFF;--mute:#B4BDDC;--line:#28315C;--chip:#1A2246;--bar:#4A568C;--sun:#FFC75A;--sunf:#FFB627;--grid:#9DB0F5;--car:#F2718B;--good:#5FE0A0;--bad:#FF9F8C}
 :root.hz body,:root.hz.dark body{background:var(--bg);font-family:"Familjen Grotesk",Geist,system-ui,sans-serif}
+/* iOS kleurt de waas achter de statusbalk en een lege strook onder de app met de pagina zelf. Op Dag volgt de pagina daarom de lucht (Dag.jsx zet --lucht en --schema), niet het lichte of donkere thema. */
+:root.hz.dark{color-scheme:dark}
+:root.hz:has(.hz-app.dag){color-scheme:var(--schema,dark);background:var(--lucht,#080C1E);overflow:hidden}
+:root.hz:has(.hz-app.dag) body{background:var(--lucht,#080C1E)}
+/* Vanaf het beginscherm start iOS de app soms één statusbalk te kort en blijft onderin een strook leeg. Is de pagina zo hoog als het hele scherm, dan rekt iOS de app op en gaat 100dvh mee. */
+@media (display-mode:standalone),(display-mode:fullscreen){:root.hz{min-height:min(100vh,calc(100dvh + env(safe-area-inset-top)))}}
 .hz .num{font-family:inherit;font-feature-settings:"tnum";letter-spacing:-.02em}
 
 .hz-app{min-height:100dvh;display:flex;flex-direction:column;color:var(--ink)}
