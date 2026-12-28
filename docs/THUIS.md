@@ -171,11 +171,15 @@ Het startscherm toont dan de echte wektijd met de controletijd (`api/_lib/klok.j
 
 Auto > Laadsessies (`#laden/sessies`): alle sessies met periodefilter (maand, vorige maand, jaar, alles,
 eigen van/tot), totalen (kWh, laadtijd, vergoeding volgens het laadtarief dat op die dag gold) en
-"Download Excel" (.xlsx met echte datums, kWh en euro's; gemaakt in de browser, zonder bibliotheek).
+downloads als csv (puntkomma's, decimale komma's) en Excel, gemaakt in de browser zonder bibliotheek. Voorbeeldsessies zijn niet te downloaden.
 
-Bronnen (`/api/thuis/sessions`): `demo` zolang er niets is; `import` zodra je een CSV uit het E-Flux-portaal
+Bronnen (`/api/thuis/sessions`): `demo` alleen zonder Home Assistant; `import` zodra je een CSV uit het E-Flux-portaal
 inleest (kolommen worden herkend op naam: start/gestart, eind/gestopt, kWh/energie, bedrag, laadpas; dubbele
-starttijden worden samengevoegd; Redis `thuis:sessions`); later `ha` als Home Assistant de Alfen via Modbus leest.
+starttijden worden samengevoegd; Redis `thuis:sessions`); `ha` = afgeleid uit de metingen (`api/_lib/laadbeurten.js`), altijd "geschat".
+- Afgeleid: aaneengesloten uren waarin `splits` de auto ziet laden zijn één beurt. Begin en eind komen uit de 5-minutencijfers en
+  blijven in Redis (`thuis:laadtijden`), want HA bewaart die 10 dagen. Lukt dat niet, dan hele uren, met die opmerking erbij.
+- "Meting onvolledig": het uur voor of na de beurt is niet gemeten, dus er kan een stuk missen.
+- Ingelezen sessies gaan voor: afgeleide beurten tellen alleen vóór de eerste en na de laatste ingelezen sessie.
 
 ### Wat laden oplevert
 Auto > "Wat laden oplevert" (per maand of jaar) en Laadsessies (per beurt en per periode), `src/thuis/screens/Opbrengst.jsx`:

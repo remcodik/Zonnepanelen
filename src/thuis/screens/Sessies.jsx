@@ -1,8 +1,8 @@
-// Alle laadsessies met datumfilter, totalen voor de declaratie en download naar Excel.
+// Alle laadsessies met datumfilter, totalen voor de declaratie en download als csv of Excel.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson, postJson } from "../api.js";
 import { euro, nf, nlDate, addDays } from "../format.js";
-import { enrich, totals, opbrengst, exportXlsx, parseCsv, nlClock, duration, fmtDur } from "../sessies.js";
+import { enrich, totals, opbrengst, exportXlsx, exportCsv, opmerking, parseCsv, nlClock, duration, fmtDur } from "../sessies.js";
 import { Verdeling, Herkomst } from "./Opbrengst.jsx";
 
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -83,7 +83,8 @@ export default function Sessies({ d, go }) {
 
   if (err) return <div className="banner err">{err}</div>;
   if (!data) return <div className="card mute">Sessies laden…</div>;
-  const demo = data.source === "demo";
+  const demo = data.source === "demo", geschat = list.some((s) => s.source === "ha");
+  const van = from < (data.first || from) ? data.first : from;
 
   return (
     <>
@@ -109,9 +110,9 @@ export default function Sessies({ d, go }) {
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span className="mute" style={{ fontSize: 12 }}>Te declareren{demo ? " · voorbeeld" : ""}</span>
+            <span className="mute" style={{ fontSize: 12 }}>Te declareren{demo ? " · voorbeeld" : geschat ? " · geschat" : ""}</span>
             <span className="num" style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-.04em", lineHeight: 1.05 }}>{t.amount == null ? "–" : euro(t.amount)}</span>
-            <span className="mute" style={{ fontSize: 13 }}>{dayTxt(from < (data.first || from) ? data.first : from)} t/m {dayTxt(to)}</span>
+            <span className="mute" style={{ fontSize: 13 }}>{dayTxt(van)} t/m {dayTxt(to)}</span>
           </div>
           <span className="badge" style={{ flex: "none" }}>{list[0]?.rate != null ? `${euro(list[0].rate)}/kWh` : "tarief?"}</span>
         </div>
@@ -120,13 +121,22 @@ export default function Sessies({ d, go }) {
             <div key={k} className="tile" style={{ padding: "10px 12px" }}><span className="k">{k}</span><span className="num" style={{ fontSize: 18, fontWeight: 600 }}>{v}</span></div>
           ))}
         </div>
-        <Bars list={list} from={from < (data.first || from) ? data.first : from} to={to} />
+        <Bars list={list} from={van} to={to} />
         {t.amount == null && list.length > 0 && <span style={{ fontSize: 12, color: "var(--sun)" }}>Vul het laadtarief in bij Instellingen om de vergoeding te berekenen.</span>}
-        <button className="pill" disabled={!list.length} onClick={() => exportXlsx(list, from < (data.first || from) ? data.first : from, to)}
-          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
-          Download Excel ({list.length})
-        </button>
+        {!demo && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            {[["Csv", exportCsv], ["Excel", exportXlsx]].map(([naam, exporteer]) => (
+              <button key={naam} className="pill" disabled={!list.length} onClick={() => exporteer(list, van, to)} aria-label={`Download ${naam}, ${list.length} sessies`}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
+                {naam}
+              </button>
+            ))}
+          </div>
+        )}
+        {geschat && <p className="note">Geschat uit je slimme meter en wat de auto meldt, niet uit de meter van de laadpaal.</p>}
+        {data.sinds && from < data.sinds && data.first >= data.sinds && <p className="note">De app meet sinds {dayTxt(data.sinds)}. Van daarvoor zijn er geen sessies.</p>}
+        {data.fout && <p className="note" style={{ color: "var(--bad)" }}>De metingen konden niet worden opgehaald: {data.fout}</p>}
       </div>
 
       {list.length > 0 && (
@@ -139,14 +149,14 @@ export default function Sessies({ d, go }) {
 
       {(demo || data.canImport) && (
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <b style={{ fontSize: 15, fontWeight: 600 }}>{demo ? "Dit zijn voorbeeldsessies" : "Sessies uit E-Flux"}</b>
+          <b style={{ fontSize: 15, fontWeight: 600 }}>{demo ? "Dit zijn voorbeeldsessies" : "Sessies van de laadpaal"}</b>
           <span className="mute" style={{ fontSize: 13, lineHeight: 1.5 }}>
-            Echte sessies komen uit E-Flux: exporteer daar je sessies als CSV en lees ze hier in. Zodra Home Assistant de laadpaal uitleest (Modbus), komen nieuwe sessies vanzelf binnen.
+            Heb je een csv uit het portaal van je beheerder? Lees hem hier in. Die sessies gaan voor op de schatting.
           </span>
           {data.canImport ? (
             <>
               <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={onFile} />
-              <button className="pill" onClick={() => file.current.click()}>Importeer CSV uit E-Flux</button>
+              <button className="pill" onClick={() => file.current.click()}>Csv inlezen</button>
             </>
           ) : (
             <span style={{ fontSize: 12, color: "var(--sun)" }}>Importeren kan zodra inloggen aan staat.</span>
@@ -167,7 +177,8 @@ export default function Sessies({ d, go }) {
               <div key={s.id} className="row">
                 <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
                   <span style={{ fontSize: 14, fontWeight: 500 }}>{dayTxt(s.day)}</span>
-                  <span className="mute num" style={{ fontSize: 12 }}>{nlClock(s.start)}{s.end ? `–${nlClock(s.end)} · ${fmtDur(duration(s))}` : ""}</span>
+                  <span className="mute num" style={{ fontSize: 12 }}>{nlClock(s.start)}{s.end ? `–${nlClock(s.end)} · ${fmtDur(duration(s))}` : ""}{s.source === "ha" ? " · geschat" : ""}</span>
+                  {opmerking(s) && <span className="mute" style={{ fontSize: 12 }}>{opmerking(s)}</span>}
                   {s.sun != null && <span className="ob-zon num">zon {nf(s.sun, 1)} · net {nf(s.grid, 1)}{s.sunQ === "gemeten" || demo ? "" : " (geschat)"}</span>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>

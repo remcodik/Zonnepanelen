@@ -3,13 +3,16 @@
 // DELETE — geïmporteerde sessies wissen, alleen ingelogd
 // Elke sessie krijgt sun (kWh eigen zon) en sunQ: 'gemeten' (HomeWizard-meter per uur) of 'geschat'
 // (Enphase-dagopbrengst en een gemiddeld huis).
-// Bron: 'import' (Redis thuis:sessions) zodra er iets geïmporteerd is, later 'ha' (Alfen via Modbus), anders 'demo'.
+// Bron: 'import' (Redis thuis:sessions) zodra er iets geïmporteerd is, aangevuld met beurten die uit de metingen van
+// Home Assistant zijn afgeleid (source 'ha', geschat, _lib/laadbeurten.js). Alleen 'ha' zonder import.
+// 'demo' is er alleen als er geen Home Assistant is ingesteld. sinds = eerste dag met metingen, fout = HA gaf niets.
 import { getJson, setJson, getDaily, sendError, HttpError } from '../enphase.js';
 import { requireRead, loginRequired, isAuthed } from '../auth.js';
 import { haConfigured } from '../ha.js';
 import { haHours } from '../meter.js';
 import { nlParts } from '../nltime.js';
 import { sunSplit } from '../dynamisch.js';
+import { haBeurten, voegSamen } from '../laadbeurten.js';
 
 const KEY = 'thuis:sessions';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,7 +67,7 @@ async function withSun(all, list, source) {
   const daily = await getDaily().catch(() => ({ days: [] }));
   const solar = Object.fromEntries(daily.days.map((d) => [d.date, d.wh]));
   let imp = new Map();
-  if (source === 'import' && haConfigured()) {
+  if (source !== 'demo' && haConfigured()) {
     const months = [...new Set(list.flatMap((s) => [s.start, s.end || s.start]).map((t) => nlParts(t).date.slice(0, 7)))].sort();
     let timer;
     const tooSlow = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('traag')), 6000); });
@@ -81,15 +84,18 @@ export default async function sessions(req, res) {
     const authed = loginRequired() && isAuthed(req);
     if (req.method === 'GET') {
       if (!requireRead(req, res)) return;
-      const stored = await getJson(KEY);
-      const source = stored?.length ? 'import' : 'demo';
-      const all = stored?.length ? stored : demoSessions();
+      const stored = (await getJson(KEY)) || [];
+      const live = haConfigured() && loginRequired();
+      let ha = { sinds: null, sessions: [] }, fout = null;
+      if (live) try { ha = await haBeurten(stored, Date.now()); } catch (err) { fout = err.message; }
+      const source = stored.length ? 'import' : live ? 'ha' : 'demo';
+      const all = source === 'demo' ? demoSessions() : voegSamen(stored, ha.sessions);
       let list = all;
       const from = DATE.test(req.query?.from || '') ? req.query.from : null;
       const to = DATE.test(req.query?.to || '') ? req.query.to : null;
       if (from || to) list = list.filter((s) => { const d = nlDay(s.start); return (!from || d >= from) && (!to || d <= to); });
       const first = all.at(-1);
-      return res.status(200).json({ source, canImport: authed, first: first ? nlDay(first.start) : null, sessions: await withSun(all, list, source) });
+      return res.status(200).json({ source, canImport: authed, first: first ? nlDay(first.start) : null, sinds: ha.sinds ? nlDay(ha.sinds) : null, fout, sessions: await withSun(all, list, source) });
     }
     if (!authed) throw new HttpError(403, 'Importeren kan alleen ingelogd');
     if (req.method === 'DELETE') {

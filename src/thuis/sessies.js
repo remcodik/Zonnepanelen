@@ -51,6 +51,25 @@ export function totals(list) {
   return { count: list.length, kwh, amount, min };
 }
 
+const bron = (s) => ({ import: "ingelezen", ha: "geschat" })[s.source] || "voorbeeld";
+export const opmerking = (s) => [s.loopt && "laadt mogelijk nog", s.onvolledig && "meting onvolledig", s.heelUur && "tijd op hele uren"].filter(Boolean).join(", ");
+const oudNieuw = (list) => [...list].sort((a, b) => a.start - b.start);
+
+// Csv voor Nederlands Excel: puntkomma's en decimale komma's. Voorbeeldsessies gaan er nooit in.
+export function csvText(list) {
+  const cel = (v) => { const t = v == null ? "" : String(v); return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const getal = (v, n = 2) => (v == null ? "" : v.toFixed(n).replace(".", ","));
+  const datum = (ts) => nlDay(ts).split("-").reverse().join("-");
+  const kop = ["Datum", "Start", "Einddatum", "Eind", "Duur (u:mm)", "kWh", "Tarief euro/kWh", "Vergoeding euro", "Laadpas", "Bron", "Opmerking"];
+  const rows = oudNieuw(list).filter((s) => s.source !== "demo").map((s) => {
+    const min = duration(s);
+    return [datum(s.start), nlClock(s.start), s.end ? datum(s.end) : "", s.end ? nlClock(s.end) : "", min == null ? "" : `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`,
+      getal(s.kwh), getal(s.rate, 4), getal(s.amount), s.card, bron(s), opmerking(s)];
+  });
+  return `\ufeff${[kop, ...rows].map((r) => r.map(cel).join(";")).join("\r\n")}\r\n`;
+}
+export const exportCsv = (list, from, to) => download(new Blob([csvText(list)], { type: "text/csv;charset=utf-8" }), `laadsessies_${from}_${to}.csv`);
+
 export function exportXlsx(list, from, to) {
   const cols = [
     { h: "Datum", w: 12, fmt: "date" },
@@ -62,9 +81,10 @@ export function exportXlsx(list, from, to) {
     { h: "Vergoeding", w: 12, fmt: "euro" },
     { h: "Laadpas", w: 14 },
     { h: "Bron", w: 10 },
+    { h: "Opmerking", w: 30 },
   ];
-  const rows = [...list].sort((a, b) => a.start - b.start).map((s) => [
-    wall(s.start), wall(s.start), s.end ? wall(s.end) : null, duration(s) == null ? null : duration(s) / 1440, s.kwh, s.rate, s.amount, s.card || "", s.source === "demo" ? "voorbeeld" : s.source === "import" ? "E-Flux" : "laadpaal",
+  const rows = oudNieuw(list).map((s) => [
+    wall(s.start), wall(s.start), s.end ? wall(s.end) : null, duration(s) == null ? null : duration(s) / 1440, s.kwh, s.rate, s.amount, s.card || "", bron(s), opmerking(s),
   ]);
   const t = totals(list);
   rows.push([], ["Totaal", null, null, t.min / 1440, Math.round(t.kwh * 100) / 100, null, t.amount == null ? null : Math.round(t.amount * 100) / 100]);
