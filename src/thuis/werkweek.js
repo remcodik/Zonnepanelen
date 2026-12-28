@@ -28,13 +28,16 @@ export function setWeek(patch) {
 
 // Server-kopie (voor de wekker en later HA). Laatste wijziging wint; mislukt stil als je niet ingelogd bent.
 const AT = "thuis:werkweek:at";
+// Gemeld nadat een wijziging is verstuurd; detail = gelukt.
+export const BEWAARD = "thuis:week-bewaard";
 let pushT;
 function push() {
   clearTimeout(pushT);
-  pushT = setTimeout(() => postJson("/api/thuis/week", { week: read(), at: Number(localStorage.getItem(AT)) || Date.now() }).catch(() => {}), 800);
+  pushT = setTimeout(() => postJson("/api/thuis/week", { week: read(), at: Number(localStorage.getItem(AT)) || Date.now() }).then(() => true, () => false).then((ok) => window.dispatchEvent(new CustomEvent(BEWAARD, { detail: ok }))), 800);
 }
 let synced;
-export function syncWeek() {
+export function syncWeek(opnieuw) {
+  if (opnieuw) synced = null;
   synced ||= getJson("/api/thuis/week")
     .then((r) => {
       const localAt = Number(localStorage.getItem(AT)) || 0;
@@ -49,6 +52,8 @@ export function syncWeek() {
     .catch(() => ({}));
   return synced;
 }
+// Staat er al een werkweek op dit toestel, of zijn het nog de standaardwaarden?
+export const weekBekend = () => Boolean(localStorage.getItem(AT));
 export function useWerkweek() {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, read);
 }

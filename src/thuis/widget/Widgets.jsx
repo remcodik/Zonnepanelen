@@ -1,5 +1,7 @@
 import { Head, SunIco } from "./Kop.jsx";
-import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, NuAan } from "./HuisTegels.jsx";
+import { kortNaam } from "../format.js";
+import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, Machines } from "./HuisTegels.jsx";
+import Werkweek from "./Werkweek.jsx";
 
 // Alle widgets. Elke widget is een vierkant dat meeschaalt (container-eenheden),
 // zodat hij er als los venster op de pc en als beginschermpagina op de iPhone hetzelfde uitziet.
@@ -14,19 +16,19 @@ export const WIDGETS = [
   { id: "huis", naar: "inzicht/zuinig", title: "Huis nu", sub: "Verbruik nu en vandaag per uur, zonder auto", emoji: "⌂", color: "var(--grid)" },
   { id: "zonweek", naar: "inzicht/zon", title: "Zon", sub: "Nu, vandaag, vijf dagen terug en morgen", emoji: "☀", color: "var(--sun)" },
   { id: "doelen", naar: "inzicht/zuinig", title: "Besparen", sub: "Huis, altijd aan en gas tegen je doel", emoji: "◎", color: "var(--good)" },
-  { id: "aan", naar: "huis/apparaten", title: "Nu aan", sub: "Lampen en apparaten die nu aanstaan", emoji: "●", color: "var(--sun)" },
+  { id: "aan", naar: "huis/apparaten", title: "Machines", sub: "Welke apparaten nu aanstaan", emoji: "●", color: "var(--sun)" },
   { id: "zon", naar: "nu", title: "Zon nu", sub: "Vermogen, vandaag en wat er nog komt", emoji: "☀", color: "var(--sun)" },
   { id: "vertrek", naar: "laden/week", title: "Vertrek", sub: "Wekker, vertrek, reistijd en regen", emoji: "⏰", color: "var(--grid)" },
   { id: "euro", naar: "inzicht/zon", title: "Zon in euro", sub: "Vandaag, deze maand, dit jaar", emoji: "€", color: "var(--good)" },
   { id: "morgen", naar: "nu/morgen", title: "Zon morgen", sub: "Verwachte opbrengst morgen", emoji: "⛅", color: "var(--sun)" },
   { id: "licht", naar: "nu", title: "Zon op en onder", sub: "Zonsopkomst, ondergang en daglengte", emoji: "◐", color: "var(--sun)" },
   { id: "week", naar: "inzicht/zon", title: "Week in één blik", sub: "Zon per dag, beste dag uitgelicht", emoji: "▮", color: "var(--sun)" },
-  { id: "werkweek", naar: "laden/week", title: "Werkweek", sub: "Bestemming en reistijd per dag", emoji: "🚗", color: "var(--car)" },
+  { id: "werkweek", naar: "laden/week", title: "Werkweek", sub: "Bestemming per dag, tik om aan te passen", emoji: "▦", color: "var(--car)" },
   { id: "afval", naar: "huis/rond", title: "Afval", sub: "Welke bak morgen aan de weg", emoji: "🗑", color: "var(--good)" },
 ];
 
-// Wat er in Alles op één scherm staat. De andere widgets blijven los te openen.
-export const ALLES = ["vertrek", "agenda", "auto", "huis", "zonweek", "doelen", "aan"];
+// Wat er in Alles op één scherm staat; een paar deelt één vak. De andere widgets blijven los te openen.
+export const ALLES = ["vertrek", "agenda", "auto", "huis", "zonweek", ["doelen", "aan"], "werkweek"];
 
 function Weather({ kind }) {
   const sun = <g stroke="var(--sun)" strokeWidth="3" strokeLinecap="round"><circle cx="24" cy="24" r="10" fill="var(--sun)" stroke="none" /><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5" /></g>;
@@ -65,9 +67,6 @@ function Zon({ data }) {
     </>
   );
 }
-
-// "Fuji Seal Europe BV" → "Fuji Seal Europe": de rechtsvorm zegt niets en kost ruimte.
-const kortNaam = (s) => s?.replace(/[\s,]+(b\.?\s?v\.?|n\.?\s?v\.?)$/i, "");
 
 function Vertrek({ data }) {
   const v = data.vertrek;
@@ -198,25 +197,6 @@ function Week({ data }) {
   );
 }
 
-function Werkweek({ data }) {
-  const w = data.werkweek || { days: [] };
-  return (
-    <>
-      <Head ico="🚗" color="var(--car)" right={w.arrive ? `om ${w.arrive}` : null}>Werkweek</Head>
-      <div className="wg-ww">
-        {w.days.map((x) => (
-          <div key={x.date} className={`wg-wrow${(kortNaam(x.dest) || "").length > 15 ? " lang" : ""}${x.today ? " today" : ""}${x.past ? " past" : ""}`}>
-            <span className="wg-wd">{x.d}</span>
-            <span className="wg-wdest">{!x.work ? "vrij" : x.home ? "Thuis" : kortNaam(x.dest) || "geen bestemming"}</span>
-            <span className="wg-wmin num">{x.work && !x.home && x.dest ? (x.travel_min != null ? `${x.travel_min}′` : "") : ""}</span>
-          </div>
-        ))}
-      </div>
-      {!w.stored && <div className="wg-foot">Open de app één keer ingelogd om je werkweek te delen.</div>}
-    </>
-  );
-}
-
 const BinIco = () => (
   <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v6M14 10.5v6" /></svg>
 );
@@ -244,25 +224,27 @@ function Afval({ data }) {
   );
 }
 
-const MAP = { agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, aan: NuAan, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
+const MAP = { agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
 
 // Tik op een tegel = het bijbehorende scherm in de Thuis-app. De app onthoudt van welke
 // widgetpagina je kwam en toont daar een knop terug (Horizon.jsx).
 export const VAN_WIDGET = "thuis:vanwidget";
 
 // Deze tegels halen hun eigen gegevens op (huisdata.js) en hoeven niet op /api/thuis/widget te wachten.
-const EIGEN = ["agenda", "auto", "huis", "doelen", "aan"];
+const EIGEN = ["agenda", "auto", "huis", "doelen", "aan", "werkweek"];
 
-export function Widget({ id, data, h, err, solo }) {
+export function Widget({ id, data, h, err, solo, half }) {
   const C = MAP[id];
   const w = WIDGETS.find((x) => x.id === id);
-  return (
-    <a className={`wg${solo ? " solo" : ""}${w.breed ? " breed" : ""}`} href={`/thuis/#${w.naar}`} aria-label={`${w.title}, open in de Thuis-app`}
-      onClick={() => sessionStorage.setItem(VAN_WIDGET, solo ? id : "alle")}>
-      <div className="wg-in">
-        {data || EIGEN.includes(id) ? <C data={data} h={h} /> : <div className="wg-note">{err || "Laden…"}</div>}
-        {data && err && !EIGEN.includes(id) && <span className="wg-stale" title={err}>!</span>}
-      </div>
-    </a>
+  const onApp = () => sessionStorage.setItem(VAN_WIDGET, solo ? id : "alle");
+  const klas = `wg${solo ? " solo" : ""}${w.breed ? " breed" : ""}${half ? " half" : ""}`;
+  const binnen = (
+    <div className="wg-in">
+      {data || EIGEN.includes(id) ? <C data={data} h={h} half={half} onApp={onApp} /> : <div className="wg-note">{err || "Laden…"}</div>}
+      {data && err && !EIGEN.includes(id) && <span className="wg-stale" title={err}>!</span>}
+    </div>
   );
+  // Werkweek heeft eigen knoppen per dag en is daarom geen link.
+  if (id === "werkweek") return <section className={klas} aria-label={w.title}>{binnen}</section>;
+  return <a className={klas} href={`/thuis/#${w.naar}`} aria-label={`${w.title}, open in de Thuis-app`} onClick={onApp}>{binnen}</a>;
 }

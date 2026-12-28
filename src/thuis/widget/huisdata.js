@@ -1,4 +1,4 @@
-// Gegevens voor de tegels Agenda en taken, Auto, Huis, Nu aan en Doelen. Dezelfde routes en hetzelfde rekenwerk als de
+// Gegevens voor de tegels Agenda en taken, Auto, Huis, Machines en Doelen. Dezelfde routes en hetzelfde rekenwerk als de
 // app, elk los opgehaald: is de Pi even weg, dan blijven agenda en zon gewoon staan. Afspraken en taken worden
 // niet op het toestel bewaard; van het huis blijft de laatst gemeten stand staan, met de tijd erbij.
 import { useEffect, useMemo, useState } from "react";

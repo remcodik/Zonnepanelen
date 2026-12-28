@@ -1,22 +1,22 @@
-// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon, Doelen en Nu aan.
+// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon, Doelen en Machines.
 import { addDays, euro, nf, nlDate, nlHour, power, time } from "../format.js";
 import { opDag, wanneer } from "../agenda.js";
 import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
 import { laadStatus } from "../laadstatus.js";
 import { moetNogLaden, overslaan } from "../seinen.js";
 import { standen } from "../verbruik.js";
-import { HELPERS, LAMPS } from "../../../api/_lib/thuis-config.js";
+import { HELPERS } from "../../../api/_lib/thuis-config.js";
 import { nuAan } from "../aan.js";
 import { useBeurten } from "../beurten.js";
 import { Head, SunIco } from "./Kop.jsx";
 
 const lijn = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
-const Ico = ({ d }) => <svg width="1em" height="1em" viewBox="0 0 24 24" {...lijn} aria-hidden="true"><path d={d} /></svg>;
+export const Ico = ({ d }) => <svg width="1em" height="1em" viewBox="0 0 24 24" {...lijn} aria-hidden="true"><path d={d} /></svg>;
 const I = {
   agenda: "M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4",
   auto: "M4 16v-3.5l2-5h12l2 5V16M4 12.5h16M4 16h16M6.5 16v2.5M17.5 16v2.5",
   huis: "M4 11.5 12 5l8 6.5M6.5 10v9h11v-9",
-  aan: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.6.6.8 1.1.8 1.9h6c0-.8.2-1.3.8-1.9A6 6 0 0 0 12 3z",
+  aan: "M5 4h14v16H5zM5 8h14M12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
   doel: "M12 4a8 8 0 1 0 8 8M12 8.5a3.5 3.5 0 1 0 3.5 3.5M12 12l7-7",
 };
 const watt = (w) => { const p = power(w); return w == null ? "–" : <>{p.v}<small>{p.u}</small></>; };
@@ -121,7 +121,7 @@ export function ZonWeek({ data, h }) {
 
 // ---- Mijn doelen: huis per dag, altijd aan en gas per jaar ----
 const DOEL = [["huis", "Huis / dag", "kWh"], ["sluip", "Altijd aan", "W"], ["gas", "Gas / jaar", "m³"]];
-export function Doelen({ h }) {
+export function Doelen({ h, half }) {
   const v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, doel = h.doelen?.data;
   const kop = <Head ico={<Ico d={I.doel} />} color="var(--good)">Besparen</Head>;
   if (!v) return <>{kop}<div className="wg-note">{h.verbruik ? "Verbruik is nu niet te laden." : "Laden…"}</div></>;
@@ -130,6 +130,8 @@ export function Doelen({ h }) {
     const { nu, dec, jaar } = s[k], rond = nu == null ? null : Math.round(nu * 10 ** dec) / 10 ** dec, d = doel?.[k] ?? null;
     return { k, naam, eenheid, dec, rond, d, boven: rond != null && d != null ? rond - d : null, geld: rond != null && d != null && jaar && rond > d ? (rond - d) * jaar : 0, wacht: s[k].wacht };
   });
+  // Halve tegel: alleen de cijfers, groen = gehaald en oranje = boven je doel.
+  if (half) return <>{kop}<div className="wg-rows">{rijen.map((x) => <div key={x.k}><span>{x.naam}</span><b className="num"><em className={x.boven == null ? "" : x.boven <= 0 ? "ok" : "op"}>{x.rond == null ? "–" : nf(x.rond, x.dec)}</em><small>{x.d != null ? ` / ${nf(x.d, x.d % 1 ? 1 : 0)}` : ""} {x.eenheid}</small></b></div>)}</div></>;
   const winst = rijen.reduce((a, b) => (b.geld > (a?.geld || 0) ? b : a), null);
   const gesteld = rijen.some((x) => x.d != null), alles = gesteld && rijen.every((x) => x.boven == null || x.boven <= 0);
   return (
@@ -151,22 +153,22 @@ export function Doelen({ h }) {
   );
 }
 
-// ---- Nu aan: lampen en apparaten, zonder de auto (die heeft een eigen tegel) ----
-export function NuAan({ h }) {
+// ---- Machines die nu aanstaan, zonder de auto (die heeft een eigen tegel) ----
+export function Machines({ h, half }) {
   const { beurten } = useBeurten();
-  const kop = <Head ico={<Ico d={I.aan} />} color="var(--sun)" right={h.oud ? `om ${time(h.oud)}` : null}>Nu aan</Head>;
-  if (!h.states) return <>{kop}<div className="wg-note">{h.wacht ? "Laden…" : PI}</div></>;
-  const lampen = LAMPS.filter((l) => l.entities.some((e) => h.states[e]?.state === "on"));
+  const kop = (r) => <Head ico={<Ico d={I.aan} />} color="var(--sun)" right={r}>Machines</Head>;
+  if (!h.states) return <>{kop()}<div className="wg-note">{h.wacht ? "Laden…" : PI}</div></>;
   const app = nuAan({ live: true, stil: h.oud, energy: h.energie, car: h.auto, verbruikers: h.verbruikers }, null, beurten, Date.now()).filter((x) => x.id !== "auto");
+  const zicht = half ? (app.length > 2 ? 1 : 2) : 6, rest = app.length - zicht;
   return (
     <>
-      {kop}
-      <div className="wg-big num">{lampen.length}<small className="woord">{lampen.length === 1 ? "lamp" : "lampen"}</small></div>
-      <div className="wg-namen">{lampen.length ? lampen.map((l) => l.name).join(", ") : "alles uit"}</div>
-      <div className="wg-rows">
-        {app.slice(0, 3).map((x) => <div key={x.id}><span className="wg-app"><i className="wg-dot" style={{ background: x.kleur }} />{x.naam}</span><b className="num">{x.tekst || "aan"}</b></div>)}
-        {!app.length && <div><span>Geen apparaten aan</span></div>}
-      </div>
+      {kop(h.oud ? `om ${time(h.oud)}` : app.length ? "nu aan" : null)}
+      {app.length ? (
+        <div className="wg-rows wg-mach">
+          {app.slice(0, zicht).map((x) => <div key={x.id}><span className="wg-app"><i className="wg-dot" style={{ background: x.kleur }} />{x.naam}</span><b className="num">{x.tekst || "aan"}</b></div>)}
+          {rest > 0 && <div><span className="wg-app">{app.slice(zicht).map((x) => x.naam).join(", ")}</span></div>}
+        </div>
+      ) : <div className="wg-note">{h.oud ? "Geen verbinding met de Pi." : "Er staat niets aan."}</div>}
     </>
   );
 }
