@@ -211,6 +211,7 @@ export function solarHeadline(s) {
 // stroomtarief, daarna de terugleververgoeding), net kost het stroomtarief.
 export const CAR = { batteryKwh: 77, maxKw: 11, minKw: 4.14 }; // [Gok] accu, pas aan
 const MIN_SUN_KW = 2.5;
+export const SPELING = 2; // zoveel % onder de limiet telt als vol: de auto stopt en meldt niet op de procent nauwkeurig
 const HOUSE_KW = 0.4; // tot HomeWizard echt meet
 
 function hourKey(ts) {
@@ -223,7 +224,7 @@ export function chargePlanner(d, car, { departure, mode = "zon", houseKw }) {
   const rad = Object.fromEntries((d.forecast?.hours || []).map((h) => [h.t.slice(0, 13), h.w]));
   const priceBy = Object.fromEntries(priceHours(d).map((h) => [hourKey(h.t), h.price]));
   const t = tariffFor(d.settings?.tariffs, nlDate());
-  const need = car.soc == null ? 0 : Math.max(0, ((car.target - car.soc) / 100) * CAR.batteryKwh); // accu onbekend: geen advies
+  const need = car.soc == null || car.target - car.soc <= SPELING ? 0 : Math.max(0, ((car.target - car.soc) / 100) * CAR.batteryKwh); // accu onbekend: geen advies
   const house = houseKw ?? HOUSE_KW;
   const maxKw = Math.min(CAR.maxKw, car.laadKw ?? CAR.maxKw); // laadt hij nu langzamer, dan daarmee rekenen
 

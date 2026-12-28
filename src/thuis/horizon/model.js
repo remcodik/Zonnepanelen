@@ -130,7 +130,7 @@ export function buildDay(d, ctx, log, offset, now) {
 
   const isNu = (t) => nu != null && Math.abs(t - nu) < 0.02;
   const at = (t) => {
-    if (isNu(t)) return { pv: Math.max(0, e.zon ?? 0) / 1000, hu: Math.max(0, e.huis ?? 0) / 1000, car: Math.max(0, e.auto ?? 0) / 1000, kind: live ? "live" : "voorbeeld" };
+    if (isNu(t)) return { pv: Math.max(0, e.zon ?? 0) / 1000, hu: Math.max(0, e.huis ?? 0) / 1000, car: Math.max(0, e.auto ?? 0) / 1000, net: e.balans?.laag ? e.net / 1000 : null, kind: live ? "live" : "voorbeeld" };
     return { pv: lees(pv, t), hu: lees(hu, t), car: car[clamp(Math.floor(t / STAP), 0, N)], kind: nu != null && t < nu ? (echt[clamp(Math.floor(t / STAP), 0, N)] ? "gemeten" : gat[clamp(Math.floor(t / STAP), 0, N)] ? "niets" : "geschat") : "verwacht" };
   };
 
@@ -186,8 +186,10 @@ function events(d, ctx, { date, offset, sun, laad }) {
 
 // Verdeling: zon gaat eerst naar het huis, dan naar de auto, de rest terug naar het net.
 // Zonder netmeting (leeg) is niet te zeggen waar de zon heen gaat: dan geen stromen.
-export function verdeling({ pv, hu, car, leeg }) {
+// net = wat de meter zegt (+ af, − terug), als de zonmeting achterloopt: dan telt de meter en niet de zon.
+export function verdeling({ pv, hu, car, leeg, net }) {
   if (leeg) return { zh: 0, za: 0, zn: 0, nh: 0, na: 0 };
+  if (net != null) { const nh = Math.min(hu, Math.max(0, net)); return { zh: hu - nh, za: 0, zn: Math.max(0, -net), nh, na: 0 }; }
   const zh = Math.min(pv, hu), za = Math.min(pv - zh, car);
   return { zh, za, zn: pv - zh - za, nh: hu - zh, na: car - za };
 }

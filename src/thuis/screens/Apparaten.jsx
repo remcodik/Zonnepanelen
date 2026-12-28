@@ -3,6 +3,7 @@
 // apparaat, want de groep hangt aan het begin van de id (tv-…, roomba-…, beurt-…).
 import { useEffect, useRef, useState } from "react";
 import { Icon, P } from "../icons.jsx";
+import { laadStatus } from "../laadstatus.js";
 import { nf } from "../format.js";
 import { APPARATEN } from "../beurten.js";
 import { roombaWeek } from "../roomba.js";
@@ -60,7 +61,7 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
     weg: <Rij id="weg" icon={P.weg} kleur="var(--grid)" naam="Hele huis" status="Lampen en tv uit, Roomba start" snel={snel("weg", "Ik ga weg")} />,
     auto: (
       <Rij id="auto" icon={P.laden} kleur="var(--car)" naam="Auto" open={sub === "auto"} snel={snel("laden-nu", ctx.nuVol.aan ? "Stop laden" : "Nu vol")}
-        status={car.soc == null ? "Geen gegevens" : `${nf(car.soc)}%, ${car.charging ? "laadt" : car.plugged ? "kabel zit erin" : "kabel is los"}${car.climate ? ", warmt op" : ""}${vb}`}>
+        status={car.soc == null ? "Geen gegevens" : `${nf(car.soc)}%, ${laadStatus(car, ctx.nuVol.start).kort}${!car.charging && car.cableOut ? ", kabel is los" : ""}${car.climate ? ", warmt op" : ""}${vb}`}>
         <Tegels list={bij(isAuto)} />
         <p className="note">Op zon en Goedkoopst veranderen alleen het laadadvies. De auto laadt daardoor niet anders.</p>
         <button className="act-link" onClick={() => go("laden")}>Laadplan en accu ›</button>

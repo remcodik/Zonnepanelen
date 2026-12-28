@@ -151,9 +151,9 @@ export function tekenDag(g, L, D, t, f, ts) {
 
 // Linten van bron (zon, net) naar bestemming (huis, auto, terug naar net); dikte = vermogen.
 function linten(g, q, f, ts) {
-  const v = verdeling(f), net = v.nh + v.na, tot = f.pv + net;
+  const v = verdeling(f), net = v.nh + v.na, zon = Math.max(f.pv, v.zh + v.za + v.zn), tot = zon + net;
   const T = clamp(20 + 13 * Math.sqrt(tot), 22, q.max) / Math.max(tot, 0.001);
-  const lo = [0, 0], ro = [0, 0, 0], ls = [f.pv, net].map((w) => w * T), rs = [f.hu, f.car, v.zn].map((w) => w * T);
+  const lo = [0, 0], ro = [0, 0, 0], ls = [zon, net].map((w) => w * T), rs = [f.hu, f.car, v.zn].map((w) => w * T);
   const bz = (k, a, b, c, d) => { const m = 1 - k; return m * m * m * a + 3 * m * m * k * b + 3 * m * k * k * c + k * k * k * d; };
   [[0, 0, v.zh], [0, 1, v.za], [0, 2, v.zn], [1, 0, v.nh], [1, 1, v.na]].filter((l) => l[2] > 0.004).forEach(([a, b, w0], n) => {
     const w = Math.max(2.5, w0 * T), y0 = q.l[a] - ls[a] / 2 + lo[a] + w / 2, y1 = q.r[b] - rs[b] / 2 + ro[b] + w / 2, m = (q.x0 + q.x1) / 2;
