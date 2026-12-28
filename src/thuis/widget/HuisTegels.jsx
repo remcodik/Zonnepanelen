@@ -1,11 +1,13 @@
-// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon en Doelen.
+// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon, Doelen, Nu aan en Boodschappen.
 import { addDays, euro, nf, nlDate, nlHour, power, time } from "../format.js";
 import { opDag, wanneer } from "../agenda.js";
 import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
 import { laadStatus } from "../laadstatus.js";
 import { moetNogLaden, overslaan } from "../seinen.js";
 import { standen } from "../verbruik.js";
-import { HELPERS } from "../../../api/_lib/thuis-config.js";
+import { HELPERS, LAMPS } from "../../../api/_lib/thuis-config.js";
+import { nuAan } from "../aan.js";
+import { useBeurten } from "../beurten.js";
 import { Head, SunIco } from "./Kop.jsx";
 
 const lijn = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -14,6 +16,8 @@ const I = {
   agenda: "M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4",
   auto: "M4 16v-3.5l2-5h12l2 5V16M4 12.5h16M4 16h16M6.5 16v2.5M17.5 16v2.5",
   huis: "M4 11.5 12 5l8 6.5M6.5 10v9h11v-9",
+  aan: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.6.6.8 1.1.8 1.9h6c0-.8.2-1.3.8-1.9A6 6 0 0 0 12 3z",
+  mand: "M4 9h16l-1.5 10h-13zM8 9l3-5M16 9l-3-5",
   doel: "M12 4a8 8 0 1 0 8 8M12 8.5a3.5 3.5 0 1 0 3.5 3.5M12 12l7-7",
 };
 const watt = (w) => { const p = power(w); return w == null ? "–" : <>{p.v}<small>{p.u}</small></>; };
@@ -22,8 +26,8 @@ const PI = "De Pi is niet bereikbaar.";
 
 // ---- Agenda en taken ----
 const MAX = 5; // meer past er nooit; widget.css verbergt wat er op een kleinere tegel niet past
-export function AgendaTaken({ h }) {
-  const now = Date.now(), a = h.agenda, t = h.taken, keuze = t?.data?.dag || {};
+export function AgendaTaken({ data, h }) {
+  const now = Date.now(), a = h.agenda, t = h.taken, keuze = t?.data?.dag || {}, bak = data?.afval?.next;
   const afspraken = a?.data?.items ? opDag(a.data.items, now, MAX) : [];
   // Wat je bij Taken van Dag hebt gehaald, hoeft hier ook niet.
   const taken = (t?.data?.items || []).filter((x) => keuze[x.uid] !== false).sort(opDatum);
@@ -34,6 +38,7 @@ export function AgendaTaken({ h }) {
       <section>
         <Head ico={<Ico d={I.agenda} />} color="var(--grid)" right={a?.fout || a?.data?.stale ? "niet bijgewerkt" : null}>Agenda</Head>
         <ul>{afspraken.map((x) => <li key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i><b>{x.title}</b></li>)}{!afspraken.length && <li className="leeg">{geenA}</li>}</ul>
+        {bak && <p className={`wg-bak${bak.days <= 1 ? " nu" : ""}`}><i style={{ background: bak.soorten[0]?.color }} /><b>{bak.soorten.map((x) => x.kort).join(" + ")}</b><span>{bak.when}</span></p>}
       </section>
       <section>
         <Head ico={<span className="wg-vink" />} color="var(--good)" right={taken.length ? `${taken.length} open` : null}>Taken</Head>
@@ -143,6 +148,38 @@ export function Doelen({ h }) {
         })}
       </div>
       <div className="wg-regel los">{!gesteld ? "Tik om je doelen in te vullen" : alles ? "✓ Alle doelen gehaald" : winst ? <><span>{{ gas: "Gas", sluip: "Altijd aan", huis: "Huis" }[winst.k]} scheelt</span><b className="num">tot {euro(winst.geld, 0)}/jr</b></> : "Streepje = je doel"}</div>
+    </>
+  );
+}
+
+// ---- Nu aan: lampen en apparaten, zonder de auto (die heeft een eigen tegel) ----
+export function NuAan({ h }) {
+  const { beurten } = useBeurten();
+  const kop = <Head ico={<Ico d={I.aan} />} color="var(--sun)" right={h.oud ? `om ${time(h.oud)}` : null}>Nu aan</Head>;
+  if (!h.states) return <>{kop}<div className="wg-note">{h.wacht ? "Laden…" : PI}</div></>;
+  const lampen = LAMPS.filter((l) => l.entities.some((e) => h.states[e]?.state === "on"));
+  const app = nuAan({ live: true, stil: h.oud, energy: h.energie, car: h.auto, verbruikers: h.verbruikers }, null, beurten, Date.now()).filter((x) => x.id !== "auto");
+  return (
+    <>
+      {kop}
+      <div className="wg-big num">{lampen.length}<small className="woord">{lampen.length === 1 ? "lamp" : "lampen"}</small></div>
+      <div className="wg-namen">{lampen.length ? lampen.map((l) => l.name).join(", ") : "alles uit"}</div>
+      <div className="wg-rows">
+        {app.slice(0, 3).map((x) => <div key={x.id}><span className="wg-app"><i className="wg-dot" style={{ background: x.kleur }} />{x.naam}</span><b className="num">{x.tekst || "aan"}</b></div>)}
+        {!app.length && <div><span>Geen apparaten aan</span></div>}
+      </div>
+    </>
+  );
+}
+
+// ---- Boodschappen ----
+export function Boodschappen({ h }) {
+  const b = h.boodschappen, l = b?.data?.items, n = l?.length || 0, zicht = n > 5 ? 4 : 5;
+  return (
+    <>
+      <Head ico={<Ico d={I.mand} />} color="var(--good)" right={n ? `${n} open` : null}>Boodschappen</Head>
+      {!n ? <div className="wg-note">{!b ? "Laden…" : l ? "De lijst is leeg." : b.fout}</div>
+        : <ul className="wg-lijst">{l.slice(0, zicht).map((x) => <li key={x.uid}>{x.titel}</li>)}{n > zicht && <li className="meer">en nog {n - zicht}</li>}</ul>}
     </>
   );
 }
