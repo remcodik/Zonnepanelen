@@ -1,4 +1,4 @@
-// Gegevens voor de tegels Agenda en taken, Auto, Huis, Nu aan, Boodschappen en Doelen. Dezelfde routes en hetzelfde rekenwerk als de
+// Gegevens voor de tegels Agenda en taken, Auto, Huis, Nu aan en Doelen. Dezelfde routes en hetzelfde rekenwerk als de
 // app, elk los opgehaald: is de Pi even weg, dan blijven agenda en zon gewoon staan. Afspraken en taken worden
 // niet op het toestel bewaard; van het huis blijft de laatst gemeten stand staan, met de tijd erbij.
 import { useEffect, useMemo, useState } from "react";
@@ -15,10 +15,9 @@ const BRONNEN = { // naam: [route, elke … ms]
   instellingen: ["/api/settings", 60 * MIN],
   agenda: ["/api/thuis/agenda", 5 * MIN],
   taken: ["/api/thuis/herinneringen", 5 * MIN],
-  boodschappen: ["/api/thuis/boodschappen", 5 * MIN],
 };
 const NODIG = {
-  huis: ["stand", "verbruik", "doelen"], zonweek: ["stand"], auto: ["stand"], agenda: ["agenda", "taken"], aan: ["stand"], boodschappen: ["boodschappen"], doelen: ["verbruik", "doelen", "instellingen"],
+  huis: ["stand", "verbruik", "doelen"], zonweek: ["stand"], auto: ["stand"], agenda: ["agenda", "taken"], aan: ["stand"], doelen: ["verbruik", "doelen", "instellingen"],
 };
 
 // ids = de tegels in beeld. Geeft per bron { data, fout }; data blijft bij een fout de vorige.

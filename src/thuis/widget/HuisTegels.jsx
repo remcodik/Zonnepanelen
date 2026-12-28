@@ -1,4 +1,4 @@
-// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon, Doelen, Nu aan en Boodschappen.
+// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon, Doelen en Nu aan.
 import { addDays, euro, nf, nlDate, nlHour, power, time } from "../format.js";
 import { opDag, wanneer } from "../agenda.js";
 import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
@@ -17,7 +17,6 @@ const I = {
   auto: "M4 16v-3.5l2-5h12l2 5V16M4 12.5h16M4 16h16M6.5 16v2.5M17.5 16v2.5",
   huis: "M4 11.5 12 5l8 6.5M6.5 10v9h11v-9",
   aan: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.6.6.8 1.1.8 1.9h6c0-.8.2-1.3.8-1.9A6 6 0 0 0 12 3z",
-  mand: "M4 9h16l-1.5 10h-13zM8 9l3-5M16 9l-3-5",
   doel: "M12 4a8 8 0 1 0 8 8M12 8.5a3.5 3.5 0 1 0 3.5 3.5M12 12l7-7",
 };
 const watt = (w) => { const p = power(w); return w == null ? "–" : <>{p.v}<small>{p.u}</small></>; };
@@ -168,18 +167,6 @@ export function NuAan({ h }) {
         {app.slice(0, 3).map((x) => <div key={x.id}><span className="wg-app"><i className="wg-dot" style={{ background: x.kleur }} />{x.naam}</span><b className="num">{x.tekst || "aan"}</b></div>)}
         {!app.length && <div><span>Geen apparaten aan</span></div>}
       </div>
-    </>
-  );
-}
-
-// ---- Boodschappen ----
-export function Boodschappen({ h }) {
-  const b = h.boodschappen, l = b?.data?.items, n = l?.length || 0, zicht = n > 5 ? 4 : 5;
-  return (
-    <>
-      <Head ico={<Ico d={I.mand} />} color="var(--good)" right={n ? `${n} open` : null}>Boodschappen</Head>
-      {!n ? <div className="wg-note">{!b ? "Laden…" : l ? "De lijst is leeg." : b.fout}</div>
-        : <ul className="wg-lijst">{l.slice(0, zicht).map((x) => <li key={x.uid}>{x.titel}</li>)}{n > zicht && <li className="meer">en nog {n - zicht}</li>}</ul>}
     </>
   );
 }
