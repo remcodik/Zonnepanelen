@@ -246,6 +246,13 @@
 .hz-main .zuinig-hero>div[aria-hidden]{display:none}
 .hz-main .set-sec{display:block;margin-top:18px}
 
+/* Wandstand: Dag schermvullend, zonder menu en met een grotere klok */
+.hz-knoppen .hz-sluit{width:auto;padding:0 14px;font-size:16px;font-weight:600}
+.wand .hz-onder{padding-bottom:calc(max(env(safe-area-inset-bottom),6px) + 8px)}
+.wand .hz-tijd{font-size:clamp(60px,20vw,78px)}
+.ipad-hz.wand .hz-tijd{font-size:clamp(110px,19vh,168px)}
+.dwars.wand .hz-tijd{font-size:64px}
+
 /* Wekker onder de datum, naast de klok: loopt een lange tekst door, dan over twee regels */
 .hz-meta .hz-klok{position:relative;max-width:100%;text-align:right;text-wrap:balance;font-size:13px;line-height:18px;letter-spacing:-.005em}
 .hz-klok::after{content:"";position:absolute;inset:-4px -8px -12px}
