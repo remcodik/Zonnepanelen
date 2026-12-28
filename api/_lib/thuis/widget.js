@@ -18,7 +18,8 @@ const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 const nlHourMin = (ts) => new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' }).format(ts);
 const DAG = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
-const longDay = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('nl-NL', { weekday: 'long', timeZone: 'UTC' });
+// Met datum erbij: 'maandag' kan ook die van volgende week zijn.
+const shortDay = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const wd = (date) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
 // Rest van vandaag: verwachte dagopbrengst × aandeel instraling dat nog moet komen.
@@ -141,7 +142,7 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     const hr = Number(p.depart.slice(0, 2));
     const hrs = (fc?.hours || []).filter((h) => h.t.startsWith(date) && [hr + 1, hr + 2].includes(Number(h.t.slice(11, 13))));
     vertrek = {
-      date, day: i === 0 ? 'vandaag' : i === 1 ? 'morgen' : longDay(date),
+      date, day: i === 0 ? 'vandaag' : i === 1 ? 'morgen' : shortDay(date),
       wake: fromMin(toMin(p.depart) - week.wake), depart: p.depart, arrive: p.arrive, travel_min: p.travel, google: Boolean(t?.min), dest: dest?.name || null,
       rain_mm: hrs.length ? r1(Math.max(...hrs.map((h) => h.mm ?? 0))) : null,
       rain_pct: hrs.length ? Math.max(...hrs.map((h) => h.pp ?? 0)) : null,

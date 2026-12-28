@@ -62,3 +62,27 @@
 .wg-afv b{font-size:12cqmin;font-weight:650;letter-spacing:-.03em;line-height:1}
 .wg-afv span{font-size:8cqmin;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wg-dot{display:inline-block;width:2.6cqmin;height:2.6cqmin;border-radius:1cqmin;margin-right:2cqmin;vertical-align:middle}
+
+/* iPhone dwars (zelfde grens als phoneLandMq in App.jsx): alle acht widgets in één beeld, vrij van camera-eiland en thuisstreep. */
+@media (orientation:landscape) and (max-height:520px){
+  .wg-grid{box-sizing:border-box;height:100dvh;max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;
+    padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .wg-grid .wg{aspect-ratio:auto;height:100%}
+  /* Kleine tegels: grotere letters, bijzaken weg */
+  .wg-grid .wg-in{padding:6.5cqmin 7cqmin;gap:2cqmin}
+  .wg-grid .wg-foot:not(.wg-ell){display:none}
+  .wg-grid .wg-foot{font-size:6.4cqmin}
+  .wg-grid .wg-wd{width:11cqmin}
+  .wg-grid .wg-head{font-size:6.5cqmin;gap:1.6cqmin}
+  .wg-grid .wg-right{font-size:6cqmin}
+  .wg-grid .wg-rows>div,.wg-grid .wg-wrow,.wg-grid .wg-note{font-size:7.4cqmin}
+  .wg-grid .wg-sub{font-size:6.8cqmin}
+  .wg-grid .wg-val,.wg-grid .wg-day{font-size:6.4cqmin}
+  .wg-grid .wg-bars{gap:1.4cqmin}
+  .wg-grid .wg-arc{flex:0 1 auto;min-height:0}
+  .wg-solo{padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .wg.solo{width:calc(100dvh - 28px - env(safe-area-inset-bottom))}
+  .wg-back{bottom:auto;top:50%;left:calc(100% + 8px);transform:translateY(-50%)}
+  .wg-index{max-width:none;padding:18px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  .wg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
