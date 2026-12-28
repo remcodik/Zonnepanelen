@@ -360,7 +360,8 @@ voeren hun andere stappen gewoon uit.
 ## Slimme regels (27 dec)
 - De regels zijn automatiseringen in Home Assistant; de app zet ze alleen aan of uit. Een regel die daar nog niet staat, heeft bij Instellingen > Slimme regels de knop "Aansluiten": stappen plus de kant-en-klare tekst (`src/thuis/regels.js`) met de echte entity-namen ingevuld (`states[...].echt`). De alias bepaalt de entity-naam en hoort bij `RULES`.
 - "Auto moet nog laden" (rood): Home Assistant kent de werkweek niet. De app zet daarom in het tekstveld `input_text.auto_morgen` de datum van morgen en de kilometers die nodig zijn: heen en terug plus 50 km reserve, 0 zonder rit (`api/_lib/automorgen.js`). Dat gebeurt bij elke wijziging van de werkweek elke avond rond 19:00 of 20:00 (cron `/api/avond`), en als vangnet bij het openen van de app. Klopt de datum niet, dan komt er geen signaal. De regel vergelijkt met het bereik dat de auto zelf meldt.
-- De spots gaan na een signaal terug naar hoe ze stonden. Zijn ze intussen uitgezet, dan blijven ze uit.
+- De spots krijgen na een signaal hun oude kleur en helderheid terug en gaan daarna uit als ze uit stonden of intussen zijn uitgezet. De Hue-bridge onthoudt de laatste kleur, dus zonder dat zouden ze de volgende keer rood of groen aangaan. Een lamp die uit staat geeft zijn kleur niet door: daarom gaan ze vóór het signaal 2 seconden in hun eigen kleur aan. Een kleur die iemand intussen zelf koos blijft staan. Signalen wachten op elkaar. Met de hand starten in HA geeft een korte proef.
+- "Nieuwste tekst plakken" onder een aangesloten regel opent die regel in HA, om de tekst te vervangen.
 - Roomba: elke dag dat hij zuigt (ook via de app gestart) komt in `input_text.roomba_dagen`; vanaf 3 dagen sinds maandag start de regel niet meer.
 - Wasmachine: nog geen regel, dat vraagt een meetstekker die er vast aan zit.
 
