@@ -217,3 +217,35 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
   .wg-index{max-width:none;padding:18px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
   .wg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* iPad: alles in één beeld, schermvullend. Zelfde grens als grootMq in main.jsx. */
+.wg-grid.groot{box-sizing:border-box;height:100dvh;max-width:1500px;gap:14px;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  grid-template:"terug terug terug terug" auto "t-stroom t-stroom t-vertrek t-auto" minmax(0,1fr) "t-stroom t-stroom t-werkweek t-doelen" minmax(0,1fr) "t-agenda t-agenda t-zonweek t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+@media (orientation:portrait){.wg-grid.groot{grid-template:"terug terug terug" auto "t-stroom t-stroom t-vertrek" minmax(0,1fr) "t-stroom t-stroom t-auto" minmax(0,1fr) "t-agenda t-agenda t-werkweek" minmax(0,1fr) "t-zonweek t-doelen t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}}
+.groot .wg-terug{grid-area:terug;position:static}
+.groot .wg,.groot .wg.breed{aspect-ratio:auto;height:100%}
+.groot .wg-in{border-radius:26px}
+.groot .wg-foot:not(.wg-ell){display:none}
+.groot .wg-mach{margin-top:2cqmin}
+.wg-lampen{margin-top:auto;font-size:6.2cqmin;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.wg-lampen span{color:var(--mute);margin-right:2cqmin}
+.groot .wg-ww{margin-inline:-2.6cqmin}
+.groot .wg-wrow{font-size:7cqmin}
+.groot .wg-wd{width:10cqmin}
+.groot .wg-wrow.lang .wg-wdest{font-size:.9em}
+
+/* Stroom nu: stilstaande tekening met een laag die beweegt. Zelfde maten als in Stroom.jsx (520 bij 480). */
+.wg-in:has(>.st){padding:0;background:#0A1124}
+.st{position:absolute;inset:0;overflow:hidden;color:#fff}
+.st svg{position:absolute;inset:0;width:100%;height:100%;display:block;font-variant-numeric:tabular-nums}
+.st-kop{position:absolute;top:22px;left:26px;right:26px;font-size:clamp(20px,4.6cqmin,28px);line-height:1.2;font-weight:600;letter-spacing:-.02em}
+.st-laag{position:absolute;left:0;top:0;width:520px;height:480px;transform-origin:0 0;pointer-events:none}
+.st-licht{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 55%,transparent),0 0 14px 4px currentColor;will-change:transform,opacity}
+.st.nacht .st-laag{opacity:.7}
+.st-gloed{position:absolute;width:190px;height:190px;margin:-95px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.55),rgba(255,214,120,.16) 45%,transparent 70%);animation:st-adem 9s ease-in-out infinite alternate;will-change:opacity}
+.st-wiek{position:absolute;left:358px;top:276px;width:40px;height:40px;margin:-20px;animation:st-draai linear infinite;will-change:transform;
+  background:linear-gradient(#93A0C2 0 0) center/2.5px 100% no-repeat,linear-gradient(#93A0C2 0 0) center/100% 2.5px no-repeat}
+.st-wiek.rust{animation-play-state:paused}
+@keyframes st-adem{from{opacity:.65}to{opacity:1}}
+@keyframes st-draai{from{transform:rotate(12deg)}to{transform:rotate(372deg)}}
+@media (prefers-reduced-motion:reduce){.st-gloed,.st-wiek{animation:none}.st-wiek{transform:rotate(12deg)}}

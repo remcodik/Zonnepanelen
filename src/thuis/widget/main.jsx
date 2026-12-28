@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import "../thuis.css";
 import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
-import { WIDGETS, ALLES, Widget, VAN_WIDGET } from "./Widgets.jsx";
+import { WIDGETS, ALLES, ALLES_GROOT, Widget, VAN_WIDGET } from "./Widgets.jsx";
 import { OP_BEGINSCHERM, NaarSafari, Kopieer } from "./Safari.jsx";
 import { useHuisData } from "./huisdata.js";
 import { BEWAARD } from "../werkweek.js";
@@ -39,6 +39,18 @@ function useWidgetData(on) {
     return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener(BEWAARD, load); };
   }, [on]);
   return { data, err };
+}
+
+// iPad (of een groot venster op de pc): alle tegels samen vullen het scherm, met meer inhoud per tegel.
+const grootMq = window.matchMedia("(min-width: 760px) and (min-height: 700px)");
+function useGroot() {
+  const [groot, setGroot] = useState(grootMq.matches);
+  useEffect(() => {
+    const f = () => setGroot(grootMq.matches);
+    grootMq.addEventListener("change", f);
+    return () => grootMq.removeEventListener("change", f);
+  }, []);
+  return groot;
 }
 
 function useHash() {
@@ -86,7 +98,7 @@ function Index({ data }) {
       </ol>
       {OP_BEGINSCHERM && <p className="mute">Opent Safari niet? Tik op de widget zelf en kies onderaan Kopieer link.</p>}
       <div className="wg-list">
-        {[ALLES_LINK, ...WIDGETS].map((w) => (
+        {[ALLES_LINK, ...WIDGETS.filter((w) => !w.ipad)].map((w) => (
           <div key={w.id} className="wg-link">
             <a href={`#${w.id}`}>
               <span className="wg-link-ico" style={{ color: w.color }}>{w.emoji}</span>
@@ -110,11 +122,11 @@ function Index({ data }) {
 
 function Gate() {
   const { auth, check } = useAuth();
-  const id = useHash();
+  const id = useHash(), groot = useGroot();
   const ok = auth && (!auth.required || auth.ok);
   const { data, err } = useWidgetData(Boolean(ok));
   const w = WIDGETS.find((x) => x.id === id);
-  const h = useHuisData(Boolean(ok), id === "alle" ? ALLES.flat() : w ? [w.id] : []);
+  const h = useHuisData(Boolean(ok), id === "alle" ? (groot ? ALLES_GROOT : ALLES.flat()) : w ? [w.id] : []);
   const lijst = useRef(false); // deze keer via de lijst binnengekomen
   if (!w && id !== "alle") lijst.current = true;
   useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Thuis" : "Widgets"); }, [w, id]);
@@ -124,9 +136,9 @@ function Gate() {
   const los = OP_BEGINSCHERM && lijst.current && <div className="wg-los"><NaarSafari id={id} titel={w?.title || ALLES_LINK.title}>Open in Safari</NaarSafari><Kopieer key={id} id={id} /></div>;
   if (id === "alle") {
     return (
-      <main className="wg-grid">
+      <main className={`wg-grid${groot ? " groot" : ""}`}>
         <Terug lijst={lijst.current} />
-        {ALLES.map((x) => Array.isArray(x) ? <div key={x[0]} className="wg-paar">{x.map((y) => <Widget key={y} id={y} data={data} h={h} err={err} half />)}</div> : <Widget key={x} id={x} data={data} h={h} err={err} />)}
+        {groot ? ALLES_GROOT.map((x) => <Widget key={x} id={x} data={data} h={h} err={err} groot />) : ALLES.map((x) => Array.isArray(x) ? <div key={x[0]} className="wg-paar">{x.map((y) => <Widget key={y} id={y} data={data} h={h} err={err} half />)}</div> : <Widget key={x} id={x} data={data} h={h} err={err} />)}
         {los}
       </main>
     );

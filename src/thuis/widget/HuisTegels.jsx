@@ -5,7 +5,7 @@ import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
 import { laadStatus } from "../laadstatus.js";
 import { moetNogLaden, overslaan } from "../seinen.js";
 import { standen } from "../verbruik.js";
-import { HELPERS } from "../../../api/_lib/thuis-config.js";
+import { HELPERS, LAMPS } from "../../../api/_lib/thuis-config.js";
 import { nuAan } from "../aan.js";
 import { useBeurten } from "../beurten.js";
 import { Head, SunIco } from "./Kop.jsx";
@@ -154,12 +154,13 @@ export function Doelen({ h, half }) {
 }
 
 // ---- Machines die nu aanstaan, zonder de auto (die heeft een eigen tegel) ----
-export function Machines({ h, half }) {
+export function Machines({ h, half, groot }) {
   const { beurten } = useBeurten();
   const kop = (r) => <Head ico={<Ico d={I.aan} />} color="var(--sun)" right={r}>Machines</Head>;
   if (!h.states) return <>{kop()}<div className="wg-note">{h.wacht ? "Laden…" : PI}</div></>;
   const app = nuAan({ live: true, stil: h.oud, energy: h.energie, car: h.auto, verbruikers: h.verbruikers }, null, beurten, Date.now()).filter((x) => x.id !== "auto");
-  const zicht = half ? (app.length > 2 ? 1 : 2) : 6, rest = app.length - zicht;
+  const lampen = groot && !h.oud ? LAMPS.filter((l) => l.entities.some((e) => h.states[e]?.state === "on")).map((l) => l.name) : [];
+  const zicht = half ? (app.length > 2 ? 1 : 2) : lampen.length ? 3 : 6, rest = app.length - zicht;
   return (
     <>
       {kop(h.oud ? `om ${time(h.oud)}` : app.length ? "nu aan" : null)}
@@ -169,6 +170,7 @@ export function Machines({ h, half }) {
           {rest > 0 && <div><span className="wg-app">{app.slice(zicht).map((x) => x.naam).join(", ")}</span></div>}
         </div>
       ) : <div className="wg-note">{h.oud ? "Geen verbinding met de Pi." : "Er staat niets aan."}</div>}
+      {lampen.length > 0 && <div className="wg-lampen"><span>Licht aan</span>{lampen.join(", ")}</div>}
     </>
   );
 }
