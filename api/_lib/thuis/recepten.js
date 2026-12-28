@@ -12,9 +12,7 @@
 import crypto from 'node:crypto';
 import { redis, sendError, HttpError } from '../enphase.js';
 import { loginRequired, isAuthed, requireRead, receptToken, receptTokenValid } from '../auth.js';
-import { haConfigured, haFetch } from '../ha.js';
-import { BOODSCHAPPEN } from '../thuis-config.js';
-import { getMap, toActual } from '../entitymap.js';
+import { voegBoodschappenToe } from './boodschappen.js';
 import { receptVanLink, fotoVanLink, fotoSoort } from './receptlink.js';
 
 const KEY = 'thuis:recepten';
@@ -132,34 +130,6 @@ async function vanIphone(invoer) {
   return { ok: true, melding: kop + foto };
 }
 
-const status = (id) => haFetch(`/api/states/${id}`).catch((e) => {
-  if (/status 404/.test(e.message)) return null;
-  throw e;
-});
-
-async function boodschappen(items) {
-  const wil = [...new Set(lijst(items, 80).map((x) => str(x, 200)).filter(Boolean))];
-  if (!wil.length) throw new HttpError(400, 'Niets gekozen');
-  if (!haConfigured()) throw new HttpError(409, 'Home Assistant is nog niet gekoppeld');
-  const id = toActual(await getMap(), BOODSCHAPPEN);
-  const st = await status(id);
-  if (!st || st.state === 'unavailable') throw new HttpError(409, 'De lijst Boodschappen is nog niet gekoppeld');
-  const r = await haFetch('/api/services/todo/get_items?return_response', { method: 'POST', body: JSON.stringify({ entity_id: id, status: ['needs_action'] }) });
-  const er = new Set((r?.service_response?.[id]?.items || []).map((x) => x.summary));
-  const nieuw = wil.filter((x) => !er.has(x));
-  // Eén voor één: zo blijft de volgorde van het recept staan en klopt het aantal bij een storing.
-  let n = 0;
-  try {
-    for (const item of nieuw) {
-      await haFetch('/api/services/todo/add_item', { method: 'POST', body: JSON.stringify({ entity_id: id, item }) });
-      n++;
-    }
-  } catch (e) {
-    throw new HttpError(502, n ? `${n} van ${nieuw.length} toegevoegd, daarna viel Home Assistant weg. Tik nog eens, dubbele worden overgeslagen.` : e.message);
-  }
-  return { toegevoegd: n, alOpLijst: wil.length - nieuw.length };
-}
-
 export default async function recepten(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -230,7 +200,10 @@ export default async function recepten(req, res) {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.status(200).end(f.buf);
     }
-    if (body.boodschappen) return res.status(200).json(await boodschappen(body.boodschappen));
+    if (body.boodschappen) {
+      const { toegevoegd, alOpLijst } = await voegBoodschappenToe(body.boodschappen);
+      return res.status(200).json({ toegevoegd, alOpLijst });
+    }
     if (!body.recept && typeof body.tekst === 'string' && ID.test(body.nieuwId || '')) {
       const stuk = JSON.parse((await redis(['HGET', NIEUW, body.nieuwId])) || 'null');
       if (!stuk) throw new HttpError(404, 'Dit stuk is al bewaard of weggegooid');

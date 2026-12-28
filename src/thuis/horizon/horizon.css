@@ -107,6 +107,8 @@
 .hz-main .act-place button{height:36px;font-size:13px}
 .hz-main .hz-seg{margin:4px 0 14px}
 .hz-main .hs-seg{grid-auto-flow:column;grid-auto-columns:auto;gap:2px}
+/* Vijf onderdelen passen op de iPhone niet naast elkaar: drie boven, twee onder. */
+@media (max-width:599px){.hz-main .hs-seg.vijf{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}.hs-seg.vijf button{grid-column:span 2}.hs-seg.vijf button:nth-child(n+4){grid-column:span 3}}
 .hz-main .hs-seg button{padding:0 2px;font-size:clamp(13px,3.75vw,15px)}
 .hz-main .pill{height:44px;border-radius:14px;background:var(--chip);border:0;font-size:15px}
 .hz-main .pill.on{background:var(--ink);color:var(--bg)}
@@ -480,6 +482,9 @@
 .rc-klaar small{font-size:14px;line-height:19px;color:var(--sun);font-weight:600}
 .rc-klaar i{font-style:normal;font-size:22px}
 .rc-onder{margin-top:14px}
+.bs-weg{flex:none;width:44px;height:44px;margin-right:-10px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+.bs-terug{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 16px;border-radius:14px;background:var(--chip);font-size:16px}
+.bs-terug span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc .bs-terug .act-link{flex:none}
 .rc-kop{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .rc-pers{display:flex;align-items:center;font-size:15px}
 .rc-pers span{min-width:66px;text-align:center}
@@ -635,3 +640,4 @@ button.ap-kop{cursor:pointer}
 .deurbel-dag .bel{color:var(--grid)}
 .deurbel-dag i{flex:none;width:8px;height:8px;margin:0 4px;border-radius:4px;background:var(--mute)}
 .deurbel-dag .act-link{display:inline;margin-left:8px;padding:0;min-height:0}
+.rg-nieuw{align-self:flex-start;min-height:44px;padding:0 0 0 22px;background:transparent;border:0;color:var(--grid);font:inherit;font-size:14px;cursor:pointer}

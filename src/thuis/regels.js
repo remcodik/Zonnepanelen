@@ -11,6 +11,91 @@ export const ROOD_VAN = "21:30", ROOD_TOT = "23:30";
 
 const lijst = (ids, n) => ids.map((e) => `${" ".repeat(n)}- ${e}`).join("\n");
 
+// Signaal op de spots, gedeeld door rood, groen en blauw. Een lamp die uit staat vertelt HA zijn kleur
+// niet, en de Hue-bridge onthoudt de laatste kleur, dus ook die van het signaal. Daarom: spots eerst
+// kort aan in hun eigen kleur, die bewaren, dan pas het signaal. Aan het eind krijgt elke spot zijn eigen
+// kleur terug, en gaat daarna uit als hij uit stond of met de hand is uitgezet. Koos iemand intussen
+// zelf een kleur, dan blijft die staan. scene.spots_bezet voorkomt dat twee signalen elkaars kleur bewaren.
+const ANDERS = { laden: ["vaatwasser_klaar", "auto_vol_melding"], vol: ["auto_vergeten_te_laden", "vaatwasser_klaar"], klaar: ["auto_vergeten_te_laden", "auto_vol_melding"] };
+const signaal = (n, id, { rgb, wacht, voor = "", op = "" }) => {
+  const [a, b] = SPOTS.map(n);
+  return `actions:
+${voor}  - wait_template: >-
+      {{ states.scene.spots_bezet is none
+         or (${ANDERS[id].map((x) => `state_attr('automation.${x}', 'current') | int(0)`).join("\n             + ")}) == 0 }}
+    timeout: "${id === "laden" ? "00:02:00" : "02:10:00"}"
+${op}  - action: scene.create
+    data:
+      scene_id: spots_bezet
+      snapshot_entities:
+        - ${a}
+  - variables:
+      spots: [${a}, ${b}]
+      was_uit: "{{ spots | select('is_state', 'off') | list }}"
+      proef: "{{ trigger is not defined or trigger.platform is none }}"
+  - action: light.turn_on
+    target:
+      entity_id: "{{ spots }}"
+  - delay: "00:00:02"
+  - action: scene.create
+    data:
+      scene_id: spots_oud_1
+      snapshot_entities:
+        - ${a}
+  - action: scene.create
+    data:
+      scene_id: spots_oud_2
+      snapshot_entities:
+        - ${b}
+  - action: light.turn_on
+    target:
+      entity_id: "{{ spots }}"
+    data:
+      rgb_color: [${rgb.join(", ")}]
+      brightness_pct: 60
+  - delay: "00:00:03"
+  - variables:
+      kleur: "{{ spots | map('state_attr', 'xy_color') | map('string') | list }}"
+${wacht}
+  - delay: "00:00:02"
+  - repeat:
+      count: 2
+      sequence:
+        - variables:
+            spot: "{{ spots[repeat.index - 1] }}"
+            uit: "{{ is_state(spot, 'off') }}"
+        - if:
+            - condition: template
+              value_template: >-
+                {{ uit or (is_state(spot, 'on')
+                   and state_attr(spot, 'xy_color') | string == kleur[repeat.index - 1]) }}
+          then:
+            - action: scene.turn_on
+              target:
+                entity_id: "scene.spots_oud_{{ repeat.index }}"
+            - if:
+                - condition: template
+                  value_template: "{{ uit or spot in was_uit }}"
+              then:
+                - delay: "00:00:01"
+                - action: light.turn_off
+                  target:
+                    entity_id: "{{ spot }}"
+  - action: scene.delete
+    target:
+      entity_id: scene.spots_bezet`;
+};
+// Eerder stoppen zodra iemand zelf aan een van de spots zit.
+const AANGERAAKT = "spots | map('state_attr', 'xy_color') | map('string') | list != kleur";
+// Na het wachten op een ander signaal kan het te laat zijn geworden.
+const NOG_OP_TIJD = `  - condition: template
+    value_template: >-
+      {{ trigger is not defined or trigger.platform is none
+         or '07:00' <= now().strftime('%H:%M') < '23:30' }}
+`;
+const seconden = (t) => `  - wait_template: "{{ ${AANGERAAKT} }}"
+    timeout: "${t}"`;
+
 // n(entity) = echte naam in HA. Elke regel: welke entities nodig zijn, welk tekstveld, en de tekst.
 export const YAML = {
   laden: {
@@ -43,37 +128,13 @@ conditions:
          and 0 <= accu < limiet - 2
          and not is_state('${n(K.charging)}', 'on')
          and not is_state('${n(K.chargeState)}', 'charging') }}
-actions:
-  - wait_template: >-
-      {{ state_attr('automation.vaatwasser_klaar', 'current') | int(0) == 0
-         and state_attr('automation.auto_vol_melding', 'current') | int(0) == 0 }}
-    timeout: "00:02:00"
-  - action: scene.create
-    data:
-      scene_id: spots_voor_rood
-      snapshot_entities:
-${lijst(SPOTS.map(n), 8)}
-  - action: light.turn_on
-    target:
-      entity_id:
-${lijst(SPOTS.map(n), 8)}
-    data:
-      rgb_color: [255, 0, 0]
-      brightness_pct: 60
-  - delay: "00:00:05"
-  - wait_template: >-
+${signaal(n, "laden", { rgb: [255, 0, 0], wacht: `  - wait_template: >-
       {{ is_state('${n(K.charging)}', 'on')
          or is_state('${n(K.chargeState)}', 'charging')
-         or is_state('${n(SPOTS[0])}', 'off')
+         or ${AANGERAAKT}
          or now().strftime('%H:%M') >= '${ROOD_TOT}' }}
-    timeout: "02:05:00"
-    continue_on_timeout: true
-  - condition: state
-    entity_id: ${n(SPOTS[0])}
-    state: "on"
-  - action: scene.turn_on
-    target:
-      entity_id: scene.spots_voor_rood
+    timeout:
+      seconds: "{{ 7 if proef else 7500 }}"` })}
 mode: single
 max_exceeded: silent
 `,
@@ -93,27 +154,12 @@ conditions:
   - condition: numeric_state
     entity_id: zone.home
     above: 0
-actions:
-  - delay: "00:00:05"
+${signaal(n, "vol", { rgb: [0, 255, 0], wacht: seconden("00:00:10"), op: NOG_OP_TIJD, voor: `  - delay: "00:00:05"
   - condition: template
     value_template: >-
-      {{ states('${n(K.soc)}') | float(0) >= states('${n(K.limit)}') | float(80) - 1 }}
-  - action: scene.create
-    data:
-      scene_id: spots_voor_groen
-      snapshot_entities:
-${lijst(SPOTS.map(n), 8)}
-  - action: light.turn_on
-    target:
-      entity_id:
-${lijst(SPOTS.map(n), 8)}
-    data:
-      rgb_color: [0, 255, 0]
-      brightness_pct: 60
-  - delay: "00:00:10"
-  - action: scene.turn_on
-    target:
-      entity_id: scene.spots_voor_groen
+      {{ trigger is not defined or trigger.platform is none
+         or states('${n(K.soc)}') | float(0) >= states('${n(K.limit)}') | float(80) - 1 }}
+` })}
 mode: single
 max_exceeded: silent
 `,
@@ -134,23 +180,7 @@ conditions:
   - condition: numeric_state
     entity_id: zone.home
     above: 0
-actions:
-  - action: scene.create
-    data:
-      scene_id: spots_voor_blauw
-      snapshot_entities:
-${lijst(SPOTS.map(n), 8)}
-  - action: light.turn_on
-    target:
-      entity_id:
-${lijst(SPOTS.map(n), 8)}
-    data:
-      rgb_color: [0, 60, 255]
-      brightness_pct: 60
-  - delay: "00:01:00"
-  - action: scene.turn_on
-    target:
-      entity_id: scene.spots_voor_blauw
+${signaal(n, "klaar", { rgb: [0, 60, 255], wacht: seconden("00:01:00"), op: NOG_OP_TIJD })}
 mode: single
 max_exceeded: silent
 `,
