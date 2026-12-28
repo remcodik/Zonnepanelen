@@ -21,7 +21,7 @@ import { TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
 import { LaadSetup } from "./Planner.jsx";
 import Uitklap from "./Uitklap.jsx";
-import { aansluiten } from "../regels.js";
+import { aansluiten, YAML } from "../regels.js";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -254,7 +254,7 @@ function Laad({ d, go, ctx }) {
 }
 
 // Eén regel aansluiten: hooguit een tekstveld maken, daarna de kant-en-klare tekst plakken in Home Assistant.
-function Aansluiten({ r, d }) {
+function Aansluiten({ r, d, vervang }) {
   const a = aansluiten(r.id, d.states);
   if (!a) return null;
   if (a.mist.length) return <p className="note">Nog niet mogelijk: {a.mist.length === 1 ? "één onderdeel is" : `${a.mist.length} onderdelen zijn`} niet gekoppeld ({a.mist.map((e) => e.split(".")[1].replaceAll("_", " ")).join(", ")}). Doe dat eerst bij Instellingen, Aansluiten.</p>;
@@ -276,13 +276,13 @@ function Aansluiten({ r, d }) {
       )}
       {(!h || h.ok) && (
         <>
-          <b>{h ? "Stap 2: regel plakken" : "Regel plakken"}</b>
+          <b>{vervang ? "Regel vervangen" : h ? "Stap 2: regel plakken" : "Regel plakken"}</b>
           <ol>
             <li>Tik op <b>Kopieer regel</b> en open daarna Home Assistant.</li>
             <li>Tik rechtsboven op de drie puntjes, kies <b>Bewerken in YAML</b>.</li>
             <li>Haal weg wat er staat, plak en tik op <b>Opslaan</b>. Laat de naam staan: daaraan herkent de app de regel.</li>
           </ol>
-          <div className="rg-kn"><button className="pill on" onClick={() => kopieer(a.yaml, "Regel")}>Kopieer regel</button>{open("/config/automation/edit/new")}</div>
+          <div className="rg-kn"><button className="pill on" onClick={() => kopieer(a.yaml, "Regel")}>Kopieer regel</button>{open(`/config/automation/edit/${vervang ? encodeURIComponent(d.states[r.entity].autoId) : "new"}`)}</div>
           <details className="va-uitleg"><summary>Bekijk de tekst</summary><pre className="rg-yaml">{a.yaml}</pre></details>
         </>
       )}
@@ -309,6 +309,8 @@ function Regels({ d, go }) {
               ? <button className="switch sm" aria-label={r.t} aria-pressed={r.on} onClick={() => d.toggleRule(r)}><span /></button>
               : !r.nog && <button className="pill" aria-expanded={open === r.id} aria-label={`${r.t} aansluiten`} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Sluit" : "Aansluiten"}</button>}
           </div>
+          {r.known && d.live && YAML[r.id] && d.states?.[r.entity]?.autoId && <button className="rg-nieuw" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Sluit" : "Nieuwste tekst plakken"}</button>}
+          {open === r.id && r.known && <Aansluiten r={r} d={d} vervang />}
           {open === r.id && !r.known && <>{r.let && <p className="note">{r.let}</p>}<Aansluiten r={r} d={d} /></>}
         </div>
       ))}
