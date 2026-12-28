@@ -263,6 +263,16 @@ De app toont dan het nachtverbruik als schatting ("±"); wat teruggaat blijft wa
 Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
 en blijven bewaard als Home Assistant opnieuw begint.
 
+### Verbruiksdoelen (28 dec)
+
+Drie vaste doelen die je zelf invult: huis zonder auto (kWh per dag), altijd aan (W) en gas (m³ per jaar). De eerste twee staan
+op Inzicht > Stroom, gas op Inzicht > Gas; het formulier is hetzelfde. Ze vervangen het oude doel in procenten (`thuis:doel` in de browser).
+Opslag: `/api/thuis/doelen` (Redis `thuis:doelen`), alleen ingelogd. Er staan bewust geen standaarddoelen in de code.
+Een voorstel kan via een link: `#inzicht/zuinig/<base64url van {"huis":..,"sluip":..,"gas":..}>`; er wordt pas iets bewaard na Opslaan.
+Huis = gemiddelde van de laatste 7 hele dagen, altijd aan = mediaan van 14 nachten: dezelfde cijfers als bovenaan Stroom.
+Gas hangt aan het weer, dus `gasPrognose` (`api/_lib/doelen.js`) deelt het gemeten gas door het deel van een normaal jaar dat bij die
+dagen hoort (gewogen graaddagen, 2.847 in een normaal jaar, 20% warm water als aanname). Vanaf 7 hele dagen met temperatuur.
+
 ## Gas (27 dec)
 
 Inzicht > Gas (`#inzicht/gas`). De gasmeter hangt achter de slimme meter en komt via HomeWizard in Home Assistant als apparaat

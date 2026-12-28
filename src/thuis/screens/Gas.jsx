@@ -6,6 +6,7 @@ import { tariffFor } from "../../calc.js";
 import { periodes, som, stooklijn, gasBijWeer, gasKosten } from "../verbruik.js";
 import { DeltaChip } from "../viz.jsx";
 import { Staven } from "./HuisAuto.jsx";
+import Doelen from "./Doelen.jsx";
 import Uitklap from "./Uitklap.jsx";
 
 const SOORT = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"]];
@@ -141,6 +142,7 @@ export default function Gas({ d, vb }) {
       {demo && <div className="banner">Voorbeeld, geen eigen metingen. Het wordt echt zodra Home Assistant meet.</div>}
       {oud && <div className="banner err">Gas is voor het laatst gemeten tot {sinds(g.tot)}.</div>}
       <Overzicht g={g} tariffs={tariffs} lijn={lijn} />
+      <Doelen v={v} demo={demo} tariffs={tariffs} velden={["gas"]} />
       <Wanneer g={g} demo={demo} />
       <Weer g={g} lijn={lijn} demo={demo} />
     </>

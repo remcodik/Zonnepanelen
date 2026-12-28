@@ -1,5 +1,4 @@
 // Kleine visuele verdicts in plaats van zinnen: percentage groot, kleur zegt beter/slechter.
-import { useId } from "react";
 
 const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±");
 // better: "lower" = minder is beter (verbruik), "higher" = meer is beter (opbrengst)
@@ -45,30 +44,6 @@ export function DeltaBar({ pct, better = "lower", goal = null, range = 30, base 
         <span>{base}</span>
         <span>{better === "lower" ? "meer" : "beter"}</span>
       </div>
-    </div>
-  );
-}
-
-// Ring met percentage in het midden; optioneel doel als streepje op de ring.
-export function Ring({ value, max = 100, size = 96, stroke = 10, color = "var(--good)", goal = null, children, track = "var(--chip)" }) {
-  const id = useId().replace(/:/g, "");
-  const r = (size - stroke) / 2, C = 2 * Math.PI * r;
-  const f = Math.max(0, Math.min(1, value / max));
-  const g = goal != null ? Math.max(0, Math.min(1, goal / max)) : null;
-  return (
-    <div style={{ position: "relative", width: size, height: size, flex: "none" }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" style={{ transform: "rotate(-90deg)", overflow: "visible" }}>
-        <defs>
-          <linearGradient id={`g${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity=".55" />
-            <stop offset="1" stopColor={color} />
-          </linearGradient>
-        </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#g${id})`} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${f * C} ${C}`} style={{ transition: "stroke-dasharray .8s cubic-bezier(.2,.8,.2,1)", filter: `drop-shadow(0 0 6px color-mix(in srgb, ${color} 50%, transparent))` }} />
-        {g != null && (() => { const a = g * 2 * Math.PI; const x1 = size / 2 + (r - stroke) * Math.cos(a), y1 = size / 2 + (r - stroke) * Math.sin(a), x2 = size / 2 + (r + stroke) * Math.cos(a), y2 = size / 2 + (r + stroke) * Math.sin(a); return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />; })()}
-      </svg>
-      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", textAlign: "center" }}>{children}</div>
     </div>
   );
 }
