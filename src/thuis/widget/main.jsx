@@ -1,12 +1,13 @@
-// Losse widgets van de Thuis-app: /thuis/w.html#zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
+// Losse widgets van de Thuis-app: /thuis/w.html#agenda, #auto, #huis, #zonweek, #doelen, #zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
 // Eén pagina per widget, zodat je hem los op je iPhone-beginscherm zet of als klein venster op de pc opent.
-// Alle cijfers komen uit /api/thuis/widget (dezelfde bron als de Scriptable-widgets).
+// Zon, vertrek en afval komen uit /api/thuis/widget (dezelfde bron als de Scriptable-widgets), het huis uit huisdata.js.
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../thuis.css";
 import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
-import { WIDGETS, Widget, VAN_WIDGET } from "./Widgets.jsx";
+import { WIDGETS, ALLES, Widget, VAN_WIDGET } from "./Widgets.jsx";
+import { useHuisData } from "./huisdata.js";
 
 const pref = localStorage.getItem("thuis:theme");
 document.documentElement.classList.toggle("dark", pref ? pref === "dark" : true);
@@ -99,20 +100,21 @@ function Gate() {
   const ok = auth && (!auth.required || auth.ok);
   const { data, err } = useWidgetData(Boolean(ok));
   const w = WIDGETS.find((x) => x.id === id);
+  const h = useHuisData(Boolean(ok), id === "alle" ? ALLES : w ? [w.id] : []);
   const lijst = useRef(false); // deze keer via de lijst binnengekomen
   if (!w && id !== "alle") lijst.current = true;
-  useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Zon & werk" : "Widgets"); }, [w, id]);
+  useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Thuis" : "Widgets"); }, [w, id]);
   if (!auth) return <div className="login" />;
   if (auth.required && !auth.ok) return <Login onOk={check} />;
   if (id === "alle") {
     return (
       <main className="wg-grid">
         <Terug lijst={lijst.current} />
-        {WIDGETS.map((x) => <Widget key={x.id} id={x.id} data={data} err={err} />)}
+        {ALLES.map((x) => <Widget key={x} id={x} data={data} h={h} err={err} />)}
       </main>
     );
   }
-  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} err={err} solo /></main>;
+  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} h={h} err={err} solo /></main>;
   return <Index data={data} />;
 }
 

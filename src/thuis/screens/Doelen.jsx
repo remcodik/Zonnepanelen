@@ -2,10 +2,9 @@
 // Op Stroom staan huis en altijd aan, op Gas het gasdoel; wijzigen doe je op beide plekken in hetzelfde formulier.
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "../api.js";
-import { euro, nf, nlDate } from "../format.js";
-import { tariffFor } from "../../calc.js";
-import { besparing, sluipNu, som } from "../verbruik.js";
-import { DOELEN, leesDoel, gasPrognose } from "../../../api/_lib/doelen.js";
+import { euro, nf } from "../format.js";
+import { standen } from "../verbruik.js";
+import { DOELEN, leesDoel } from "../../../api/_lib/doelen.js";
 import Uitklap from "./Uitklap.jsx";
 
 const VELDEN = [["huis", "Huis, zonder auto", "kWh per dag"], ["sluip", "Altijd aan", "watt"], ["gas", "Gas", "m³ per jaar"]];
@@ -33,18 +32,6 @@ function useDoelen() {
   }, []);
   const opslaan = async (v) => { const r = await postJson("/api/thuis/doelen", v); bewaard = r; setDoel(r); setFout(null); };
   return { doel, fout, opslaan };
-}
-
-// Per doel: hoe sta je ervoor. nu = null zolang er te weinig gemeten is, dan zegt `wacht` wat er nog nodig is.
-function standen(v, tariffs) {
-  const vol = v.dagen.filter((d) => d.vol).slice(-7), stroom = besparing(tariffs), gasPrijs = tariffFor(tariffs, nlDate())?.gas;
-  const g = gasPrognose(v.gas?.dagen || []);
-  const dagen = (n) => `${n} ${n === 1 ? "dag" : "dagen"}`;
-  return {
-    huis: { nu: vol.length ? som(vol, (d) => d.huis) / vol.length : null, dec: 1, eenheid: "kWh per dag", wacht: "Er is nog geen hele dag gemeten", hoe: vol.length === 1 ? "laatste hele dag" : `gemiddeld over ${vol.length} hele dagen`, jaar: stroom && 365 * stroom },
-    sluip: { nu: sluipNu(v.dagen), dec: 0, eenheid: "W", wacht: "Er is nog geen nacht gemeten", hoe: "normale nacht", jaar: stroom && 8.76 * stroom },
-    gas: { nu: g.jaar ?? null, dec: 0, eenheid: "m³ per jaar", circa: true, wacht: `Nog ${dagen(g.nodig)} meten`, hoe: `verwacht, uit ${dagen(g.n)}`, jaar: gasPrijs },
-  };
 }
 
 function Rij({ naam, s, doel }) {

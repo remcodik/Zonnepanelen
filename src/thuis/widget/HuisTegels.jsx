@@ -1,0 +1,148 @@
+// Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon en Doelen.
+import { addDays, euro, nf, nlDate, nlHour, power, time } from "../format.js";
+import { opDag, wanneer } from "../agenda.js";
+import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
+import { laadStatus } from "../laadstatus.js";
+import { moetNogLaden, overslaan } from "../seinen.js";
+import { standen } from "../verbruik.js";
+import { HELPERS } from "../../../api/_lib/thuis-config.js";
+import { Head, SunIco } from "./Kop.jsx";
+
+const lijn = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
+const Ico = ({ d }) => <svg width="1em" height="1em" viewBox="0 0 24 24" {...lijn} aria-hidden="true"><path d={d} /></svg>;
+const I = {
+  agenda: "M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4",
+  auto: "M4 16v-3.5l2-5h12l2 5V16M4 12.5h16M4 16h16M6.5 16v2.5M17.5 16v2.5",
+  huis: "M4 11.5 12 5l8 6.5M6.5 10v9h11v-9",
+  doel: "M12 4a8 8 0 1 0 8 8M12 8.5a3.5 3.5 0 1 0 3.5 3.5M12 12l7-7",
+};
+const watt = (w) => { const p = power(w); return w == null ? "–" : <>{p.v}<small>{p.u}</small></>; };
+const pw = (w) => { const p = power(w); return `${p.v} ${p.u}`; };
+const PI = "De Pi is niet bereikbaar.";
+
+// ---- Agenda en taken ----
+const MAX = 5; // meer past er nooit; widget.css verbergt wat er op een kleinere tegel niet past
+export function AgendaTaken({ h }) {
+  const now = Date.now(), a = h.agenda, t = h.taken, keuze = t?.data?.dag || {};
+  const afspraken = a?.data?.items ? opDag(a.data.items, now, MAX) : [];
+  // Wat je bij Taken van Dag hebt gehaald, hoeft hier ook niet.
+  const taken = (t?.data?.items || []).filter((x) => keuze[x.uid] !== false).sort(opDatum);
+  const geenA = !a ? "Laden…" : a.data?.none ? "Agenda nog koppelen" : a.fout && !a.data ? "Agenda niet bereikbaar" : "Geen afspraken";
+  const geenT = !t ? "Laden…" : t.fout && !t.data ? "Taken niet bereikbaar" : "Niets te doen";
+  return (
+    <div className="wg-at">
+      <section>
+        <Head ico={<Ico d={I.agenda} />} color="var(--grid)" right={a?.fout || a?.data?.stale ? "niet bijgewerkt" : null}>Agenda</Head>
+        <ul>{afspraken.map((x) => <li key={`${x.start}${x.title}`}><i>{wanneer(x, now)}</i><b>{x.title}</b></li>)}{!afspraken.length && <li className="leeg">{geenA}</li>}</ul>
+      </section>
+      <section>
+        <Head ico={<span className="wg-vink" />} color="var(--good)" right={taken.length ? `${taken.length} open` : null}>Taken</Head>
+        <ul>{taken.slice(0, MAX).map((x) => { const w = taakWanneer(x.due, now); return <li key={x.uid} className={w.rang === 0 ? "laat" : ""}><i>{w.tekst || "geen datum"}</i><b>{x.titel}</b></li>; })}{!taken.length && <li className="leeg">{geenT}</li>}</ul>
+      </section>
+    </div>
+  );
+}
+
+// ---- Auto ----
+export function Auto({ h }) {
+  const c = h.auto, now = Date.now();
+  const kop = (r) => <Head ico={<Ico d={I.auto} />} color="var(--car)" right={r}>Auto</Head>;
+  if (c?.soc == null) return <>{kop()}<div className="wg-note">{h.wacht ? "Laden…" : c ? "De auto geeft nu geen gegevens door." : PI}</div></>;
+  const st = laadStatus(c), kw = h.energie?.auto;
+  const [dag, km] = String(h.states[HELPERS.autoMorgen]?.state || "").split(" ");
+  const bekend = dag === addDays(nlDate(now), 1) && !overslaan(h.states, now).includes("laden");
+  const nodig = bekend ? Number(km) : null, tekort = bekend && moetNogLaden({ states: h.states, car: c }, now);
+  return (
+    <>
+      {kop(h.oud ? `om ${time(h.oud)}` : c.home ? "thuis" : c.home === false ? "weg" : null)}
+      <div className="wg-big num">{nf(c.soc)}<small>%</small></div>
+      <div className="wg-baan auto" role="img" aria-label={`Accu ${nf(c.soc)}%, laadlimiet ${c.target}%`}><i style={{ width: `${c.soc}%` }} /><s style={{ left: `${c.target}%` }} /></div>
+      <div className="wg-rows">
+        <div><span>{st.bezig ? "Laadt" : "Laden"}</span><b className="num">{st.bezig ? (c.laadBron !== "elders" && kw > 100 ? pw(kw) : "ergens anders") : c.cableOut ? "kabel los" : c.plugged ? "kabel zit erin" : "nee"}</b></div>
+        <div><span>Bereik</span><b className="num">{c.range == null ? "–" : `${nf(c.range)} km`}</b></div>
+        {nodig != null && <div><span>Morgen</span><b className={`num${tekort ? " wg-let" : ""}`}>{!nodig ? "geen rit" : tekort ? "nog laden" : `${nodig} km nodig`}</b></div>}
+      </div>
+    </>
+  );
+}
+
+// ---- Huis: wat het nu vraagt en vandaag per uur, zonder de auto ----
+export function Huis({ h }) {
+  const e = h.energie, v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, today = nlDate();
+  const uren = Array(24).fill(null);
+  for (const [t, huis] of v?.uren || []) if (nlDate(t) === today) uren[nlHour(t)] = huis;
+  const dag = v?.dagen?.find((d) => d.date === today), doel = h.doelen?.data?.huis, max = Math.max(0.4, ...uren);
+  const uit = e?.net == null ? null : e.net < -20 ? `${pw(-e.net)} terug naar het net` : e.zon > 20 && e.net <= 20 ? "helemaal van de zon" : e.zon > 20 ? "van zon en net" : "van het net";
+  return (
+    <>
+      <Head ico={<Ico d={I.huis} />} color="var(--grid)" right={h.oud ? `om ${time(h.oud)}` : null}>Huis nu</Head>
+      <div className="wg-big num">{watt(e?.huis)}</div>
+      <div className="wg-sub">{h.wacht ? "Laden…" : e ? uit : PI}</div>
+      {uren.some((x) => x != null) ? (
+        <>
+          <div className="wg-uren" role="img" aria-label="Stroomverbruik van het huis vandaag per uur">{uren.map((x, i) => <i key={i} className={x == null ? "leeg" : x === max ? "top" : ""} style={{ height: `${x == null ? 3 : Math.max(5, (x / max) * 100)}%` }} />)}</div>
+          <div className="wg-as num"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+        </>
+      ) : <div className="wg-note wg-duw">{v ? "Vandaag nog niets per uur gemeten." : h.verbruik ? "Verbruik per uur is nu niet te laden." : "Laden…"}</div>}
+      {dag && <div className="wg-regel"><span>Vandaag</span><b className="num">{nf(dag.huis, 1)}{doel ? ` van ${nf(doel, doel % 1 ? 1 : 0)}` : ""} kWh</b></div>}
+    </>
+  );
+}
+
+// ---- Zon: vijf dagen terug, vandaag (met wat er nog komt) en morgen ----
+export function ZonWeek({ data, h }) {
+  const z = data.zon || {}, m = data.morgen || {}, w = h.energie && !h.oud ? h.energie.zon : z.w;
+  const rest = z.rest_kwh > 0.05 ? z.rest_kwh : 0;
+  const vakken = [...(data.week7?.days || []).slice(-6).map((x) => ({ k: x.date, d: x.today ? "nu" : x.d, kwh: x.kwh, straks: x.today ? rest : 0, nu: x.today })), { k: "morgen", d: "mrg", kwh: null, straks: m.kwh || 0, morgen: true }];
+  const max = Math.max(0.1, ...vakken.map((x) => (x.kwh || 0) + x.straks));
+  const diff = m.kwh != null && m.today_kwh ? Math.round((m.kwh / m.today_kwh - 1) * 100) : null;
+  return (
+    <>
+      <Head ico={<SunIco />} color="var(--sun)" right={w == null ? null : `nu ${pw(w)}`}>Zon</Head>
+      <div className="wg-big num klein">{nf(z.today_kwh, 1)}<small>kWh vandaag</small></div>
+      <div className="wg-sub">{rest ? `nog ${nf(rest, 1)} kWh verwacht` : m.kwh != null ? `morgen ${diff == null || Math.abs(diff) > 300 ? `${nf(m.kwh, 1)} kWh` : Math.abs(diff) < 10 ? "ongeveer hetzelfde" : `${Math.abs(diff)}% ${diff > 0 ? "meer" : "minder"}`}` : ""}</div>
+      <div className="wg-bars zon">
+        {vakken.map((x) => (
+          <div key={x.k} className={`wg-col${x.nu ? " nu" : ""}`}>
+            <span className="wg-val num">{x.kwh == null && !x.straks ? "–" : nf((x.kwh || 0) + (x.nu ? 0 : x.straks), (x.kwh || x.straks) < 10 ? 1 : 0)}</span>
+            {x.straks > 0 && <i className="straks" style={{ height: `calc((100% - var(--wg-staafrand)) * ${(x.straks / max).toFixed(3)})` }} />}
+            {!x.morgen && <i style={{ height: `calc((100% - var(--wg-staafrand)) * ${Math.max(0.03, (x.kwh || 0) / max).toFixed(3)})` }} />}
+            <span className="wg-day">{x.d}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---- Mijn doelen: huis per dag, altijd aan en gas per jaar ----
+const DOEL = [["huis", "Huis / dag", "kWh"], ["sluip", "Altijd aan", "W"], ["gas", "Gas / jaar", "m³"]];
+export function Doelen({ h }) {
+  const v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, doel = h.doelen?.data;
+  const kop = <Head ico={<Ico d={I.doel} />} color="var(--good)">Besparen</Head>;
+  if (!v) return <>{kop}<div className="wg-note">{h.verbruik ? "Verbruik is nu niet te laden." : "Laden…"}</div></>;
+  const s = standen(v, h.instellingen?.data?.tariffs || []);
+  const rijen = DOEL.map(([k, naam, eenheid]) => {
+    const { nu, dec, jaar } = s[k], rond = nu == null ? null : Math.round(nu * 10 ** dec) / 10 ** dec, d = doel?.[k] ?? null;
+    return { k, naam, eenheid, dec, rond, d, boven: rond != null && d != null ? rond - d : null, geld: rond != null && d != null && jaar && rond > d ? (rond - d) * jaar : 0, wacht: s[k].wacht };
+  });
+  const winst = rijen.reduce((a, b) => (b.geld > (a?.geld || 0) ? b : a), null);
+  const gesteld = rijen.some((x) => x.d != null), alles = gesteld && rijen.every((x) => x.boven == null || x.boven <= 0);
+  return (
+    <>
+      {kop}
+      <div className="wg-doel">
+        {rijen.map((x) => {
+          const max = Math.max((x.d || 0) * 1.25, x.rond || 0) || 1;
+          return (
+            <div key={x.k}>
+              <p><span>{x.naam}</span><b className="num">{x.rond == null ? "–" : nf(x.rond, x.dec)}<small>{x.d != null ? ` / ${nf(x.d, x.d % 1 ? 1 : 0)}` : ""} {x.eenheid}</small></b></p>
+              {x.rond == null ? <em>{x.wacht}</em> : <div className="wg-baan"><i className={x.boven != null && x.boven <= 0 ? "ok" : ""} style={{ width: `${(x.rond / max) * 100}%` }} />{x.d != null && <s style={{ left: `${(x.d / max) * 100}%` }} />}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="wg-regel los">{!gesteld ? "Tik om je doelen in te vullen" : alles ? "✓ Alle doelen gehaald" : winst ? <><span>{{ gas: "Gas", sluip: "Altijd aan", huis: "Huis" }[winst.k]} scheelt</span><b className="num">tot {euro(winst.geld, 0)}/jr</b></> : "Streepje = je doel"}</div>
+    </>
+  );
+}
