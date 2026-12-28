@@ -3,6 +3,9 @@
 //   "2026-12-28 190"  = op die dag 190 km nodig (heen en terug plus reserve)
 //   "2026-12-28 0"    = geen rit (vrij, feestdag, thuiswerken, vakantie)
 // De datum staat erbij, zodat een oude waarde nooit een signaal geeft.
+// Vinkt Remco een regel voor vandaag af, dan komen die datum en de regels erachter:
+//   "2026-12-29 0 2026-12-28 laden vol"
+// Bij "laden" worden de km ook 0, zodat een oudere tekst van de rode regel het eveneens snapt.
 import { getJson, nlDate, addDays } from './enphase.js';
 import { WEEK_DEFAULT, isWorkday, isHomeDay, destFor } from './week.js';
 import { getRoute, travelFor } from './route.js';
@@ -10,6 +13,7 @@ import { nlTs } from './nltime.js';
 import { haConfigured, haFetch } from './ha.js';
 import { HELPERS } from './thuis-config.js';
 
+export const OVER_KEY = 'thuis:regels:over'; // { date, ids } = vandaag afgevinkte regels
 export const RESERVE_KM = 50; // kou, omrijden en file
 const ENKEL_KM = 70; // zelfde terugval als horizon/model.js, als Google de afstand niet geeft
 
@@ -44,9 +48,12 @@ export async function stuurAutoMorgen(stored, { pogingen = 1 } = {}) {
   let fout;
   for (let i = 0; i < pogingen; i++) {
     try {
+      const over = await getJson(OVER_KEY);
+      const ids = over?.date === nlDate() ? over.ids : [];
       const { date, km } = await kmMorgen(stored ?? (await getJson('thuis:werkweek')));
-      await haFetch('/api/services/input_text/set_value', { method: 'POST', body: JSON.stringify({ entity_id: HELPERS.autoMorgen, value: `${date} ${km}` }) });
-      return { sent: true, date, km };
+      const value = [date, ids.includes('laden') ? 0 : km, ...(ids.length ? [over.date, ...ids] : [])].join(' ');
+      await haFetch('/api/services/input_text/set_value', { method: 'POST', body: JSON.stringify({ entity_id: HELPERS.autoMorgen, value }) });
+      return { sent: true, date, km, value };
     } catch (e) {
       // 400 = het tekstveld bestaat (nog) niet: opnieuw proberen helpt dan niet.
       if (e.haStatus === 400) return { sent: false, reason: 'tekstveld ontbreekt in Home Assistant' };

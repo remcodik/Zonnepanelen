@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { opDag, wanneer } from "../agenda.js";
 import { useHerinneringen } from "../herinneringen.js";
+import Sein from "./Sein.jsx";
 import Herinneringen from "./Herinneringen.jsx";
 
 // Wat er staat als er geen afspraken zijn. `taak` = er staat al een taak onder.
@@ -26,6 +27,7 @@ export default function Dagvak({ d, now, go }) {
         {!afspraken.length && <span className="leeg"><b>{leeg(a, h, h.openstaand.some(h.opDag))}</b></span>}
         {(a?.stale || a?.warning) && <small>Agenda niet bijgewerkt</small>}
       </button>
+      <Sein d={d} now={now} go={go} />
       <Herinneringen h={h} open={open} setOpen={setOpen} now={now} go={go} />
     </div>
   );

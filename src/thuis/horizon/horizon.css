@@ -389,7 +389,7 @@
 .her-regel b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .her-vink[aria-checked=true]+.her-regel b{text-decoration:line-through;color:#B4BDDC}
 .her-regel i{flex:none;font-style:normal;font-size:14px;color:#B4BDDC}
-.hz-her em{flex:none;font-style:normal;font-size:14px;font-weight:600;color:#D5DBF0;white-space:nowrap}
+.hz-dagvak .her-regel em,.hz-her em{flex:none;font-style:normal;font-size:14px;font-weight:600;color:#D5DBF0;white-space:nowrap}
 .hz-her em.laat{color:#FFC75A}
 .her-paneel{left:-14px;right:-14px;top:calc(100% + 10px);bottom:auto;padding:6px 14px}
 .her-paneel{--ink:#fff;--mute:#B4BDDC;--line:#28315C;--grid:#9FB0FF}
@@ -416,7 +416,7 @@
 .tk-dag[aria-pressed=true]{background:var(--grid);border-color:var(--grid);color:var(--bg)}
 .her-paneel .tk-dag[aria-pressed=true]{color:#10173A}
 .her-paneel p{margin:8px 0;font-size:14px;color:#B4BDDC}
-.ipad-hz .her-regel{font-size:19px}.ipad-hz .hz-her em{font-size:16px}
+.ipad-hz .her-regel{font-size:19px}.ipad-hz .hz-dagvak .her-regel em{font-size:16px}
 /* Breed: het vlak staat naast de klok, zodat de horizon hoog blijft */
 .ipad-hz .hz-kop,.dwars .hz-kop{grid-template-columns:auto minmax(0,1fr) auto}
 .ipad-hz .hz-dagvak,.dwars .hz-dagvak{grid-column:2;grid-row:1;align-self:center;justify-self:center;width:100%;max-width:560px}

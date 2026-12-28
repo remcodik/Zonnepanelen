@@ -17,11 +17,12 @@ import Bronnen from "./Bronnen.jsx";
 import { IphoneUitleg } from "./Acties.jsx";
 import HerinneringenUitleg from "./Herinneringen.jsx";
 import { SALDERING_END } from "../../../api/_lib/zonprijs.js";
-import { TAKEN } from "../../../api/_lib/thuis-config.js";
+import { HELPERS, TAKEN } from "../../../api/_lib/thuis-config.js";
 import { useWerkweek } from "../werkweek.js";
 import { LaadSetup } from "./Planner.jsx";
 import Uitklap from "./Uitklap.jsx";
 import { aansluiten, YAML } from "../regels.js";
+import { overslaan } from "../seinen.js";
 
 const FIELDS = [
   ["stroom", "Stroom", "€/kWh"],
@@ -292,6 +293,7 @@ function Aansluiten({ r, d, vervang }) {
 
 function Regels({ d, go }) {
   const [open, setOpen] = useState(null);
+  const over = overslaan(d.states), kan = d.live && d.states?.[HELPERS.autoMorgen];
   const staat = (r) => (r.known ? "" : r.nog ? ` · ${r.nog}` : " · nog niet in Home Assistant");
   return (
     <>
@@ -309,6 +311,7 @@ function Regels({ d, go }) {
               ? <button className="switch sm" aria-label={r.t} aria-pressed={r.on} onClick={() => d.toggleRule(r)}><span /></button>
               : !r.nog && <button className="pill" aria-expanded={open === r.id} aria-label={`${r.t} aansluiten`} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Sluit" : "Aansluiten"}</button>}
           </div>
+          {r.known && r.on && kan && YAML[r.id] && <button className="rg-nieuw" onClick={() => d.slaOver(r.id, !over.includes(r.id))}>{over.includes(r.id) ? "Vandaag overgeslagen, zet terug" : "Vandaag overslaan"}</button>}
           {r.known && d.live && YAML[r.id] && d.states?.[r.entity]?.autoId && <button className="rg-nieuw" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "Sluit" : "Nieuwste tekst plakken"}</button>}
           {open === r.id && r.known && <Aansluiten r={r} d={d} vervang />}
           {open === r.id && !r.known && <>{r.let && <p className="note">{r.let}</p>}<Aansluiten r={r} d={d} /></>}

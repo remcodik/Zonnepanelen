@@ -5,96 +5,97 @@ import { DEVICES, HELPERS, LAMPS } from "../../api/_lib/thuis-config.js";
 
 const K = DEVICES.skoda;
 const SPOTS = LAMPS.find((l) => l.id === "spots_c").entities.slice(0, 2);
+const INFUSE = LAMPS.find((l) => l.id === "infuse").entities[0]; // midden in de woonkamer, alleen bij rood
 const BUITEN = LAMPS.find((l) => l.id === "voordeur").entities;
 const BINNEN = LAMPS.filter((l) => !["achter_l", "achter_r", "voordeur"].includes(l.id)).flatMap((l) => l.entities);
 export const ROOD_VAN = "21:30", ROOD_TOT = "23:30";
+// Hoe lang de spots rood, groen of blauw blijven (wens Remco, 28 dec).
+const DUUR = "00:01:00";
 
 const lijst = (ids, n) => ids.map((e) => `${" ".repeat(n)}- ${e}`).join("\n");
 
-// Signaal op de spots, gedeeld door rood, groen en blauw. Een lamp die uit staat vertelt HA zijn kleur
-// niet, en de Hue-bridge onthoudt de laatste kleur, dus ook die van het signaal. Daarom: spots eerst
-// kort aan in hun eigen kleur, die bewaren, dan pas het signaal. Aan het eind krijgt elke spot zijn eigen
+// Vandaag afgevinkt in de app? Die zet dan achter de km de datum van vandaag en de regels (api/_lib/automorgen.js).
+const TEKST = `states('${HELPERS.autoMorgen}').split(' ')`;
+const over = (id) => `(${TEKST}[2:3] == [now().strftime('%Y-%m-%d')] and '${id}' in ${TEKST}[3:])`;
+const nietOver = (id) => `  - condition: template
+    value_template: "{{ not ${over(id)} }}"`;
+
+// Signaal op de lampen, gedeeld door rood, groen en blauw. Een lamp die uit staat vertelt HA zijn kleur
+// niet, en de Hue-bridge onthoudt de laatste kleur, dus ook die van het signaal. Daarom: lampen eerst
+// kort aan in hun eigen kleur, die bewaren, dan pas het signaal. Aan het eind krijgt elke lamp zijn eigen
 // kleur terug, en gaat daarna uit als hij uit stond of met de hand is uitgezet. Koos iemand intussen
 // zelf een kleur, dan blijft die staan. scene.spots_bezet voorkomt dat twee signalen elkaars kleur bewaren.
+// Een lamp die niet bereikbaar is doet niet mee; de rest gaat gewoon door.
 const ANDERS = { laden: ["vaatwasser_klaar", "auto_vol_melding"], vol: ["auto_vergeten_te_laden", "vaatwasser_klaar"], klaar: ["auto_vergeten_te_laden", "auto_vol_melding"] };
-const signaal = (n, id, { rgb, wacht, voor = "", op = "" }) => {
-  const [a, b] = SPOTS.map(n);
-  return `actions:
+const signaal = (n, id, { rgb, voor = "", stop = "", lampen = SPOTS }) => `actions:
 ${voor}  - wait_template: >-
       {{ states.scene.spots_bezet is none
          or (${ANDERS[id].map((x) => `state_attr('automation.${x}', 'current') | int(0)`).join("\n             + ")}) == 0 }}
-    timeout: "${id === "laden" ? "00:02:00" : "02:10:00"}"
-${op}  - action: scene.create
+    timeout: "00:05:00"
+  - condition: template
+    value_template: >-
+      {{ trigger is not defined or trigger.platform is none
+         or ('07:00' <= now().strftime('%H:%M') < '23:30'
+             and not ${over(id)}) }}
+  - action: scene.create
     data:
       scene_id: spots_bezet
       snapshot_entities:
-        - ${a}
+        - ${n(SPOTS[0])}
   - variables:
-      spots: [${a}, ${b}]
-      was_uit: "{{ spots | select('is_state', 'off') | list }}"
-      proef: "{{ trigger is not defined or trigger.platform is none }}"
+      lampen: "{{ [${lampen.map((e) => `'${n(e)}'`).join(", ")}] | select('is_state', ['on', 'off']) | list }}"
+      was_uit: "{{ lampen | select('is_state', 'off') | list }}"
   - action: light.turn_on
     target:
-      entity_id: "{{ spots }}"
+      entity_id: "{{ lampen }}"
   - delay: "00:00:02"
-  - action: scene.create
-    data:
-      scene_id: spots_oud_1
-      snapshot_entities:
-        - ${a}
-  - action: scene.create
-    data:
-      scene_id: spots_oud_2
-      snapshot_entities:
-        - ${b}
+  - repeat:
+      count: "{{ lampen | length }}"
+      sequence:
+        - action: scene.create
+          data:
+            scene_id: "spots_oud_{{ repeat.index }}"
+            snapshot_entities: "{{ [lampen[repeat.index - 1]] }}"
   - action: light.turn_on
     target:
-      entity_id: "{{ spots }}"
+      entity_id: "{{ lampen }}"
     data:
       rgb_color: [${rgb.join(", ")}]
       brightness_pct: 60
   - delay: "00:00:03"
   - variables:
-      kleur: "{{ spots | map('state_attr', 'xy_color') | map('string') | list }}"
-${wacht}
+      kleur: "{{ lampen | map('state_attr', 'xy_color') | map('string') | list }}"
+  - wait_template: >-
+      {{ lampen | map('state_attr', 'xy_color') | map('string') | list != kleur
+         or ${over(id)}${stop} }}
+    timeout: "${DUUR}"
   - delay: "00:00:02"
   - repeat:
-      count: 2
+      count: "{{ lampen | length }}"
       sequence:
         - variables:
-            spot: "{{ spots[repeat.index - 1] }}"
-            uit: "{{ is_state(spot, 'off') }}"
+            lamp: "{{ lampen[repeat.index - 1] }}"
+            uit: "{{ is_state(lamp, 'off') }}"
         - if:
             - condition: template
               value_template: >-
-                {{ uit or (is_state(spot, 'on')
-                   and state_attr(spot, 'xy_color') | string == kleur[repeat.index - 1]) }}
+                {{ uit or (is_state(lamp, 'on')
+                   and state_attr(lamp, 'xy_color') | string == kleur[repeat.index - 1]) }}
           then:
             - action: scene.turn_on
               target:
                 entity_id: "scene.spots_oud_{{ repeat.index }}"
             - if:
                 - condition: template
-                  value_template: "{{ uit or spot in was_uit }}"
+                  value_template: "{{ uit or lamp in was_uit }}"
               then:
                 - delay: "00:00:01"
                 - action: light.turn_off
                   target:
-                    entity_id: "{{ spot }}"
+                    entity_id: "{{ lamp }}"
   - action: scene.delete
     target:
       entity_id: scene.spots_bezet`;
-};
-// Eerder stoppen zodra iemand zelf aan een van de spots zit.
-const AANGERAAKT = "spots | map('state_attr', 'xy_color') | map('string') | list != kleur";
-// Na het wachten op een ander signaal kan het te laat zijn geworden.
-const NOG_OP_TIJD = `  - condition: template
-    value_template: >-
-      {{ trigger is not defined or trigger.platform is none
-         or '07:00' <= now().strftime('%H:%M') < '23:30' }}
-`;
-const seconden = (t) => `  - wait_template: "{{ ${AANGERAAKT} }}"
-    timeout: "${t}"`;
 
 // n(entity) = echte naam in HA. Elke regel: welke entities nodig zijn, welk tekstveld, en de tekst.
 export const YAML = {
@@ -102,7 +103,7 @@ export const YAML = {
     nodig: [K.soc, K.range, K.limit, K.charging, K.chargeState, DEVICES.presence, ...SPOTS],
     helper: { entity: HELPERS.autoMorgen, naam: "Auto morgen" },
     maak: (n) => `alias: Auto vergeten te laden
-description: Spots en-suite 1 en 2 rood als de auto te weinig heeft voor morgen en niet laadt.
+description: Spots en-suite 1 en 2 en de lamp midden in de woonkamer een minuut rood als de auto te weinig heeft voor morgen en niet laadt.
 triggers:
   - trigger: time
     at: "${ROOD_VAN}:00"
@@ -122,19 +123,16 @@ conditions:
       {% set km = states('${n(K.range)}') | float(-1) %}
       {% set accu = states('${n(K.soc)}') | float(-1) %}
       {% set limiet = states('${n(K.limit)}') | float(80) %}
-      {{ m | length == 2
+      {{ m | length >= 2
          and m[0] == (now() + timedelta(days=1)).strftime('%Y-%m-%d')
          and 0 <= km < m[1] | float(0)
          and 0 <= accu < limiet - 2
          and not is_state('${n(K.charging)}', 'on')
          and not is_state('${n(K.chargeState)}', 'charging') }}
-${signaal(n, "laden", { rgb: [255, 0, 0], wacht: `  - wait_template: >-
-      {{ is_state('${n(K.charging)}', 'on')
-         or is_state('${n(K.chargeState)}', 'charging')
-         or ${AANGERAAKT}
-         or now().strftime('%H:%M') >= '${ROOD_TOT}' }}
-    timeout:
-      seconds: "{{ 7 if proef else 7500 }}"` })}
+${nietOver("laden")}
+${signaal(n, "laden", { rgb: [255, 0, 0], lampen: [...SPOTS, INFUSE], stop: `
+         or is_state('${n(K.charging)}', 'on')
+         or is_state('${n(K.chargeState)}', 'charging')` })}
 mode: single
 max_exceeded: silent
 `,
@@ -142,7 +140,7 @@ max_exceeded: silent
   vol: {
     nodig: [K.soc, K.limit, K.chargeState, ...SPOTS],
     maak: (n) => `alias: Auto vol melding
-description: Spots en-suite 1 en 2 tien seconden groen als de auto klaar is met laden.
+description: Spots en-suite 1 en 2 een minuut groen als de auto klaar is met laden.
 triggers:
   - trigger: state
     entity_id: ${n(K.chargeState)}
@@ -154,7 +152,8 @@ conditions:
   - condition: numeric_state
     entity_id: zone.home
     above: 0
-${signaal(n, "vol", { rgb: [0, 255, 0], wacht: seconden("00:00:10"), op: NOG_OP_TIJD, voor: `  - delay: "00:00:05"
+${nietOver("vol")}
+${signaal(n, "vol", { rgb: [0, 255, 0], voor: `  - delay: "00:00:05"
   - condition: template
     value_template: >-
       {{ trigger is not defined or trigger.platform is none
@@ -180,7 +179,8 @@ conditions:
   - condition: numeric_state
     entity_id: zone.home
     above: 0
-${signaal(n, "klaar", { rgb: [0, 60, 255], wacht: seconden("00:01:00"), op: NOG_OP_TIJD })}
+${nietOver("klaar")}
+${signaal(n, "klaar", { rgb: [0, 60, 255] })}
 mode: single
 max_exceeded: silent
 `,
@@ -213,6 +213,8 @@ actions:
       - conditions:
           - condition: trigger
             id: weg
+          - condition: template
+            value_template: "{{ not ${over("weg")} }}"
           - condition: template
             value_template: "{{ vandaag not in dagen and dagen | length < ${DEVICES.roomba.maxPerWeek} }}"
           - condition: state
@@ -258,6 +260,9 @@ triggers:
   - trigger: time
     at: "23:30:00"
     id: uit
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == 'uit' or not ${over("buiten")} }}"
 actions:
   - action: "light.turn_{{ 'on' if trigger.id == 'aan' else 'off' }}"
     target:
@@ -274,6 +279,8 @@ triggers:
     entity_id: zone.home
     below: 1
     for: "00:10:00"
+conditions:
+${nietOver("uit")}
 actions:
   - action: light.turn_off
     target:
