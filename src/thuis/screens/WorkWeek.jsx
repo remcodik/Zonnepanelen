@@ -66,7 +66,7 @@ function Timeline({ p }) {
 }
 
 // Snelknoppen per dag: Thuis, je twee laatste favorieten en Zoek. Tik = alleen die dag.
-function QuickDest({ n, week, onMore }) {
+export function QuickDest({ n, week, onMore }) {
   const cur = n.dest?.id;
   const top = (week.places || []).slice(0, 2);
   // Gekozen plaats direct na Thuis, daarna de andere favorieten.
@@ -91,7 +91,7 @@ function QuickDest({ n, week, onMore }) {
 
 // Een tik op Thuis of een plaats geldt alleen voor die datum. Zeg dat, en maak "elke week" één tik ver:
 // anders krijg je de week erna toch weer een wekker.
-function Geldt({ n, week }) {
+export function Geldt({ n, week }) {
   const wd = weekday(n.date);
   const los = Boolean(week.destOn?.[n.date]) && week.dest?.[wd]?.id !== n.dest?.id;
   if (!los && !n.home) return null;

@@ -8,6 +8,7 @@ import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
 import { WIDGETS, ALLES, Widget, VAN_WIDGET } from "./Widgets.jsx";
 import { useHuisData } from "./huisdata.js";
+import { BEWAARD } from "../werkweek.js";
 
 const pref = localStorage.getItem("thuis:theme");
 document.documentElement.classList.toggle("dark", pref ? pref === "dark" : true);
@@ -33,7 +34,8 @@ function useWidgetData(on) {
     const t = setInterval(load, 5 * 60000);
     const vis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", vis);
-    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+    window.addEventListener(BEWAARD, load); // werkweek aangepast: Wekker en vertrek veranderen mee
+    return () => { alive = false; clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener(BEWAARD, load); };
   }, [on]);
   return { data, err };
 }
@@ -100,7 +102,7 @@ function Gate() {
   const ok = auth && (!auth.required || auth.ok);
   const { data, err } = useWidgetData(Boolean(ok));
   const w = WIDGETS.find((x) => x.id === id);
-  const h = useHuisData(Boolean(ok), id === "alle" ? ALLES : w ? [w.id] : []);
+  const h = useHuisData(Boolean(ok), id === "alle" ? ALLES.flat() : w ? [w.id] : []);
   const lijst = useRef(false); // deze keer via de lijst binnengekomen
   if (!w && id !== "alle") lijst.current = true;
   useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Thuis" : "Widgets"); }, [w, id]);
@@ -110,7 +112,7 @@ function Gate() {
     return (
       <main className="wg-grid">
         <Terug lijst={lijst.current} />
-        {ALLES.map((x) => <Widget key={x} id={x} data={data} h={h} err={err} />)}
+        {ALLES.map((x) => Array.isArray(x) ? <div key={x[0]} className="wg-paar">{x.map((y) => <Widget key={y} id={y} data={data} h={h} err={err} half />)}</div> : <Widget key={x} id={x} data={data} h={h} err={err} />)}
       </main>
     );
   }

@@ -44,3 +44,6 @@ export function kelvinToHex(k) {
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
   return rgbToHex([r, g, b].map((x) => Math.max(0, Math.min(255, x))));
 }
+
+// "Voorbeeld Europe BV" → "Voorbeeld Europe": de rechtsvorm zegt niets en kost ruimte.
+export const kortNaam = (s) => s?.replace(/[\s,]+(b\.?\s?v\.?|n\.?\s?v\.?)$/i, "");
