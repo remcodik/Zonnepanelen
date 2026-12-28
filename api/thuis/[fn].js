@@ -10,7 +10,7 @@
 //   /api/thuis/wake    wektijd als tekst voor de iPhone-opdracht
 //   /api/thuis/klok    wekkers die echt aan staan in Klok (iPhone-opdracht stuurt ze)
 //   /api/thuis/sessions laadsessies (voorbeeld, import of later HA)
-//   /api/thuis/deurbel  één deurbelfoto uit HA (alleen ingelogd)
+//   /api/thuis/deurbel  wanneer er de afgelopen 7 dagen is aangebeld (alleen ingelogd)
 //   /api/thuis/dynamisch vast vs dynamisch contract per maand (schaduwberekening)
 //   /api/thuis/leren   verbruik per apparaat afgeleid uit de sprong in woningverbruik
 //   /api/thuis/widget  alle widgetcijfers (ingelogd of ?t=widgetsleutel)

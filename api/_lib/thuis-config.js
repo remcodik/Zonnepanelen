@@ -97,10 +97,12 @@ export const DEVICES = {
   roomba: { vacuum: 'vacuum.roomba', maxPerWeek: 3 },
   tv: { player: 'media_player.samsung_tv' },
   vaat: { state: 'sensor.vaatwasser_operation_state', remote: 'binary_sensor.vaatwasser_remote_start', program: 'select.vaatwasser_selected_program', start: 'script.vaatwasser_start' }, // Siemens via Home Connect; script uit packages/vaatwasser.yaml
-  // Ring-deurbel zonder abonnement. HA maakt bij elke druk op de bel een foto in
-  // /media/deurbel (packages/deurbel.yaml); de Folder-integratie houdt de lijst bij.
-  // Namen [Gok]: standaard Ring-integratie met een bel die "Voordeur" heet.
-  deurbel: { ding: 'event.voordeur_ding', camera: 'camera.voordeur_live_view', fotos: 'sensor.deurbel' },
+  // Ring-deurbel via de Ring-integratie. Heten ze in HA anders, dan vindt vindDeurbel ze.
+  // Geen foto's: zonder Ring-abonnement geeft HA geen beeld door (docs/THUIS.md, Deurbel).
+  deurbel: {
+    ding: 'event.voordeur_ding', beweging: 'event.voordeur_beweging', activiteit: 'sensor.voordeur_laatste_activiteit',
+    batterij: 'sensor.voordeur_batterij', gong: 'switch.voordeur_gong_voor_thuis', detectie: 'switch.voordeur_bewegingsdetectie',
+  },
 };
 
 // De Škoda-integratie noemt entities naar de naam van de auto en in de taal van HA. Daarom
@@ -117,6 +119,26 @@ export function vindLaadvermogen(all) {
   const car = carWord(all);
   const c = car ? all.filter((s) => s.entity_id.startsWith('sensor.') && firstWord(s) === car && dc(s) === 'power') : [];
   return c.length === 1 ? c[0].entity_id : null;
+}
+// De deurbel is het enige event met device_class doorbell; de rest van het apparaat begint met dezelfde naam.
+const B = DEVICES.deurbel;
+const DEURBEL_IS = {
+  [B.beweging]: (s) => dc(s) === 'motion',
+  [B.activiteit]: (s) => dc(s) === 'timestamp' && /activi/i.test(nm(s)),
+  [B.batterij]: (s) => dc(s) === 'battery',
+  [B.gong]: (s) => /gong|chime/i.test(nm(s)),
+  [B.detectie]: (s) => /beweging|motion/i.test(nm(s)),
+};
+export function vindDeurbel(all) {
+  const bel = all.filter((s) => s.entity_id.startsWith('event.') && dc(s) === 'doorbell');
+  if (bel.length !== 1) return {};
+  const uit = { [B.ding]: bel[0].entity_id };
+  const naam = bel[0].entity_id.split('.')[1].replace(/_[^_]+$/, '');
+  for (const [canon, is] of Object.entries(DEURBEL_IS)) {
+    const c = all.filter((s) => s.entity_id.startsWith(`${canon.split('.')[0]}.${naam}_`) && is(s));
+    if (c.length === 1) uit[canon] = c[0].entity_id;
+  }
+  return uit;
 }
 export const MATCH = {
   [K.soc]: (s) => dc(s) === 'battery' && s.attributes?.unit_of_measurement === '%',
@@ -225,8 +247,9 @@ export function sourceGroups() {
     { key: 'apparaten', label: 'Huis en apparaten', how: 'In HA: Companion-app op iPhone (aanwezigheid), iRobot, Samsung Smart TV, Home Connect (Siemens vaatwasser en kookplaat).', items: [
       { e: DEVICES.presence, t: 'Aanwezigheid' }, { e: DEVICES.roomba.vacuum, t: 'Roomba' }, { e: DEVICES.tv.player, t: 'Samsung TV' },
       { e: DEVICES.vaat.state, t: 'Vaatwasser status' }, { e: DEVICES.vaat.remote, t: 'Vaatwasser op afstand' }, { e: DEVICES.vaat.program, t: 'Vaatwasser programma' }, { e: DEVICES.vaat.start, t: 'Vaatwasser start-script' }] },
-    { key: 'deurbel', label: 'Ring-deurbel (foto bij aanbellen)', how: 'In HA: Ring-integratie, Folder-integratie op /media/deurbel en packages/deurbel.yaml uit het HA-pakket.', items: [
-      { e: DEVICES.deurbel.ding, t: 'Bel ingedrukt' }, { e: DEVICES.deurbel.camera, t: 'Camera' }, { e: DEVICES.deurbel.fotos, t: 'Fotomap' }] },
+    { key: 'deurbel', label: 'Ring-deurbel', how: 'In HA: Ring-integratie. De app koppelt de onderdelen daarna zelf.', items: [
+      { e: B.ding, t: 'Bel ingedrukt' }, { e: B.beweging, t: 'Beweging' }, { e: B.activiteit, t: 'Laatste activiteit' },
+      { e: B.batterij, t: 'Batterij' }, { e: B.gong, t: 'Gong in huis' }, { e: B.detectie, t: 'Bewegingsdetectie' }] },
     { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: APPLIANCES.map((a) => ({ e: a.meter, t: a.name })) },
     { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },

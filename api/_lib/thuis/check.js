@@ -2,7 +2,7 @@
 // POST /api/thuis/check { canon, actual } of { maps: [{ canon, actual }] } — koppel app-namen aan echte HA-entities.
 import { sendError, HttpError } from '../enphase.js';
 import { requireRead, requireControl, loginRequired } from '../auth.js';
-import { haConfigured, haFetch, HA_MIN, haLeegTekst } from '../ha.js';
+import { haConfigured, haFetch, koppelVanzelf, HA_MIN, haLeegTekst } from '../ha.js';
 import { sourceGroups, allEntities, HINTS, MATCH, COMPUTED, firstWord, carWord } from '../thuis-config.js';
 import { getMap, setMappings, toActual } from '../entitymap.js';
 import { getRoute } from '../route.js';
@@ -55,7 +55,7 @@ export default async function check(req, res) {
     }
     if (!requireRead(req, res)) return;
     res.setHeader('Cache-Control', 'no-store');
-    const [route, settings, map] = await Promise.all([getRoute(), getSettings(), getMap()]);
+    const [route, settings, bekend] = await Promise.all([getRoute(), getSettings(), getMap()]);
     const t = settings.tariffs || [];
     const steps = [
       { key: 'login', label: 'Inloggen', ok: loginRequired(), how: 'Vercel > Settings > Environment Variables (Production): APP_PASSWORD, daarna opnieuw deployen.' },
@@ -65,14 +65,14 @@ export default async function check(req, res) {
       { key: 'agenda', label: 'Google Agenda', ok: agendaConfigured(), how: 'Google Agenda (laptop) > Instellingen > je agenda > Agenda integreren > Geheim adres in iCal-indeling. Zet dat in Vercel (Production) als AGENDA_ICAL_URL en deploy opnieuw. Meer agenda\'s: spatie ertussen.' },
       { key: 'meldingen', label: 'Meldingen (ntfy)', ok: env('NTFY_TOPIC'), how: 'NTFY_TOPIC in Vercel + ntfy-app op iPhone.' },
     ];
-    let all = null, haError = null;
+    let all = null, haError = null, map = bekend;
     if (haConfigured()) {
       if (!loginRequired()) haError = 'Zet eerst APP_PASSWORD: zonder inlog laat de app geen huisdata zien.';
       else {
         try {
           all = await haFetch('/api/states');
           if (all.length < HA_MIN) haError = haLeegTekst(all.length);
-          else steps[1].ok = true;
+          else { steps[1].ok = true; map = await koppelVanzelf(all, bekend); }
         } catch (e) {
           haError = e.message;
         }

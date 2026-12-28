@@ -10,6 +10,7 @@ import { DEMO_LAMPS, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./de
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
 import { komende } from "./agenda.js";
 import { useScenes, sceneTargets } from "./scenes.js";
+import { deurbelStand } from "./deurbel.js";
 import { bijTerugkomst } from "./terug.js";
 import { lampCaps } from "./caps.js";
 import { laadNu } from "../../api/_lib/verbruik.js";
@@ -541,7 +542,7 @@ export function useThuis() {
     };
   }, [live, states]);
 
-  // ---- Zon per omvormer (Envoy lokaal), meetstekkers, deurbelfoto's ----
+  // ---- Zon per omvormer (Envoy lokaal), meetstekkers, deurbel ----
   const extra = useMemo(() => {
     // Voorbeeld van wat HA straks automatisch vindt (apparaten uit je laptop-HA, 18 dec).
     const DEMO_APP = [
@@ -556,13 +557,13 @@ export function useThuis() {
       .map(([k]) => ({ id: k.replace("sensor.inverter_", ""), w: num(states, k) }))
       .filter((x) => x.w != null);
     const meters = Object.fromEntries(APPLIANCES.map((a) => [a.id, num(states, a.meter)]));
-    const fotos = states[DEVICES.deurbel.fotos];
-    return { inverters: inverters.length ? inverters : null, meters, doorbell: fotos ? { files: fotos.files || [] } : null, verbruikers: bron?.devices || [] };
+    return { inverters: inverters.length ? inverters : null, meters, doorbell: deurbelStand(states), verbruikers: bron?.devices || [] };
   }, [live, states, bron]);
 
   return {
     ...core,
     loadAgenda,
+    loadHa,
     ...extra,
     sources,
     car,

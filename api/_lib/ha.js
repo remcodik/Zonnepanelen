@@ -4,7 +4,7 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER, DEVICES, vindLaadvermogen } from './thuis-config.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER, DEVICES, vindLaadvermogen, vindDeurbel } from './thuis-config.js';
 import { getMap, setMappings, toActual, reverse } from './entitymap.js';
 import { haBase, haRequest } from './ha-net.js';
 
@@ -32,20 +32,21 @@ export function toWatt(id, s) {
   return { state: String(Math.round(v * 1000)), unit: 'W' };
 }
 
-// Het laadvermogen van de auto koppelt zichzelf: de naam verschilt per auto en per taal.
-async function koppelLaadvermogen(list, map) {
-  const canon = DEVICES.skoda.power;
-  if (map[canon] || list.some((s) => s.entity_id === canon)) return map;
-  const actual = vindLaadvermogen(list);
-  if (!actual) return map;
-  return setMappings([{ canon, actual }]).catch(() => ({ ...map, [canon]: actual }));
+// Het laadvermogen van de auto en de deurbel koppelen zichzelf: hun namen verschillen per apparaat en per taal.
+export async function koppelVanzelf(list, map) {
+  const er = new Set(list.map((s) => s.entity_id));
+  const bezet = new Set(Object.values(map));
+  const gevonden = { ...vindDeurbel(list), [DEVICES.skoda.power]: vindLaadvermogen(list) };
+  const nieuw = Object.entries(gevonden).filter(([canon, actual]) => actual && !map[canon] && !er.has(canon) && !bezet.has(actual)).map(([canon, actual]) => ({ canon, actual }));
+  if (!nieuw.length) return map;
+  return setMappings(nieuw).catch(() => ({ ...map, ...Object.fromEntries(nieuw.map((x) => [x.canon, x.actual])) }));
 }
 
 // Alleen de entiteiten uit thuis-config.js, compact.
 export async function getStates() {
   const wanted = allEntities();
   const [list, bekend] = await Promise.all([haFetch('/api/states'), getMap()]);
-  const map = await koppelLaadvermogen(list, bekend);
+  const map = await koppelVanzelf(list, bekend);
   const rev = reverse(map);
   const states = {};
   for (const s of list) {
@@ -67,7 +68,7 @@ export async function getStates() {
       days: a.days_until ?? a.days,
       changed: s.last_changed,
       updated: s.last_reported || s.last_updated, // laatste keer dat de bron iets doorgaf (ook bij gelijke waarde)
-      files: Array.isArray(a.file_list) ? a.file_list.map((f) => String(f).split('/').pop()).sort().slice(-60) : undefined, // Folder-integratie (deurbel)
+      category: a.category, // deurbel: soort van de laatste activiteit (ding, motion, on_demand)
     };
   }
   const tracker = list.find((s) => s.entity_id === toActual(map, DEVICES.skoda.position)); // met coördinaten, alleen voor de server
