@@ -51,7 +51,7 @@ function SessiesKaart({ data, list: alle, go }) {
       <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <b style={{ fontSize: 15, fontWeight: 600 }}>Laadsessies en declaratie</b>
         <span className="mute" style={{ fontSize: 13 }}>
-          {data ? `Deze maand ${t.count} sessies · ${nf(t.kwh, 0)} kWh${t.amount != null ? ` · ${euro(t.amount)}` : ""}${data.source === "demo" ? " (voorbeeld)" : ""}` : "Laden…"}
+          {data ? `Deze maand ${t.count} sessies · ${nf(t.kwh, 0)} kWh${t.amount != null ? ` · ${euro(t.amount)}` : ""}${data.source === "demo" ? " (voorbeeld)" : list.some((s) => s.source === "ha") ? " (geschat)" : ""}` : "Laden…"}
         </span>
       </span>
       <span className="mute" style={{ fontSize: 20 }}>›</span>
