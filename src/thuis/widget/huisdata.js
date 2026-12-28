@@ -17,6 +17,7 @@ const BRONNEN = { // naam: [route, elke … ms]
   taken: ["/api/thuis/herinneringen", 5 * MIN],
 };
 const NODIG = {
+  stroom: ["stand", "verbruik", "doelen"],
   huis: ["stand", "verbruik", "doelen"], zonweek: ["stand"], auto: ["stand"], agenda: ["agenda", "taken"], aan: ["stand"], doelen: ["verbruik", "doelen", "instellingen"],
 };
 

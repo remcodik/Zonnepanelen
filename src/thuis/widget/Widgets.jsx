@@ -2,6 +2,7 @@ import { Head, SunIco } from "./Kop.jsx";
 import { kortNaam } from "../format.js";
 import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, Machines } from "./HuisTegels.jsx";
 import Werkweek from "./Werkweek.jsx";
+import Stroom from "./Stroom.jsx";
 
 // Alle widgets. Elke widget is een vierkant dat meeschaalt (container-eenheden),
 // zodat hij er als los venster op de pc en als beginschermpagina op de iPhone hetzelfde uitziet.
@@ -12,6 +13,7 @@ const longDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL"
 
 export const WIDGETS = [
   { id: "agenda", naar: "nu/agenda", title: "Agenda en taken", sub: "Eerste afspraken, open taken en de volgende bak", emoji: "▤", color: "var(--grid)", breed: true },
+  { id: "stroom", naar: "nu", title: "Stroom nu", sub: "Waar de stroom vandaan komt en heen gaat", emoji: "⚡", color: "var(--sun)", ipad: true },
   { id: "auto", naar: "laden", title: "Auto", sub: "Accu, bereik en of het genoeg is voor morgen", emoji: "⚡", color: "var(--car)" },
   { id: "huis", naar: "inzicht/zuinig", title: "Huis nu", sub: "Verbruik nu en vandaag per uur, zonder auto", emoji: "⌂", color: "var(--grid)" },
   { id: "zonweek", naar: "inzicht/zon", title: "Zon", sub: "Nu, vandaag, vijf dagen terug en morgen", emoji: "☀", color: "var(--sun)" },
@@ -224,27 +226,31 @@ function Afval({ data }) {
   );
 }
 
-const MAP = { agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
+// Op de iPad: de blikvanger Stroom nu in plaats van Huis nu, en geen halve tegels.
+export const ALLES_GROOT = ["stroom", "vertrek", "auto", "agenda", "werkweek", "doelen", "zonweek", "aan"];
+
+const MAP = { stroom: Stroom, agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
 
 // Tik op een tegel = het bijbehorende scherm in de Thuis-app. De app onthoudt van welke
 // widgetpagina je kwam en toont daar een knop terug (Horizon.jsx).
 export const VAN_WIDGET = "thuis:vanwidget";
 
 // Deze tegels halen hun eigen gegevens op (huisdata.js) en hoeven niet op /api/thuis/widget te wachten.
-const EIGEN = ["agenda", "auto", "huis", "doelen", "aan", "werkweek"];
+const EIGEN = ["stroom", "agenda", "auto", "huis", "doelen", "aan", "werkweek"];
 
-export function Widget({ id, data, h, err, solo, half }) {
+export function Widget({ id, data, h, err, solo, half, groot }) {
   const C = MAP[id];
   const w = WIDGETS.find((x) => x.id === id);
   const onApp = () => sessionStorage.setItem(VAN_WIDGET, solo ? id : "alle");
   const klas = `wg${solo ? " solo" : ""}${w.breed ? " breed" : ""}${half ? " half" : ""}`;
+  const vak = groot ? { gridArea: `t-${id}` } : undefined; // plek op de iPad, zie .wg-grid.groot in widget.css
   const binnen = (
     <div className="wg-in">
-      {data || EIGEN.includes(id) ? <C data={data} h={h} half={half} onApp={onApp} /> : <div className="wg-note">{err || "Laden…"}</div>}
+      {data || EIGEN.includes(id) ? <C data={data} h={h} half={half} groot={groot} onApp={onApp} /> : <div className="wg-note">{err || "Laden…"}</div>}
       {data && err && !EIGEN.includes(id) && <span className="wg-stale" title={err}>!</span>}
     </div>
   );
   // Werkweek heeft eigen knoppen per dag en is daarom geen link.
-  if (id === "werkweek") return <section className={klas} aria-label={w.title}>{binnen}</section>;
-  return <a className={klas} href={`/thuis/#${w.naar}`} aria-label={`${w.title}, open in de Thuis-app`} onClick={onApp}>{binnen}</a>;
+  if (id === "werkweek") return <section className={klas} style={vak} aria-label={w.title}>{binnen}</section>;
+  return <a className={klas} style={vak} href={`/thuis/#${w.naar}`} aria-label={`${w.title}, open in de Thuis-app`} onClick={onApp}>{binnen}</a>;
 }
