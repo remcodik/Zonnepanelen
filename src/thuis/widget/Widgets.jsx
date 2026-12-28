@@ -6,14 +6,14 @@ const dur = (m) => (m == null ? "–" : `${Math.floor(m / 60)}u${String(m % 60).
 const longDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" });
 
 export const WIDGETS = [
-  { id: "zon", title: "Zon nu", sub: "Vermogen, vandaag en wat er nog komt", emoji: "☀", color: "var(--sun)" },
-  { id: "vertrek", title: "Vertrek", sub: "Wekker, vertrek, reistijd en regen", emoji: "⏰", color: "var(--grid)" },
-  { id: "euro", title: "Zon in euro", sub: "Vandaag, deze maand, dit jaar", emoji: "€", color: "var(--good)" },
-  { id: "morgen", title: "Zon morgen", sub: "Verwachte opbrengst morgen", emoji: "⛅", color: "var(--sun)" },
-  { id: "licht", title: "Zon op en onder", sub: "Zonsopkomst, ondergang en daglengte", emoji: "◐", color: "var(--sun)" },
-  { id: "week", title: "Week in één blik", sub: "Zon per dag, beste dag uitgelicht", emoji: "▮", color: "var(--sun)" },
-  { id: "werkweek", title: "Werkweek", sub: "Bestemming en reistijd per dag", emoji: "🚗", color: "var(--car)" },
-  { id: "afval", title: "Afval", sub: "Welke bak morgen aan de weg", emoji: "🗑", color: "var(--good)" },
+  { id: "zon", naar: "nu", title: "Zon nu", sub: "Vermogen, vandaag en wat er nog komt", emoji: "☀", color: "var(--sun)" },
+  { id: "vertrek", naar: "laden/week", title: "Vertrek", sub: "Wekker, vertrek, reistijd en regen", emoji: "⏰", color: "var(--grid)" },
+  { id: "euro", naar: "inzicht/zon", title: "Zon in euro", sub: "Vandaag, deze maand, dit jaar", emoji: "€", color: "var(--good)" },
+  { id: "morgen", naar: "nu/morgen", title: "Zon morgen", sub: "Verwachte opbrengst morgen", emoji: "⛅", color: "var(--sun)" },
+  { id: "licht", naar: "nu", title: "Zon op en onder", sub: "Zonsopkomst, ondergang en daglengte", emoji: "◐", color: "var(--sun)" },
+  { id: "week", naar: "inzicht/zon", title: "Week in één blik", sub: "Zon per dag, beste dag uitgelicht", emoji: "▮", color: "var(--sun)" },
+  { id: "werkweek", naar: "laden/week", title: "Werkweek", sub: "Bestemming en reistijd per dag", emoji: "🚗", color: "var(--car)" },
+  { id: "afval", naar: "huis/rond", title: "Afval", sub: "Welke bak morgen aan de weg", emoji: "🗑", color: "var(--good)" },
 ];
 
 const SunIco = ({ size = "1em" }) => (
@@ -248,15 +248,20 @@ function Afval({ data }) {
 
 const MAP = { zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
 
+// Tik op een tegel = het bijbehorende scherm in de Thuis-app. De app onthoudt van welke
+// widgetpagina je kwam en toont daar een knop terug (Horizon.jsx).
+export const VAN_WIDGET = "thuis:vanwidget";
+
 export function Widget({ id, data, err, solo }) {
   const C = MAP[id];
+  const w = WIDGETS.find((x) => x.id === id);
   return (
-    <section className={`wg${solo ? " solo" : ""}`} aria-label={WIDGETS.find((w) => w.id === id)?.title}>
+    <a className={`wg${solo ? " solo" : ""}`} href={`/thuis/#${w.naar}`} aria-label={`${w.title}, open in de Thuis-app`}
+      onClick={() => sessionStorage.setItem(VAN_WIDGET, solo ? id : "alle")}>
       <div className="wg-in">
         {data ? <C data={data} /> : <div className="wg-note">{err || "Laden…"}</div>}
         {data && err && <span className="wg-stale" title={err}>!</span>}
       </div>
-      {solo && <a className="wg-back" href="#" aria-label="Alle widgets">⋯</a>}
-    </section>
+    </a>
   );
 }

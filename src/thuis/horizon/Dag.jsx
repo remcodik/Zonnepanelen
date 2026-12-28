@@ -44,11 +44,11 @@ function Punt({ naam, w, extra, uit, onClick, rechts }) {
   );
 }
 
-export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
+export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen }) {
   const klok = useKlok();
   const ctx = useMemo(() => ({ ...plan, klok }), [plan, klok]);
   const log = useLog(d.live);
-  const [dag, setDag] = useState(0);
+  const [dag, setDag] = useState(morgen ? 1 : 0); // #nu/morgen (widget Zon morgen)
   const [kies, setKies] = useState(null); // versleept moment; null = meelopen met nu
   const [intro, setIntro] = useState(null);
   const minuut = Math.floor(now / 30000);
