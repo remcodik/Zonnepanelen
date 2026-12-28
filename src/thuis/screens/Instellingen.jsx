@@ -1,7 +1,7 @@
 // Instellingen: één plek voor alles wat je één keer instelt en dan vergeet.
 // Indeling per onderwerp (menu), met per onderwerp een eigen scherm:
 //   tarieven · adres (woonplaats + thuisadres) · werk (werkweek + wekker) · koppelen (aansluiten).
-// Wat je vaak verandert (laadmodus, vertrek per dag, scènes, besparingsdoel, slimme regels)
+// Wat je vaak verandert (laadmodus, vertrek per dag, scènes, verbruiksdoelen, slimme regels)
 // blijft bij de functie zelf; het menu wijst daarheen.
 // Opslag: /api/settings (Redis settings:v1). Home Assistant leest dezelfde tarieven.
 // Opslaan kan alleen ingelogd.
@@ -397,7 +397,7 @@ function Menu({ d, go, auth, theme }) {
         <Item icon="⚡" bg="var(--chip)" title="Vertrek en nu vol laden" onClick={() => go("laden")} sub="Auto: vertrektijd en laadadvies; Nu vol en Verwarm zijn knoppen" />
         <Item icon="💡" bg="var(--chip)" title="Scènes" onClick={() => go("lampen", "scenes")} sub="Licht: scènes maken, wijzigen en verbergen" />
         <Item icon="▦" bg="var(--chip)" title="Knoppen" onClick={() => go("acties", "indelen-dag")} sub="Welke knoppen bovenaan Dag, Licht, Auto en Huis staan" />
-        <Item icon="↓" bg="var(--chip)" title="Besparingsdoel" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Stroom" />
+        <Item icon="↓" bg="var(--chip)" title="Verbruiksdoelen" onClick={() => go("inzicht", "zuinig")} sub="Inzicht › Stroom en Gas" />
       </Uitklap>
 
       {auth?.required && <button onClick={logout} className="pill" style={{ alignSelf: "center", color: "var(--bad)" }}>Uitloggen</button>}
