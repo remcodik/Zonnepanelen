@@ -1,26 +1,38 @@
-// GET /api/thuis/deurbel?f=20261217-071502.jpg — één deurbelfoto uit Home Assistant
-// (/media/deurbel, gemaakt door packages/deurbel.yaml). De lijst met foto's komt
-// mee in /api/thuis/state (sensor.deurbel, Folder-integratie). Alleen ingelogd.
-import { sendError, HttpError } from '../enphase.js';
+// GET /api/thuis/deurbel — wanneer er de afgelopen 7 dagen is aangebeld, nieuwste eerst: { keren: [ms] }.
+// Bron: de geschiedenis van Home Assistant (bewaart ongeveer 10 dagen).
+import { sendError } from '../enphase.js';
 import { requireRead, loginRequired } from '../auth.js';
-import { haConfigured } from '../ha.js';
-import { haRequest } from '../ha-net.js';
+import { haConfigured, haFetch } from '../ha.js';
+import { DEVICES } from '../thuis-config.js';
+import { getMap, toActual } from '../entitymap.js';
 
-const NAME = /^[\w-]{1,60}\.jpg$/;
+const DAGEN = 7;
+const ZELFDE_MS = 90000; // het event en "Laatste activiteit" melden dezelfde druk met een klein tijdsverschil
+
+// hist = lijsten uit /api/history/period; dingId en actId zijn de namen in HA.
+export function kerenUit(hist, dingId, actId, vanaf) {
+  const tijden = [];
+  for (const rij of hist || []) {
+    const id = rij[0]?.entity_id; // alleen de eerste rij heeft altijd een naam
+    for (const s of rij) {
+      if (id !== dingId && !(id === actId && s.attributes?.category === 'ding')) continue;
+      const t = Date.parse(s.state);
+      if (t >= vanaf) tijden.push(t);
+    }
+  }
+  return tijden.sort((a, b) => b - a).filter((t, i, l) => i === 0 || l[i - 1] - t > ZELFDE_MS);
+}
 
 export default async function deurbel(req, res) {
   if (!requireRead(req, res)) return;
+  res.setHeader('Cache-Control', 'no-store');
+  if (!haConfigured() || !loginRequired()) return res.status(200).json({ mode: 'demo', keren: [] });
   try {
-    if (!haConfigured()) throw new HttpError(404, 'Home Assistant is nog niet gekoppeld');
-    if (!loginRequired()) throw new HttpError(403, 'Zet eerst APP_PASSWORD in Vercel');
-    const f = String(req.query?.f || '');
-    if (!NAME.test(f)) throw new HttpError(400, 'Onbekende foto');
-    const r = await haRequest(`/media/local/deurbel/${f}`);
-    if (!r.ok) throw new HttpError(r.status === 404 ? 404 : 502, `Foto niet gevonden (HA status ${r.status})`);
-    const buf = r.buf;
-    res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'private, max-age=86400'); // foto's veranderen niet
-    return res.status(200).end(buf);
+    const map = await getMap();
+    const ding = toActual(map, DEVICES.deurbel.ding), act = toActual(map, DEVICES.deurbel.activiteit);
+    const vanaf = Date.now() - DAGEN * 86400000;
+    const hist = await haFetch(`/api/history/period/${new Date(vanaf).toISOString()}?end_time=${encodeURIComponent(new Date().toISOString())}&filter_entity_id=${encodeURIComponent(`${ding},${act}`)}`);
+    return res.status(200).json({ mode: 'live', keren: kerenUit(hist, ding, act, vanaf) });
   } catch (err) {
     return sendError(res, err);
   }

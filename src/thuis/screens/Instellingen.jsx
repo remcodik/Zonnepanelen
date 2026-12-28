@@ -380,7 +380,7 @@ function Menu({ d, go, auth, theme }) {
       </div>
       {!d.doorbell && (
         <Uitklap titel="Nog niet gekoppeld" sub="Ring-deurbel">
-          <p className="note">Wacht op de Ring in Home Assistant. Daarna komt op Huis bij elke druk op de bel een foto, zonder abonnement, 30 dagen bewaard.</p>
+          <p className="note">Voeg de Ring-integratie toe in Home Assistant. Daarna staat de deurbel vanzelf op Huis › Rond het huis.</p>
         </Uitklap>
       )}
 

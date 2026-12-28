@@ -602,3 +602,12 @@ button.ap-kop{cursor:pointer}
 .rg-stap ol{margin:8px 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:6px}
 .rg-kn{display:flex;flex-wrap:wrap;gap:8px}
 .rg-yaml{font-size:12px;line-height:17px;background:var(--chip);border-radius:12px;padding:12px;overflow-x:auto;user-select:all;-webkit-user-select:all}
+
+/* Deurbel op Rond het huis */
+.deurbel{display:flex;flex-direction:column;gap:12px}
+.deurbel-kop{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;font-size:13px}
+.deurbel-kop span:first-child{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+.deurbel-kop b{font-size:19px;font-weight:650;letter-spacing:-.01em}
+.deurbel-rij{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:16px}
+.deurbel-keren{display:flex;flex-direction:column;gap:8px;font-size:15px}
+.deurbel-keren .mute{font-size:13px}
