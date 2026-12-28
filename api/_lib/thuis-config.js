@@ -195,8 +195,8 @@ export const HELPERS = { autoMorgen: 'input_text.auto_morgen', roombaDagen: 'inp
 // Slimme regels = HA-automations (aan/uit te zetten vanuit de app). De automatisering zelf staat
 // kant-en-klaar in src/thuis/regels.js. nog = waarom een regel nu niet aan te sluiten is.
 export const RULES = [
-  { id: 'laden', entity: 'automation.auto_vergeten_te_laden', t: 'Spots en-suite rood: auto moet nog laden', s: 'Vanaf 21:30: rit morgen, te weinig in de accu en hij laadt niet → kleurspot 1 en 2 rood tot hij laadt, uiterlijk 23:30', c: 'var(--car)', def: true },
-  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Spots en-suite groen: auto vol', s: 'Klaar met laden op de laadlimiet → kleurspot 1 en 2 tien seconden groen, tussen 7:00 en 23:30', c: 'var(--car)', def: true },
+  { id: 'laden', entity: 'automation.auto_vergeten_te_laden', t: 'Spots en-suite rood: auto moet nog laden', s: 'Vanaf 21:30: rit morgen, te weinig in de accu en hij laadt niet → kleurspot 1 en 2 en de lamp midden in de woonkamer een minuut rood. Kom je tussen 21:30 en 23:30 thuis, dan ook', c: 'var(--car)', def: true },
+  { id: 'vol', entity: 'automation.auto_vol_melding', t: 'Spots en-suite groen: auto vol', s: 'Klaar met laden op de laadlimiet → kleurspot 1 en 2 een minuut groen, tussen 7:00 en 23:30', c: 'var(--car)', def: true },
   { id: 'klaar', entity: 'automation.vaatwasser_klaar', t: 'Spots en-suite blauw: vaatwasser klaar', s: 'Programma klaar en iemand thuis → kleurspot 1 en 2 een minuut blauw, tussen 7:00 en 23:30', c: 'var(--grid)', def: true },
   { id: 'weg', entity: 'automation.zuigen_bij_vertrek', t: 'Zuigen als je weg bent', s: '10 minuten niemand thuis → Roomba start, max. 3 dagen per week · thuiskomen → dock', c: 'var(--good)', def: true, let: 'Telt alleen mensen die als persoon in Home Assistant staan. Is er iemand anders thuis, dan start hij ook.' },
   { id: 'buiten', entity: 'automation.buitenlampen_aan_zonsondergang', t: 'Voordeurlamp bij zonsondergang', s: 'Voordeur aan bij zonsondergang, uit om 23:30', c: 'var(--sunf)', def: true },

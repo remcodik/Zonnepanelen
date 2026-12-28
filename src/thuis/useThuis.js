@@ -4,7 +4,7 @@
 //   Zonder HA geeft die "demo" en vult de app voorbeelddata in.
 import { leesLaatst, bewaarLaatst, leesBasis } from "./laatst.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getJson, haService } from "./api.js";
+import { getJson, postJson, haService } from "./api.js";
 import { LAMPS, POWER, SCENES, RULES, DEVICES, DAILY, APPLIANCES, INVERTER_RE } from "../../api/_lib/thuis-config.js";
 import { DEMO_LAMPS, DEMO_POWER, DEMO_CAR, DEMO_DAILY, DEMO_DEVICES } from "./demo.js";
 import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
@@ -418,6 +418,23 @@ export function useThuis() {
     [live, weg, say, loadHa],
   );
 
+  // Een regel alleen vandaag overslaan (Sein.jsx op Dag, en Slimme regels). true = gelukt.
+  const slaOver = useCallback(
+    async (id, over) => {
+      if (!live) return true;
+      if (weg) { say(PI_WEG); return false; }
+      try {
+        await postJson("/api/thuis/regels", { id, over });
+        await loadHa();
+        return true;
+      } catch (e) {
+        say(e.message);
+        return false;
+      }
+    },
+    [live, weg, say, loadHa],
+  );
+
   // ---- Skoda (officiële Škoda-integratie in HA: lezen én schakelen) ----
   const [demoCar, setDemoCar] = useState(DEMO_CAR);
   const car = useMemo(() => {
@@ -603,6 +620,7 @@ export function useThuis() {
     rules,
     haUrl: bron?.haUrl,
     toggleRule,
+    slaOver,
     reload: () => {
       loadCore();
       loadHa();
