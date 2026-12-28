@@ -609,5 +609,13 @@ button.ap-kop{cursor:pointer}
 .deurbel-kop span:first-child{font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
 .deurbel-kop b{font-size:19px;font-weight:650;letter-spacing:-.01em}
 .deurbel-rij{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:16px}
-.deurbel-keren{display:flex;flex-direction:column;gap:8px;font-size:15px}
-.deurbel-keren .mute{font-size:13px}
+.deurbel-hist{display:flex;flex-direction:column;gap:14px;font-size:15px}
+.deurbel-hist>.mute{font-size:13px}
+.deurbel-dag{display:flex;flex-direction:column;gap:6px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.deurbel-dag h4{margin:0;font-size:16px;font-weight:650}
+.deurbel-dag p{margin:0;display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;line-height:22px}
+.deurbel-dag p>span:first-child{display:flex;align-items:center;gap:8px;height:22px}
+.deurbel-dag p:not(.bel)>span:first-child{color:var(--mute)}
+.deurbel-dag .bel{color:var(--grid)}
+.deurbel-dag i{flex:none;width:8px;height:8px;margin:0 4px;border-radius:4px;background:var(--mute)}
+.deurbel-dag .act-link{display:inline;margin-left:8px;padding:0;min-height:0}
