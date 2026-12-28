@@ -6,7 +6,7 @@ import { getSummary, getDaily, getJson, sendError, HttpError, nlDate, addDays } 
 import { requireRead, loginRequired, isAuthed, widgetToken, widgetTokenValid } from '../auth.js';
 import { getSettings } from '../settings.js';
 import { loadForecast } from '../forecast.js';
-import { WEEK_DEFAULT, isWorkday, destFor, dayPlan, toMin, fromMin } from '../week.js';
+import { WEEK_DEFAULT, isWorkday, destFor, dayPlan, toMin, fromMin, homeWakeOn } from '../week.js';
 import { getRoute, travelFor } from '../route.js';
 import { nlTs } from '../nltime.js';
 import { WEEK_KEY } from './week.js';
@@ -108,8 +108,10 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
   const week7 = { days: last7, best: best?.date || null, total_kwh: r1(last7.reduce((a, x) => a + (x.kwh || 0), 0)) };
 
   // 16 Zonverwachting morgen (icoon t.o.v. de beste dag van de laatste 31 dagen)
+  // Vandaag = al opgewekt plus wat er nog komt, zodat het 's avonds gelijk is aan de echte opbrengst.
+  const vandaag = todayWh != null && rest != null ? todayWh / 1000 + rest : expToday;
   const recentBest = Math.max(0, ...hist.slice(-31).map((x) => x.wh / 1000));
-  const morgen = { date: addDays(today, 1), kwh: r1(expTomorrow), today_kwh: r1(expToday), icon: iconFor(expTomorrow, recentBest), ref_kwh: r1(recentBest) || null };
+  const morgen = { date: addDays(today, 1), kwh: r1(expTomorrow), today_kwh: r1(vandaag), today_done: rest != null && rest < 0.05, icon: iconFor(expTomorrow, recentBest), ref_kwh: r1(recentBest) || null };
 
   // 17 Zon op en onder + daglengte
   const dOn = (date) => rad.find((x) => x.date === date);
@@ -131,18 +133,24 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     try { return await travelFor(route, date, week.arrive, nlTs(date, week.arrive), dest.id); } catch { return null; }
   };
   let vertrek = stored ? { none: true, reason: 'Geen werkdag met rit in de komende week.' } : { none: true, reason: 'Open de app één keer ingelogd om je werkweek te delen.' };
+  let thuiswekker = null; // eerstvolgende wekker op een thuiswerkdag vóór de volgende rit; apart veld, zodat het Scriptable-script blijft werken
+  const dagnaam = (i, date) => (i === 0 ? 'vandaag' : i === 1 ? 'morgen' : shortDay(date));
   for (let i = 0; stored && i < 8; i++) {
     const date = addDays(today, i);
     if (!isWorkday(week, date)) continue;
     const dest = destFor(week, date);
-    if (dest?.home) continue;
+    if (dest?.home) {
+      const wake = homeWakeOn(week, date);
+      if (!thuiswekker && wake && nlTs(date, week.arrive) > now) thuiswekker = { date, day: dagnaam(i, date), wake, start: week.arrive };
+      continue;
+    }
     const t = await travel(date, dest);
     const p = dayPlan(week, t?.min ?? week.fallbackMin);
     if (nlTs(date, p.depart) <= now) continue;
     const hr = Number(p.depart.slice(0, 2));
     const hrs = (fc?.hours || []).filter((h) => h.t.startsWith(date) && [hr + 1, hr + 2].includes(Number(h.t.slice(11, 13))));
     vertrek = {
-      date, day: i === 0 ? 'vandaag' : i === 1 ? 'morgen' : shortDay(date),
+      date, day: dagnaam(i, date),
       wake: fromMin(toMin(p.depart) - week.wake), depart: p.depart, arrive: p.arrive, travel_min: p.travel, google: Boolean(t?.min), dest: dest?.name || null,
       rain_mm: hrs.length ? r1(Math.max(...hrs.map((h) => h.mm ?? 0))) : null,
       rain_pct: hrs.length ? Math.max(...hrs.map((h) => h.pp ?? 0)) : null,
@@ -176,7 +184,7 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     afval = { none: true, reason: 'Afvalkalender niet bereikbaar' };
   }
 
-  return { at: now, at_hm: nlHourMin(now), place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, werkweek, afval };
+  return { at: now, at_hm: nlHourMin(now), place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, thuiswekker, werkweek, afval };
 }
 
 export default async function widget(req, res) {

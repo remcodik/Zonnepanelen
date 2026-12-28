@@ -220,7 +220,7 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 - Avond, Film, Helder en Nacht staan in `SCENES` in `api/_lib/thuis-config.js`. De app schakelt de lampen zelf via `light.turn_on`/`turn_off`; er is geen scène of script in HA nodig. "Alles uit" werkt net zo.
 
 ## Afval en Acties (19 dec)
-- Widgetoverzicht (`w.html#alle`): op een iPhone dwars (hoogte ≤ 520) staan alle acht tegels in 4 × 2 zonder scrollen, binnen de veilige randen; bijschriften vallen daar weg. Staand, iPad en pc zijn ongewijzigd. Wekker toont bij een rit later dan morgen de datum ("ma 4 jan").
+- Widgetoverzicht (`w.html#alle`): op een iPhone dwars (hoogte ≤ 520) staan alle acht tegels in 4 × 2 zonder scrollen, binnen de veilige randen; bijschriften vallen daar weg. Staand, iPad en pc zijn ongewijzigd. Wekker toont bij een rit later dan morgen de datum ("ma 4 jan"). Een thuiswerkdag met wekker vóór de volgende rit staat in het aparte veld `thuiswekker`; `vertrek` blijft de rit, voor het Scriptable-script. Zon morgen vergelijkt met vandaag = opgewekt + nog verwacht.
 - Afval: `/api/thuis/afval` leest de open afvalwijzer van Lingewaard (postcode + huisnummer uit het thuisadres in Instellingen, 12 u cache in Redis `afval:v1`). Kaart bovenaan Huis, regel op Nu, widget `w.html#afval`, Scriptable-parameter `afval`.
 - Herinnering: Vercel Cron `/api/avond` om 18:00 UTC (19:00–20:00 NL) stuurt via ntfy "Morgen GFT" als er morgen iets wordt opgehaald.
 - Acties (`#acties`, knop rechtsboven): alle knoppen op één plek. Op Dag staan max. 4 vastgezette acties. Andere schermen houden alleen hun eigen knoppen (laadmodus bij Auto, scènes bij Licht); Huis verwijst met "Acties ›".
