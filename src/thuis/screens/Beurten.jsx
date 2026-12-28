@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { nf, euro, time, nlDate, addDays } from "../format.js";
 import { nlTs } from "../../../api/_lib/nltime.js";
-import { perBeurt, perProef, MIN, STAP, DEFINITIEF, MAX_DUUR, VRIJ } from "../../../api/_lib/beurten.js";
-import { APPARATEN, useBeurten, bewaar, verwijder, begin, beginProef, klaarNu, lopend, loopt, soort, duurVan, kortst, stapVan, kosten } from "../beurten.js";
+import { perBeurt, perProef, MIN, STAP, DEFINITIEF, MAX_DUUR, VRIJ, isAltijd } from "../../../api/_lib/beurten.js";
+import { APPARATEN, VENTILATIE, useBeurten, bewaar, verwijder, begin, beginProef, klaarNu, lopend, loopt, soort, duurVan, kortst, stapVan, kosten } from "../beurten.js";
 import { tariffFor } from "../../calc.js";
 import { mediaan } from "../../../api/_lib/verbruik.js";
 import { Q } from "../viz.jsx";
@@ -18,7 +18,9 @@ const wanneer = (ts) => {
   const dag = d === nu ? "vandaag" : d === addDays(nu, -1) ? "gisteren" : d === addDays(nu, 1) ? "morgen" : new Date(`${d}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   return `${dag} ${time(ts)}`;
 };
-const icoon = (b) => P[b.app] || P.nu;
+const icoon = (b) => P[b.app] || (isAltijd(b.naam) ? P.ventilatie : P.nu);
+// Alleen voor wat dag en nacht draait; zelfde rekensom als "Altijd aan" bij Inzicht.
+const perJaar = (w, stroom) => (w == null || stroom == null ? null : w * 8.76 * stroom);
 const uitVoor = (b) => b.eind + (b.app === "vrij" ? VRIJ.na : DEFINITIEF); // vanaf dan staat de uitkomst vast
 const WAAROM = {
   auto: "De auto laadde tegelijk. Dan is een beurt niet te zien.",
@@ -101,22 +103,24 @@ const Duur = ({ duur, zet, start, stap = 15, laagst = 5 }) => (
 );
 
 // Vrije meetproef: naam, gaat hij aan of juist uit, en hoe lang.
-function ProefStart({ klaar }) {
-  const [naam, setNaam] = useState("");
-  const [om, setOm] = useState(false);
+const inBeeld = (el) => el?.scrollIntoView({ block: "center", behavior: "smooth" }); // het formulier staat onder de tegels
+// vast = een apparaat dat altijd draait: naam staat al ingevuld en hij gaat juist uit.
+function ProefStart({ klaar, vast }) {
+  const [naam, setNaam] = useState(vast?.naam || "");
+  const [om, setOm] = useState(Boolean(vast));
   const [duur, setDuur] = useState(VRIJ.duur);
   const [fout, setFout] = useState(null);
   const start = () => beginProef(naam.trim(), om, duur).then(klaar).catch((e) => setFout(e.message));
   return (
-    <div className="bt-form">
-      <h3 className="h2b">Kort iets meten</h3>
-      <Naam naam={naam} zet={setNaam} />
+    <div className="bt-form" ref={inBeeld}>
+      <h3 className="h2b">{vast ? `${vast.naam} meten` : "Kort iets meten"}</h3>
+      {vast ? <p className="note">Hij draait altijd. Trek de stekker er 2 minuten uit en doe hem er weer in. Doe dat 3 keer, met 2 minuten ertussen. Zet hem eerst op de stand waar hij meestal op staat.</p> : <><Naam naam={naam} zet={setNaam} />
       <div className="seg" role="group" aria-label="Aan of uit" style={{ gridTemplateColumns: "1fr 1fr" }}>
         <button aria-pressed={!om} onClick={() => setOm(false)}>Ik zet hem aan</button>
         <button aria-pressed={om} onClick={() => setOm(true)}>Ik zet hem uit</button>
-      </div>
+      </div></>}
       <Duur duur={duur} zet={setDuur} start={Date.now()} stap={duur <= 5 ? 1 : 5} laagst={VRIJ.kort} />
-      <p className="note">Verander van 5 minuten ervoor tot 5 minuten erna verder zo min mogelijk in huis. {om ? "Handig voor iets dat altijd aan staat. Een koelkast slaat zelf aan en af: draait hij net niet, dan zie je niets." : "Doe het liefst 3 keer 2 minuten, met 2 minuten rust ertussen: dat is betrouwbaarder dan één keer 15 minuten."}</p>
+      <p className="note">Verander van 5 minuten ervoor tot 5 minuten erna verder zo min mogelijk in huis. {vast ? "Laat hem na het meten altijd weer aan staan: hij voert vocht af." : om ? "Handig voor iets dat altijd aan staat. Een koelkast slaat zelf aan en af: draait hij net niet, dan zie je niets." : "Doe het liefst 3 keer 2 minuten, met 2 minuten rust ertussen: dat is betrouwbaarder dan één keer 15 minuten."}</p>
       {fout && <p className="rc-fout" role="alert">{fout}</p>}
       <div className="rc-weg">
         <button className="pill on" disabled={!naam.trim()} onClick={start}>{om ? "Hij is nu uit" : "Hij is nu aan"}</button>
@@ -147,7 +151,7 @@ function ProefUitleg({ b, tariffs }) {
   if (u?.w == null) return null;
   if (u.let.includes("klein")) return <p className="note"><b>Te klein om te zien.</b> Je huis schommelde zelf ook. Alles onder ongeveer {nf(u.grens)} W viel nu weg.</p>;
   if (u.let.length) return null;
-  return <p className="note">Geschat: {nf(Math.max(0, u.w - u.ruis))} tot {nf(u.w + u.ruis)} W{stroom != null ? `, ${euro((u.w / 1000) * stroom, u.w < 350 ? 3 : 2)} per uur dat hij zo draait` : ""}. {u.wissel ? "Hij sloeg tussendoor aan of af, dit is het gemiddelde. " : ""}Slaat hij zelf aan en af, zoals een koelkast, dan zegt dit niets over een hele dag.</p>;
+  return <p className="note">Geschat: {nf(Math.max(0, u.w - u.ruis))} tot {nf(u.w + u.ruis)} W{stroom != null ? `, ${euro((u.w / 1000) * stroom, u.w < 350 ? 3 : 2)} per uur dat hij zo draait` : ""}. {u.wissel ? "Hij sloeg tussendoor aan of af, dit is het gemiddelde. " : ""}{isAltijd(b.naam) ? (stroom != null ? `Altijd op deze stand is dat ongeveer ${euro(perJaar(Math.max(0, u.w), stroom), 0)} per jaar.` : "") : "Slaat hij zelf aan en af, zoals een koelkast, dan zegt dit niets over een hele dag."}</p>;
 }
 
 function Loopt({ b, say }) {
@@ -203,13 +207,13 @@ function Rij({ b, tariffs, demo, open, onOpen }) {
 export default function Beurten({ d }) {
   const { beurten, demo, fout } = useBeurten();
   const [open, setOpen] = useState(null);
-  const [nieuw, setNieuw] = useState(null); // 'eerder' | 'proef'
+  const [nieuw, setNieuw] = useState(null); // 'eerder' | 'proef' | 'ventilatie'
   const [alle, setAlle] = useState(false);
   const tariffs = d.settings?.tariffs;
   if (!beurten) return <p className="note">{fout || "Laden…"}</p>;
   const nu = Date.now(), bezig = beurten.filter((b) => loopt(b, nu)), klaar = beurten.filter((b) => !loopt(b, nu));
   const gem = APPS.map((app) => [app, perBeurt(beurten, app)]).filter(([, g]) => g);
-  const proeven = perProef(beurten);
+  const proeven = perProef(beurten), stroomNu = tariffFor(tariffs, nlDate())?.stroom;
   const start = (app) => begin(app).then(() => d.say(`${APPARATEN[app].naam} genoteerd om ${time(Date.now())}`)).catch((e) => d.say(e.message));
   const vrij = APPS.filter((app) => !lopend(app));
   return (
@@ -220,9 +224,10 @@ export default function Beurten({ d }) {
         <h2 className="hz-groot">Tik zodra je hem aanzet</h2>
         <div className="bt-start">
           {vrij.map((app) => <button key={app} style={{ "--bc": APPARATEN[app].kleur }} onClick={() => start(app)}><Icon d={P[app]} size={30} /><b>{APPARATEN[app].naam}</b><small>staat nu aan</small></button>)}
+          {!lopend("vrij") && <button style={{ "--bc": VENTILATIE.kleur }} onClick={() => setNieuw("ventilatie")}><Icon d={P.ventilatie} size={30} /><b>{VENTILATIE.kort}</b><small>zet even uit</small></button>}
         </div>
         {bezig.map((b) => (b.open ? <ProefLoopt key={b.id} b={b} say={d.say} /> : <Loopt key={b.id} b={b} say={d.say} />))}
-        {nieuw === "eerder" ? <Formulier b={{}} demo={demo} klaar={() => setNieuw(null)} /> : nieuw === "proef" ? <ProefStart klaar={() => setNieuw(null)} /> : (
+        {nieuw === "eerder" ? <Formulier b={{}} demo={demo} klaar={() => setNieuw(null)} /> : nieuw ? <ProefStart key={nieuw} vast={nieuw === "ventilatie" ? VENTILATIE : null} klaar={() => setNieuw(null)} /> : (
           <div className="bt-links">
             {!lopend("vrij") && <button className="act-link bt-eerder" onClick={() => setNieuw("proef")}>Iets anders kort meten ›</button>}
             <button className="act-link bt-eerder" onClick={() => setNieuw("eerder")}>Eerder aangezet? Vul de tijd in ›</button>
@@ -248,7 +253,7 @@ export default function Beurten({ d }) {
       {proeven.length > 0 && (
         <section className="card va">
           <h2 className="h2b">Kort gemeten</h2>
-          <div>{proeven.map((x) => <div key={x.naam} className="va-rij"><span>{x.naam}<small className="bt-n">{x.n + x.klein} {x.n + x.klein === 1 ? "meting" : "metingen"}{x.n + x.klein < VRIJ.keer ? `, nog onzeker: doe er ${VRIJ.keer - x.n - x.klein} bij` : ""}</small></span><b className="num">{x.w == null ? <small>te klein</small> : `${nf(x.w)} W`}</b><Q q={demo ? "demo" : "geschat"} /></div>)}</div>
+          <div>{proeven.map((x) => <div key={x.naam} className="va-rij"><span>{x.naam}<small className="bt-n">{x.n + x.klein} {x.n + x.klein === 1 ? "meting" : "metingen"}{x.n + x.klein < VRIJ.keer ? `, nog onzeker: doe er ${VRIJ.keer - x.n - x.klein} bij` : ""}{x.w != null && stroomNu != null && isAltijd(x.naam) ? `, dag en nacht ${euro(perJaar(x.w, stroomNu), 0)} per jaar` : ""}</small></span><b className="num">{x.w == null ? <small>te klein</small> : `${nf(x.w)} W`}</b><Q q={demo ? "demo" : "geschat"} /></div>)}</div>
         </section>
       )}
       {klaar.length > 0 && (
