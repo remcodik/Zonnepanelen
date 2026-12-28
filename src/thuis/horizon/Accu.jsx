@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nf, euro, time } from "../format.js";
 import { KM_PER_PCT, ritVan, clamp } from "./model.js";
+import { laadStatus } from "../laadstatus.js";
 import { AUTO, FONT, scherp } from "./kleur.js";
 
-const STAAT = { charging: "Laadt nu", connect_cable: "Kabel is los", ready_for_charging: "Kabel zit erin", conserving: "Vol, houdt op peil", discharging: "Kabel is los", charging_interrupted: "Laden onderbroken" };
 const H = 190;
 
 function teken(el, W, o, ts) {
@@ -81,7 +81,7 @@ function Balk({ d, ctx, dark }) {
         <div><span>Vertrek</span><b>{time(ctx.departure)}</b></div>
         <div><span>Over voor jou</span><b style={plan.money && plan.charged > 0.5 ? { color: plan.money.netto >= 0 ? "var(--good)" : "var(--bad)" } : null}>{plan.money && plan.charged > 0.5 ? euro(plan.money.netto) : "geen lading"}</b></div>
       </div>
-      <p className="note"><i className="hz-stip" style={{ background: AUTO }} />{STAAT[car.chargeState] || (car.plugged ? "Kabel zit erin" : "Kabel is los")}. {car.climate ? "De auto wordt voorverwarmd. " : ""}{let1.length ? <b style={{ color: "var(--bad)" }}>Let op: {let1.join(", ")}. </b> : "Op slot en dicht. "}{car.live ? "" : "Voorbeeld tot de auto gekoppeld is."}{car.mileage ? ` Kilometerstand ${nf(car.mileage)}.` : ""}</p>
+      <p className="note"><i className="hz-stip" style={{ background: AUTO }} />{laadStatus(car, ctx.nuVol.start).lang}. {car.climate ? "De auto wordt voorverwarmd. " : ""}{let1.length ? <b style={{ color: "var(--bad)" }}>Let op: {let1.join(", ")}. </b> : "Op slot en dicht. "}{car.live ? "" : "Voorbeeld tot de auto gekoppeld is."}{car.mileage ? ` Kilometerstand ${nf(car.mileage)}.` : ""}</p>
     </section>
   );
 }

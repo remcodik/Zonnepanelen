@@ -1,6 +1,6 @@
 // Slim laden: vol vóór vertrek, zoveel mogelijk zon. Het sterkste scherm.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { chargePlanner, nextDeparture } from "../derive.js";
+import { chargePlanner, nextDeparture, SPELING } from "../derive.js";
 import { euro, hh, nf, time, nlDate } from "../format.js";
 import { Maatlijn } from "../viz.jsx";
 import Uitklap from "./Uitklap.jsx";
@@ -33,13 +33,14 @@ function useNuVol(d, mode, setMode) {
   const busy = useRef(false);
   const bewaar = (r) => { setRec(r); localStorage.setItem(NUVOL_KEY, JSON.stringify(r)); };
   const uit = () => setMode(rec.vorig || "zon");
-  const aan = mode === "direct" && (!car.live || car.charging || d.ha.fetched_at - (rec.t || 0) < NUVOL_MS);
+  const net = d.ha.fetched_at - (rec.t || 0) < NUVOL_MS;
+  const aan = mode === "direct" && (!car.live || car.charging || car.meldtLaden || net);
 
   // Laadt de auto niet (meer), dan gaat Nu vol vanzelf uit; alleen melden als dat onverwacht is.
   useEffect(() => {
     if (mode !== "direct" || aan || !car.live) return;
     uit();
-    if (car.plugged && car.soc < car.target) say("De auto laadt niet. Nu vol staat weer uit.");
+    if (car.plugged && car.soc < car.target - SPELING) say("De auto laadt niet. Nu vol staat weer uit.");
   }); // elke verversing; telt vanaf de laatste meting, niet de klok (telefoon kan geslapen hebben)
 
   const zet = async (on) => {
@@ -68,7 +69,7 @@ function useNuVol(d, mode, setMode) {
       busy.current = false;
     }
   };
-  return { aan, zet };
+  return { aan, zet, start: aan && net && car.live && !car.charging };
 }
 
 export function usePlanCtx(d) {
@@ -170,7 +171,7 @@ const IC = {
 };
 
 export function headline(plan, ctx, car) {
-  if (plan.need < 0.5) return { big: `Al ${nf(car.soc)}%`, small: `De auto zit al op de laadlimiet van ${car.target}%. Niets te doen.` };
+  if (plan.need < 0.5) return { big: `Al ${nf(car.soc)}%`, small: car.soc < car.target ? `Zo goed als op de laadlimiet van ${car.target}%. Voor ${car.target - car.soc}% hoef je niet te laden.` : `De auto zit al op de laadlimiet van ${car.target}%. Niets te doen.` };
   const pct = Math.round(plan.finalSoc);
   const ready = plan.short > 0.5 ? `Haalt ${pct}%` : `Klaar om ${time(plan.readyAt)}`;
   let small;

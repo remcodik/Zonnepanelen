@@ -6,6 +6,7 @@ import { leesDag, bewaarDag } from "../laatst.js";
 import { solar, expectation } from "../derive.js";
 import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
+import { laadStatus } from "../laadstatus.js";
 import { toMin } from "../werkweek.js";
 import { VasteActies } from "../screens/Acties.jsx";
 import Dagvak from "./Dagvak.jsx";
@@ -213,8 +214,8 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding }) {
           </div>
           <div className="hz-lint" />
           <div className="hz-kol">
-            <Punt rechts naam="Huis" w={meet(e.huis, kw(f.hu))} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={d.car.soc == null ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : dag === 0 && D.autoPlek === "weg" ? "is weg" : f.kind === "niets" || (isNu && e.auto == null) ? "–" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam="Huis" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam={d.car.soc == null ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : isNu && laadStatus(d.car).bezig ? laadStatus(d.car).kort : dag === 0 && D.autoPlek === "weg" ? "is weg" : f.kind === "niets" || (isNu && e.auto == null) ? "–" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : isNu ? laadStatus(d.car, ctx.nuVol.start).kort : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
             <Punt rechts naam="Terug naar net" w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>

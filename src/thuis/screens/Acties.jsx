@@ -70,7 +70,7 @@ function basisActies(d, ctx, knoppen) {
     try { if ((await fn()) === false) return; d.say(ok); setTimeout(d.reload, 1500); } catch (e) { d.say(e.message); }
   };
   return [
-    { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.nuVol.aan ? (d.car.charging ? "Laadt nu, tik om te stoppen" : "Start doorgegeven") : "Start het laden meteen", on: ctx.nuVol.aan, run: () => ctx.nuVol.zet(!ctx.nuVol.aan) },
+    { id: "laden-nu", k: "Nu vol", group: "auto", icon: P.nu, c: "var(--car)", t: "Nu vol laden", s: ctx.nuVol.aan ? (d.car.charging ? "Laadt nu, tik om te stoppen" : ctx.nuVol.start ? "Start doorgegeven" : "Laadt niet meer") : "Start het laden meteen", on: ctx.nuVol.aan, run: () => ctx.nuVol.zet(!ctx.nuVol.aan) },
     { id: "voorverwarmen", k: "Verwarm auto", group: "auto", icon: P.heat, c: "#E5484D", t: d.car.climate ? "Stop verwarmen" : "Voorverwarmen", s: d.car.climate ? "Auto warmt op" : "Škoda op temperatuur", on: d.car.climate, run: () => d.carAction("climate") },
     { id: "limiet-80", k: "Limiet 80%", group: "auto", icon: P.laden, c: "var(--car)", t: "Laadlimiet 80%", s: d.car.target === 80 ? "Staat op 80%" : `Nu ${d.car.target ?? "?"}%, zet op 80%`, on: d.car.target === 80, run: () => d.carAction("limit", 80) },
     { id: "limiet-100", k: "Limiet 100%", group: "auto", icon: P.laden, c: "var(--car)", t: "Laadlimiet 100%", s: d.car.target === 100 ? "Staat op 100%" : "Voor een lange rit", on: d.car.target === 100, run: () => d.carAction("limit", 100) },

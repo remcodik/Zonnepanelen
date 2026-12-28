@@ -255,6 +255,11 @@ De auto komt uit, in deze volgorde:
 Er is dus geen vast laadvermogen aangenomen: 1 fase, 3 fasen en terugregelen bij een volle accu tellen mee.
 Niet herkend wordt voorverwarmen aan de kabel zonder dat de accu oploopt; dat telt bij het huis.
 De sensor voor het laadvermogen koppelt de app zelf (`vindLaadvermogen`). "Laadt nu" gebruikt dezelfde regels (`laadNu`).
+Alle schermen tonen de laadstatus via `laadStatus` (`src/thuis/laadstatus.js`), nooit de ruwe stand van de Škoda: die loopt
+tot 5 minuten achter. Meldt de auto laden terwijl de meter niets ziet, dan staat er "laadt niet" met die uitleg op Auto.
+Tot 2% onder de limiet geeft het laadadvies niets meer te doen.
+Komt het huis lager uit dan 60% van wat vannacht altijd aanstond (`nachtBasis`), dan loopt de zonmeting achter op de meter.
+De app toont dan het nachtverbruik als schatting ("±"); wat teruggaat blijft wat de meter zegt.
 Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
 en blijven bewaard als Home Assistant opnieuw begint.
 
