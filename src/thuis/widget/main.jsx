@@ -7,6 +7,7 @@ import "../thuis.css";
 import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
 import { WIDGETS, ALLES, Widget, VAN_WIDGET } from "./Widgets.jsx";
+import { OP_BEGINSCHERM, NaarSafari, Kopieer } from "./Safari.jsx";
 import { useHuisData } from "./huisdata.js";
 import { BEWAARD } from "../werkweek.js";
 
@@ -66,6 +67,8 @@ function Terug({ lijst, naar = "" }) {
   );
 }
 
+const ALLES_LINK = { id: "alle", title: "Alles op één scherm", sub: "Alle tegels samen, ook handig naast je werk op de pc", emoji: "▦" };
+
 // Overzicht (#) en uitleg: welke widgets er zijn, hoe je ze los zet, en de Scriptable-link.
 function Index({ data }) {
   const [copied, setCopied] = useState(false);
@@ -74,15 +77,24 @@ function Index({ data }) {
     <main className="wg-index">
       <Terug naar="#instellingen" />
       <h1>Widgets</h1>
-      <p className="mute">Tik er een aan. Tik daarna op een tegel om het bijbehorende scherm in de Thuis-app te openen. Los op je iPhone: zet hem met Delen › Zet op beginscherm. Op de pc: open de link in een klein venster (Chrome/Edge: ⋮ › Opslaan en delen › Pagina als app installeren).</p>
+      <p className="mute">Tik er een aan om hem te bekijken. Op de pc open je hem in een klein venster (Chrome/Edge: ⋮ › Opslaan en delen › Pagina als app installeren).</p>
+      <h2>Los op je beginscherm</h2>
+      <ol className="mute wg-stappen">
+        {OP_BEGINSCHERM ? <li>Tik hieronder op Safari naast de widget die je wilt.</li> : <li>Open deze pagina in Safari en tik op de widget die je wilt.</li>}
+        <li>Log in als Safari daarom vraagt.</li>
+        <li>Tik op Delen (soms onder ···) › Zet op beginscherm › Voeg toe.</li>
+      </ol>
+      {OP_BEGINSCHERM && <p className="mute">Opent Safari niet? Tik op de widget zelf en kies onderaan Kopieer link.</p>}
       <div className="wg-list">
-        {WIDGETS.map((w) => (
-          <a key={w.id} href={`#${w.id}`} className="wg-link">
-            <span className="wg-link-ico" style={{ color: w.color }}>{w.emoji}</span>
-            <span><b>{w.title}</b><br /><span className="mute">{w.sub}</span></span>
-          </a>
+        {[ALLES_LINK, ...WIDGETS].map((w) => (
+          <div key={w.id} className="wg-link">
+            <a href={`#${w.id}`}>
+              <span className="wg-link-ico" style={{ color: w.color }}>{w.emoji}</span>
+              <span><b>{w.title}</b><br /><span className="mute">{w.sub}</span></span>
+            </a>
+            {OP_BEGINSCHERM && <NaarSafari id={w.id} titel={w.title} />}
+          </div>
         ))}
-        <a href="#alle" className="wg-link"><span className="wg-link-ico">▦</span><span><b>Alles op één scherm</b><br /><span className="mute">Handig als venster naast je werk op de pc</span></span></a>
       </div>
       <h2>Echte iPhone-widgets</h2>
       <p className="mute">Met de gratis app Scriptable staan de cijfers als echte widget op je beginscherm of vergrendelscherm. Stap 1: kopieer je eigen link. Die bevat een geheime sleutel, dus niet delen of in een chat plakken.</p>
@@ -108,15 +120,18 @@ function Gate() {
   useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Thuis" : "Widgets"); }, [w, id]);
   if (!auth) return <div className="login" />;
   if (auth.required && !auth.ok) return <Login onOk={check} />;
+  // Alleen via de lijst: een widget die al los op het beginscherm staat, heeft deze knoppen niet nodig.
+  const los = OP_BEGINSCHERM && lijst.current && <div className="wg-los"><NaarSafari id={id} titel={w?.title || ALLES_LINK.title}>Open in Safari</NaarSafari><Kopieer key={id} id={id} /></div>;
   if (id === "alle") {
     return (
       <main className="wg-grid">
         <Terug lijst={lijst.current} />
         {ALLES.map((x) => Array.isArray(x) ? <div key={x[0]} className="wg-paar">{x.map((y) => <Widget key={y} id={y} data={data} h={h} err={err} half />)}</div> : <Widget key={x} id={x} data={data} h={h} err={err} />)}
+        {los}
       </main>
     );
   }
-  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} h={h} err={err} solo /></main>;
+  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} h={h} err={err} solo />{los}</main>;
   return <Index data={data} />;
 }
 

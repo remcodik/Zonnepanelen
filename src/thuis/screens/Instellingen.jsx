@@ -394,7 +394,7 @@ function Menu({ d, go, auth, theme }) {
         <Item icon={theme?.dark ? "☀" : "☾"} bg="var(--chip)" title={theme?.dark ? "Licht thema" : "Donker thema"} onClick={theme?.toggle} sub="Wissel tussen licht en donker" />
         <Item icon="↻" bg="var(--chip)" title={d.loading ? "Verversen…" : "Alles verversen"} onClick={d.reload} sub="Haalt alle cijfers opnieuw op" />
         <Item icon="▭" bg="var(--chip)" title="Wandstand" onClick={() => go("wand")} sub="iPad aan de muur: keert vanzelf terug naar Dag" />
-        <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Losse widgets voor beginscherm en pc, plus iPhone-widgets" />
+        <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Bekijken, of via Safari los op je beginscherm zetten" />
       </div>
 
       <IphoneUitleg />
