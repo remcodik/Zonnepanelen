@@ -329,6 +329,8 @@ Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. 
   met de 5 minuten ervoor en erna, uit de losse meetwaarden (HA-historie). De proef loopt tot Remco tikt dat het apparaat terug is; de uitkomst
   komt 6 minuten later. Onder 2,5 x de schommeling van het huis zegt de app "te klein om te zien" en noemt de grens. Geen kosten per dag of jaar:
   een koelkast slaat zelf aan en af. Vanaf 2 minuten; meerdere proeven met dezelfde naam geven samen de middelste (`perProef`).
+- **Ventilatie** (`ALTIJD` in `api/_lib/beurten.js`): vaste tegel die dezelfde korte proef opent, met de naam ingevuld en "uit" gekozen. Hij draait dag en
+  nacht, dus een beurt boven het normale verbruik bestaat niet. Alleen hier staat een bedrag per jaar bij: W x 8,76 x stroomtarief, voor de gemeten stand.
 
 ## Tv aanzetten (27 dec)
 De Samsung-koppeling kan een tv alleen uitzetten. Aanzetten lukt pas met een automatisering in Home Assistant met de trigger

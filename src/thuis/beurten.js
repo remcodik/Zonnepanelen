@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { getJson, postJson, delJson } from "./api.js";
 import { nlDate, time } from "./format.js";
 import { tariffFor, zonWaarde } from "../calc.js";
-import { APPARATEN as SPEC, meetBeurt, meetVrij, MIN, STAP, RAND, VRIJ } from "../../api/_lib/beurten.js";
+import { APPARATEN as SPEC, meetBeurt, meetVrij, MIN, STAP, RAND, VRIJ, ALTIJD, isAltijd } from "../../api/_lib/beurten.js";
 
 export const APPARATEN = {
   vaat: { ...SPEC.vaat, kleur: "var(--gas)", kort: "vaatwas" },
@@ -16,7 +16,8 @@ export const APPARATEN = {
   droger: { ...SPEC.droger, kleur: "#A98CFF", kort: "droger" },
 };
 // Ook voor een vrije meetproef: die heeft een eigen naam.
-export const soort = (b) => APPARATEN[b.app] || { naam: b.naam, kleur: "var(--car)", kort: b.naam };
+export const VENTILATIE = { ...ALTIJD, kleur: "#3FB8AF" };
+export const soort = (b) => APPARATEN[b.app] || (isAltijd(b.naam) && { ...VENTILATIE, naam: b.naam }) || { naam: b.naam, kleur: "var(--car)", kort: b.naam };
 const PAD = "/api/thuis/beurten";
 
 let stand = { beurten: null, demo: false, fout: null };
@@ -49,7 +50,7 @@ function voorbeeld(now) {
   const op = (dagen, uur, min) => { const x = new Date(now - dagen * 86400000); x.setHours(uur, min, 0, 0); return x.getTime(); };
   return [["was", 1, 10, 5, 1.05], ["vaat", 1, 20, 15, 1], ["vaat", 3, 19, 40, 1.06], ["oven", 2, 17, 30, 1], ["was", 4, 9, 30, 0.7], ["vaat", 5, 17, 50, 1, true], ["vaat", 7, 20, 30, 0.95]]
     .map(([app, d, u, m, f, kook], i) => { const start = op(d, u, m); return { id: `v${i}`, app, start, eind: start + SPEC[app].duur * MIN, f, kook }; })
-    .concat([["Koelkast", 1, 14, 10, 85, true], ["Leeslamp", 2, 20, 45, 8], ["Tv", 2, 21, 30, 104, false, 2], ["Tv", 2, 21, 35, 97, false, 2], ["Tv", 2, 21, 40, 101, false, 2]].map(([naam, d, u, m, w, om, duur = 15], i) => { const start = op(d, u, m); return { id: `p${i}`, app: "vrij", naam, om: Boolean(om), start, eind: start + duur * MIN, w }; }));
+    .concat([["Koelkast", 1, 14, 10, 85, true], ["Leeslamp", 2, 20, 45, 8], ...[0, 4, 8].map((m, i) => [ALTIJD.naam, 1, 11, 10 + m, 35 + i, true, 2]), ["Tv", 2, 21, 30, 104, false, 2], ["Tv", 2, 21, 35, 97, false, 2], ["Tv", 2, 21, 40, 101, false, 2]].map(([naam, d, u, m, w, om, duur = 15], i) => { const start = op(d, u, m); return { id: `p${i}`, app: "vrij", naam, om: Boolean(om), start, eind: start + duur * MIN, w }; }));
 }
 const demoLijst = (l, now = Date.now()) => sorteer(l).map((b) => ({ ...b, uit: b.app === "vrij" ? demoVrij(b, now, l) : demoMeet(b, now) }));
 

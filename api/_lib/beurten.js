@@ -110,6 +110,9 @@ export function perBeurt(beurten, app) {
 // herhalen weg. In simulatie zag één keer 15 minuten 60 W vaak niet, en vijf keer 2 minuten altijd (fout ~2 W).
 // Uitkomst is het verschil in W tussen de proef en de minuten ervoor en erna, uit de losse meetwaarden.
 export const VRIJ = { rand: 5 * MIN, stap: 10000, duur: 2, kort: 2, keer: 3, na: 6 * MIN };
+// Draait dag en nacht, dus alleen te meten door hem even uit te zetten. Hier mag wel een bedrag per jaar bij.
+export const ALTIJD = { naam: 'Mechanische ventilatie', kort: 'Ventilatie' };
+export const isAltijd = (naam) => [ALTIJD.naam, ALTIJD.kort].some((n) => n.toLowerCase() === String(naam ?? '').trim().toLowerCase());
 const OVERGANG = 30000; // rond het omzetten tellen we een halve minuut niet mee
 
 // Stapreeksen [{ t, v }] (v = null als de sensor niets gaf) naar huisverbruik per 10 seconden.
