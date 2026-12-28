@@ -349,7 +349,7 @@ voeren hun andere stappen gewoon uit.
 - Wasmachine: nog geen regel, dat vraagt een meetstekker die er vast aan zit.
 
 ## Deurbel (28 dec)
-- Huis > Rond het huis: laatst aangebeld, laatste beweging, batterij; onder "Meer" de gong, bewegingsdetectie en wanneer er de afgelopen 7 dagen is aangebeld (`screens/Deurbel.jsx`, `src/thuis/deurbel.js`, `api/_lib/thuis/deurbel.js`).
+- Huis > Rond het huis: laatst aangebeld, laatste beweging, batterij; uitgeklapt per dag wanneer er de afgelopen 7 dagen is aangebeld of beweging was (Home Assistant weet dat pas vanaf de koppeling), plus de gong en bewegingsdetectie (`screens/Deurbel.jsx`, `src/thuis/deurbel.js`, `api/_lib/thuis/deurbel.js`).
 - Bron is de Ring-integratie in Home Assistant. De app herkent de bel aan `device_class: doorbell` en koppelt de andere onderdelen op dezelfde naam (`vindDeurbel`); in Aansluiten hoeft niets gekozen te worden.
 - Het event is er meteen. "Laatste activiteit" loopt achter, maar komt uit de geschiedenis van Ring en vult aan wat HA miste; de app neemt de nieuwste van de twee.
 - Geen foto's: de Ring-integratie geeft alleen een beeld uit een opname, en die is er alleen met een Ring-abonnement (`camera.snapshot` geeft anders de fout `no_subscription`). Het eerdere plan met een foto per aanbellen kon dus niet werken en is weggehaald.
