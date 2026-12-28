@@ -59,6 +59,8 @@ function Delen({ d, van, deel, go }) {
 }
 const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werkweek en wekker", koppelen: "Aansluiten", laden: "Slim laden", bronnen: "Bronnen en status", regels: "Slimme regels", herinneringen: "iPhone-lijst" };
 const receptNaam = (sub) => (!sub || sub === "zon" ? "Recepten" : sub === "instellen" ? "iPhone" : sub.startsWith("nieuw") ? "Nieuw" : sub.startsWith("wijzig-") ? "Wijzig" : "Recept");
+// Geopend door een tik op een widget: welke widgetpagina, anders null (VAN_WIDGET in widget/Widgets.jsx).
+const vanWidget = () => { const w = sessionStorage.getItem("thuis:vanwidget"); return /^[a-z]+$/.test(w || "") ? w : null; };
 const RUST_MS = 90000; // wandstand: na 90 s zonder tik terug naar Dag
 
 // Wat niet op Dag zelf past: kerncijfers, kort overzicht, agenda, bronnen.
@@ -78,6 +80,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   const wand = route.screen === "wand";
   const scherm = wand ? "nu" : route.screen;
   const naarWand = useRef(false);
+  const van = vanWidget();
 
   // Wandstand (iPad aan de muur): van elk ander scherm vanzelf terug naar Dag.
   if (wand) naarWand.current = true;
@@ -101,7 +104,8 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {!(opDag && stand.kort) && <i className={`hz-live ${stand.k}`} />}<Icon d={P.refresh} size={20} />
         </button>
       )}
-      {(ipad || wand || scherm === "nu") && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
+      {van && <button onClick={() => { location.href = `/thuis/w.html#${van}`; }} aria-label="Terug naar de widgets"><Icon d={P.widgets} size={21} /></button>}
+      {(ipad || wand || (scherm === "nu" && !van)) && <button onClick={() => { naarWand.current = false; go(wand ? "nu" : "wand"); }} aria-label={wand ? "Wandstand uit" : "Wandstand aan"} aria-pressed={wand}><Icon d={P.ipad} size={20} style={{ transform: "rotate(90deg)" }} /></button>}
       <button onClick={() => go("instellingen")} aria-label="Instellingen" aria-pressed={scherm === "instellingen"}><Icon d={P.tandwiel} size={22} sw={1.6} /></button>
     </div>
   );
@@ -122,7 +126,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
       : zonFout ? <button className="hz-fout" onClick={() => go("inzicht", "zon")}>{zonFout}</button> : null;
     return (
       <div className={`hz-app dag${soort}`}>
-        <Dag d={d} ctx={ctx} now={now} go={go} knoppen={knoppen} melding={melding} />
+        <Dag morgen={route.sub === "morgen"} d={d} ctx={ctx} now={now} go={go} knoppen={knoppen} melding={melding} />
         {tabs}
         {d.toast && <div className="toast">{d.toast}</div>}
       </div>

@@ -222,7 +222,7 @@
 .dwars .hz-tabs{position:sticky;top:0;height:100dvh;width:84px;grid-template-columns:1fr;align-content:center;padding:0}
 .dwars .hz-tabs button{height:46px}
 .dwars .hz-main{max-width:none}
-.dwars .hz-top{position:absolute!important;right:0;left:0;top:0;padding:4px 8px 0 20px;pointer-events:none}
+.dwars .hz-top{position:absolute!important;z-index:3!important;right:0;left:0;top:0;padding:4px 8px 0 20px;pointer-events:none}
 .dwars .hz-top>*{pointer-events:auto}
 .dwars .hz-kop{padding-top:42px;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:18px}
 .dwars .hz-tijd{font-size:46px}

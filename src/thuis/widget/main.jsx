@@ -1,12 +1,12 @@
 // Losse widgets van de Thuis-app: /thuis/w.html#zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
 // Eén pagina per widget, zodat je hem los op je iPhone-beginscherm zet of als klein venster op de pc opent.
 // Alle cijfers komen uit /api/thuis/widget (dezelfde bron als de Scriptable-widgets).
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../thuis.css";
 import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
-import { WIDGETS, Widget } from "./Widgets.jsx";
+import { WIDGETS, Widget, VAN_WIDGET } from "./Widgets.jsx";
 
 const pref = localStorage.getItem("thuis:theme");
 document.documentElement.classList.toggle("dark", pref ? pref === "dark" : true);
@@ -52,14 +52,26 @@ function setTitle(t) {
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", t);
 }
 
+// Terug met een vast doel, zodat hij ook werkt als de widget los vanaf het beginscherm is geopend
+// en er geen vorige pagina is. Kwam je via de lijst, dan terug naar de lijst; anders naar de Thuis-app.
+function Terug({ lijst, naar = "" }) {
+  const l = lijst ? "Widgets" : "Thuis-app";
+  return (
+    <a className="wg-terug" href={lijst ? "#" : `/thuis/${naar}`} aria-label={`Terug naar ${lijst ? "alle widgets" : "de Thuis-app"}`} onClick={() => !lijst && sessionStorage.removeItem(VAN_WIDGET)}>
+      <i aria-hidden="true">‹</i><span>{l}</span>
+    </a>
+  );
+}
+
 // Overzicht (#) en uitleg: welke widgets er zijn, hoe je ze los zet, en de Scriptable-link.
 function Index({ data }) {
   const [copied, setCopied] = useState(false);
   const copy = () => data?.scriptUrl && navigator.clipboard?.writeText(data.scriptUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); });
   return (
     <main className="wg-index">
+      <Terug naar="#instellingen" />
       <h1>Widgets</h1>
-      <p className="mute">Tik er een aan en zet hem met Delen › Zet op beginscherm los op je iPhone. Op de pc: open de link in een klein venster (Chrome/Edge: ⋮ › Opslaan en delen › Pagina als app installeren).</p>
+      <p className="mute">Tik er een aan. Tik daarna op een tegel om het bijbehorende scherm in de Thuis-app te openen. Los op je iPhone: zet hem met Delen › Zet op beginscherm. Op de pc: open de link in een klein venster (Chrome/Edge: ⋮ › Opslaan en delen › Pagina als app installeren).</p>
       <div className="wg-list">
         {WIDGETS.map((w) => (
           <a key={w.id} href={`#${w.id}`} className="wg-link">
@@ -87,17 +99,20 @@ function Gate() {
   const ok = auth && (!auth.required || auth.ok);
   const { data, err } = useWidgetData(Boolean(ok));
   const w = WIDGETS.find((x) => x.id === id);
+  const lijst = useRef(false); // deze keer via de lijst binnengekomen
+  if (!w && id !== "alle") lijst.current = true;
   useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Zon & werk" : "Widgets"); }, [w, id]);
   if (!auth) return <div className="login" />;
   if (auth.required && !auth.ok) return <Login onOk={check} />;
   if (id === "alle") {
     return (
       <main className="wg-grid">
+        <Terug lijst={lijst.current} />
         {WIDGETS.map((x) => <Widget key={x.id} id={x.id} data={data} err={err} />)}
       </main>
     );
   }
-  if (w) return <main className="wg-solo"><Widget id={w.id} data={data} err={err} solo /></main>;
+  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} err={err} solo /></main>;
   return <Index data={data} />;
 }
 
