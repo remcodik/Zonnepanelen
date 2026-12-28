@@ -22,7 +22,7 @@ export function wanneer(due, now) {
 
 // Met datum eerst, vroegste bovenaan; zonder datum in de volgorde van de lijst.
 const sleutel = (x) => (x.due ? (x.due.length === 10 ? Date.parse(`${x.due}T23:59:00`) : Date.parse(x.due)) : Infinity);
-const opDatum = (a, b) => { const p = sleutel(a), q = sleutel(b); return p === q ? 0 : p - q; };
+export const opDatum = (a, b) => { const p = sleutel(a), q = sleutel(b); return p === q ? 0 : p - q; };
 
 // Hoort een taak op Dag? Remco's eigen keuze gaat voor; anders alleen te laat, vandaag en morgen.
 export function hoortOpDag(x, keuze, now = Date.now()) {

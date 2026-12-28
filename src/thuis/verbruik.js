@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getJson } from "./api.js";
 import { demoHours } from "../../api/_lib/dynamisch.js";
 import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
+import { gasPrognose } from "../../api/_lib/doelen.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { addDays, nlDate, nlHour } from "./format.js";
 
@@ -149,3 +150,16 @@ export const gasKosten = (list, tariffs) => {
   const k = list.map((d) => { const p = tariffFor(tariffs, d.date)?.gas; return p == null ? null : d.m3 * p; });
   return !k.length || k.some((x) => x == null) ? null : k.reduce((a, b) => a + b, 0);
 };
+
+// ---- Doelen (Inzicht en de widget) ----
+// Per doel: hoe sta je ervoor. nu = null zolang er te weinig gemeten is, dan zegt `wacht` wat er nog nodig is.
+export function standen(v, tariffs) {
+  const vol = v.dagen.filter((d) => d.vol).slice(-7), stroom = besparing(tariffs), gasPrijs = tariffFor(tariffs, nlDate())?.gas;
+  const g = gasPrognose(v.gas?.dagen || []);
+  const dagen = (n) => `${n} ${n === 1 ? "dag" : "dagen"}`;
+  return {
+    huis: { nu: vol.length ? som(vol, (d) => d.huis) / vol.length : null, dec: 1, eenheid: "kWh per dag", wacht: "Er is nog geen hele dag gemeten", hoe: vol.length === 1 ? "laatste hele dag" : `gemiddeld over ${vol.length} hele dagen`, jaar: stroom && 365 * stroom },
+    sluip: { nu: sluipNu(v.dagen), dec: 0, eenheid: "W", wacht: "Er is nog geen nacht gemeten", hoe: "normale nacht", jaar: stroom && 8.76 * stroom },
+    gas: { nu: g.jaar ?? null, dec: 0, eenheid: "m³ per jaar", circa: true, wacht: `Nog ${dagen(g.nodig)} meten`, hoe: `verwacht, uit ${dagen(g.n)}`, jaar: gasPrijs },
+  };
+}

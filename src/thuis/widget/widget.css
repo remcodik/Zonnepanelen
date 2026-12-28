@@ -73,7 +73,58 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg-afv span{font-size:8cqmin;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wg-dot{display:inline-block;width:2.6cqmin;height:2.6cqmin;border-radius:1cqmin;margin-right:2cqmin;vertical-align:middle}
 
-/* iPhone dwars (zelfde grens als phoneLandMq in App.jsx): alle acht widgets in één beeld, vrij van camera-eiland en thuisstreep. */
+/* Agenda en taken: dubbel breed in het overzicht, onder elkaar op een vierkante tegel */
+@media (min-width:506px){.wg-grid .wg.breed{grid-column:span 2;aspect-ratio:auto}}
+.wg-at{display:flex;flex-direction:column;gap:6cqmin;height:100%;min-height:0}
+.wg-at section{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:3cqmin;overflow:hidden}
+.wg-at ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2.4cqmin}
+.wg-at li{display:flex;flex-direction:column;font-size:6cqmin;line-height:1.2;min-width:0}
+.wg-at li i{font-style:normal;font-size:.8em;color:var(--mute);font-variant-numeric:tabular-nums}
+.wg-at li b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wg-at li.laat i{color:var(--bad);font-weight:600}
+.wg-at li.leeg{color:var(--mute)}
+.wg-at li:nth-child(n+3){display:none}
+.wg-vink{display:block;flex:none;width:.86em;height:.86em;box-sizing:border-box;border:.13em solid currentColor;border-radius:50%}
+@container (min-aspect-ratio:3/2){
+  .wg-at{flex-direction:row;gap:9cqmin}
+  .wg-at li:nth-child(n+3){display:flex}
+  .wg-at li:nth-child(n+5){display:none}
+}
+
+/* Balk met streepje: accu met laadlimiet, verbruik met doel */
+.wg-baan{position:relative;height:6cqmin;border-radius:2.2cqmin;background:var(--chip)}
+.wg-baan i{display:block;height:100%;border-radius:2.2cqmin;background:var(--sunf)}
+.wg-baan i.ok{background:var(--good)}
+.wg-baan.auto i{background:var(--car)}
+.wg-baan s{position:absolute;top:-1.4cqmin;bottom:-1.4cqmin;width:1.3cqmin;margin-left:-.65cqmin;border-radius:1cqmin;background:var(--ink);box-shadow:0 0 0 .7cqmin var(--card)}
+.wg-let{color:var(--bad)}
+.wg-duw{margin-top:auto}
+.wg-regel{display:flex;justify-content:space-between;gap:3cqmin;font-size:6.2cqmin;white-space:nowrap}
+.wg-regel span,.wg-regel.los{color:var(--mute)}
+.wg-regel b{font-weight:600;color:var(--ink)}
+
+.wg-uren{flex:1;min-height:0;display:flex;align-items:flex-end;gap:.9cqmin;margin-top:1cqmin}
+.wg-uren i{flex:1;border-radius:1cqmin 1cqmin 0 0;background:color-mix(in srgb,var(--grid) 60%,var(--chip))}
+.wg-uren i.top{background:var(--grid)}
+.wg-uren i.leeg{background:var(--chip);border-radius:0}
+.wg-as{display:flex;justify-content:space-between;font-size:4.6cqmin;line-height:1;color:var(--mute);margin-top:-1.2cqmin}
+
+.wg-bars.zon .wg-col i{background:color-mix(in srgb,var(--sunf) 50%,var(--chip))}
+.wg-bars.zon .wg-col.nu i{background:var(--sunf)}
+.wg-bars.zon .wg-col i.straks{box-sizing:border-box;background:transparent;border:.7cqmin dashed color-mix(in srgb,var(--sunf) 75%,var(--card))}
+.wg-bars.zon .wg-col.nu .wg-day{color:var(--ink);font-weight:600}
+
+.wg-doel{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:2cqmin}
+.wg-doel p{display:flex;justify-content:space-between;align-items:baseline;gap:2cqmin;margin:0 0 2cqmin;font-size:6.2cqmin;white-space:nowrap}
+.wg-doel p span{color:var(--mute)}
+.wg-doel b{font-weight:600}
+.wg-doel b,.wg-regel b{font-family:inherit;letter-spacing:0}
+.wg-big.klein{font-size:18cqmin}
+.wg-big.klein small{font-family:Geist,system-ui,sans-serif}
+.wg-doel small{font-size:.82em;font-weight:500;color:var(--mute)}
+.wg-doel em{display:block;font-style:normal;font-size:5.2cqmin;color:var(--mute)}
+
+/* iPhone dwars (zelfde grens als phoneLandMq in App.jsx): alle tegels in één beeld, vrij van camera-eiland en thuisstreep. */
 @media (orientation:landscape) and (max-height:520px){
   .wg-grid{box-sizing:border-box;height:100dvh;max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;
     padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(58px,env(safe-area-inset-left))}
@@ -95,6 +146,10 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
   .wg-grid .wg-val,.wg-grid .wg-day{font-size:6.4cqmin}
   .wg-grid .wg-bars{gap:1.4cqmin}
   .wg-grid .wg-arc{flex:0 1 auto;min-height:0}
+  .wg-grid .wg-regel{font-size:7cqmin}
+  .wg-grid .wg-doel p{font-size:7cqmin;margin-bottom:1.6cqmin}
+  .wg-grid .wg-at li{font-size:7.4cqmin}
+  .wg-grid .wg-as{font-size:5.8cqmin}
   .wg-solo{padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
   .wg.solo{width:calc(100dvh - 28px - env(safe-area-inset-bottom))}
   /* Terug als ronde knop links, in de strook naast de tegels: boven het camera-eiland, dus geen tegel wordt kleiner op een iPhone met eiland */
