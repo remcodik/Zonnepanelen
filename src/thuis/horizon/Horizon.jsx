@@ -1,5 +1,5 @@
 // Schil van de Thuis-app: kop, menu en welk scherm er staat. Adressen: #nu, #lampen, #laden, …
-//   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = knoppen, apparaten, rond het huis en recepten · tandwiel = instellingen
+//   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = knoppen, apparaten, rond het huis, boodschappen en recepten · tandwiel = instellingen
 import { useEffect, useRef } from "react";
 import "./horizon.css";
 import { Icon, P } from "../icons.jsx";
@@ -18,9 +18,11 @@ import Inzicht from "../screens/Inzicht.jsx";
 import Laden, { LaadOpbrengst, Week } from "../screens/Laden.jsx";
 import Sessies from "../screens/Sessies.jsx";
 import Huis from "../screens/Huis.jsx";
+import Boodschappen from "../screens/Boodschappen.jsx";
 import Recepten from "../screens/Recepten.jsx";
 import Beurten from "../screens/Beurten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
+import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
 import { useRecepten } from "../recepten.js";
 import { countOn } from "../screens/Lampen.jsx";
 import { liveStand, stilTekst } from "./stand.js";
@@ -34,22 +36,23 @@ const INZICHT = [["zuinig", "Stroom"], ["gas", "Gas"], ["zon", "Zon"], ["prijzen
 // Onderdelen bovenaan Auto en Huis, met hun adres.
 const DELEN = {
   laden: [["laden", "Laden", ["laden"]], ["week", "Werkweek en wekker", ["laden", "week"]], ["opbrengst", "Opbrengst", ["laden", "opbrengst"]]],
-  huis: [["knoppen", "Knoppen", ["huis"]], ["apparaten", "Apparaten", ["huis", "apparaten"]], ["rond", "Rond het huis", ["huis", "rond"]], ["recepten", "Recepten", ["recepten"]]],
+  huis: [["knoppen", "Knoppen", ["huis"]], ["apparaten", "Apparaten", ["huis", "apparaten"]], ["rond", "Rond het huis", ["huis", "rond"]], ["boodschappen", "Boodschappen", ["huis", "boodschappen"]], ["recepten", "Recepten", ["recepten"]]],
 };
 const APPARAAT = ["apparaten", "auto", "licht", "tv", "roomba", "vaat", "meten"]; // #huis/tv opent de regel van de tv
 function deelVan(scherm, sub) {
   if (scherm === "laden") return sub === "sessies" ? null : ["week", "opbrengst"].includes(sub) ? sub : "laden";
   if (scherm === "recepten") return receptNaam(sub) === "Recepten" ? "recepten" : null;
-  if (scherm === "huis") return sub === "beurten" ? null : sub === "rond" ? "rond" : APPARAAT.includes(sub) ? "apparaten" : "knoppen";
+  if (scherm === "huis") return sub === "beurten" ? null : ["rond", "boodschappen"].includes(sub) ? sub : APPARAAT.includes(sub) ? "apparaten" : "knoppen";
   return null;
 }
-function Delen({ van, deel, go }) {
+function Delen({ d, van, deel, go }) {
   const { nieuw } = useRecepten();
+  const lijst = Number(d.live && d.states?.[BOODSCHAPPEN]?.state) || 0; // hoeveel er op de boodschappenlijst staat
   return (
-    <div className="seg hz-seg hs-seg" role="group" aria-label={`Onderdeel van ${van === "huis" ? "Huis" : "Auto"}`}>
+    <div className={`seg hz-seg hs-seg${van === "huis" ? " vijf" : ""}`} role="group" aria-label={`Onderdeel van ${van === "huis" ? "Huis" : "Auto"}`}>
       {DELEN[van].map(([k, l, adres]) => {
-        const n = k === "recepten" ? nieuw.length : 0; // van de iPhone, nog niet bewaard
-        return <button key={k} aria-pressed={k === deel} aria-label={n ? `${l}, ${n} nieuw` : undefined} onClick={() => go(...adres)}>{l}{n > 0 && <sup>{n}</sup>}</button>;
+        const n = k === "recepten" ? nieuw.length : k === "boodschappen" ? lijst : 0; // recepten: van de iPhone, nog niet bewaard
+        return <button key={k} aria-pressed={k === deel} aria-label={n ? `${l}, ${n} ${k === "recepten" ? "nieuw" : "op je lijst"}` : undefined} onClick={() => go(...adres)}>{l}{n > 0 && <sup>{n}</sup>}</button>;
       })}
     </div>
   );
@@ -132,7 +135,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
   const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden", "opbrengst") : beurt ? naar("huis", "apparaten") : scherm === "recepten" && !deel ? naar("recepten") : null;
-  const kolommen = ipad && !beurt && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
+  const kolommen = ipad && !beurt && deel !== "boodschappen" && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
       <header className="hz-kopbalk">
@@ -148,7 +151,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
             {INZICHT.map(([k, l]) => <button key={k} aria-pressed={k === route.sub} onClick={() => go("inzicht", k)}>{l}</button>)}
           </div>
         )}
-        {deel && <Delen van={scherm === "laden" ? "laden" : "huis"} deel={deel} go={go} />}
+        {deel && <Delen d={d} van={scherm === "laden" ? "laden" : "huis"} deel={deel} go={go} />}
         {scherm === "inzicht" && route.sub === "zon" && zonFout && <div className="banner err">{zonFout}</div>}
         {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
@@ -160,7 +163,8 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {beurt && <Beurten d={d} />}
           {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" alles />}
           {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
-          {scherm === "huis" && deel && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} deel={deel} />}
+          {deel === "boodschappen" && <Boodschappen d={d} go={go} />}
+          {scherm === "huis" && deel && deel !== "boodschappen" && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} deel={deel} />}
           {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
         </div>
       </main>

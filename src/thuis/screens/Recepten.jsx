@@ -117,6 +117,7 @@ function Recept({ d, r, rc, go }) {
         ))}
         <VoegToe label="Ingrediënt toevoegen" hint="Bijv. 2 el sojasaus" voeg={(v) => { const i = leesIngredient(v); probeer(() => rc.bewaar({ ...r, ing: [...r.ing, { ...i, q: i.q && i.q / k, q2: i.q2 && i.q2 / k }] })); }} />
         {r.ing.length > 0 && <button className="rc-groot" disabled={!nodig.length || bezig} onClick={boodschap}>{gekoppeld ? `Zet ${nodig.length} op de boodschappenlijst` : `Kopieer ${nodig.length} voor je boodschappenlijst`}</button>}
+        {gekoppeld && r.ing.length > 0 && <button className="act-link" onClick={() => go("huis", "boodschappen")}>Bekijk je boodschappenlijst ›</button>}
         {!gekoppeld && r.ing.length > 0 && <button className="act-link" onClick={() => go("recepten", "instellen")}>Koppel je boodschappenlijst ›</button>}
       </section>
       <section>
