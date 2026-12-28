@@ -10,7 +10,7 @@ const BUITEN = LAMPS.find((l) => l.id === "voordeur").entities;
 const BINNEN = LAMPS.filter((l) => !["achter_l", "achter_r", "voordeur"].includes(l.id)).flatMap((l) => l.entities);
 export const ROOD_VAN = "21:30", ROOD_TOT = "23:30";
 // Hoe lang de spots rood, groen of blauw blijven (wens Remco, 28 dec).
-const DUUR = "00:01:00";
+const DUUR = "00:00:55"; // plus de 7 s waarin het sein wordt gezet
 
 const lijst = (ids, n) => ids.map((e) => `${" ".repeat(n)}- ${e}`).join("\n");
 
@@ -22,11 +22,32 @@ const nietOver = (id) => `  - condition: template
 
 // Signaal op de lampen, gedeeld door rood, groen en blauw. Een lamp die uit staat vertelt HA zijn kleur
 // niet, en de Hue-bridge onthoudt de laatste kleur, dus ook die van het signaal. Daarom: lampen eerst
-// kort aan in hun eigen kleur, die bewaren, dan pas het signaal. Aan het eind krijgt elke lamp zijn eigen
-// kleur terug, en gaat daarna uit als hij uit stond of met de hand is uitgezet. Koos iemand intussen
-// zelf een kleur, dan blijft die staan. scene.spots_bezet voorkomt dat twee signalen elkaars kleur bewaren.
+// kort aan in hun eigen kleur, die onthouden, dan pas het signaal. Aan het eind krijgt elke lamp zijn eigen
+// kleur terug, en gaat daarna uit als hij uit stond of met de hand is uitgezet.
+// Koos iemand intussen zelf een kleur, dan blijft die staan. Dat zien we aan de tint, niet aan de exacte
+// waarde: de bridge geeft de kleur later of net iets anders door dan gevraagd (28 dec: spots bleven rood).
+// Terugzetten gaat twee keer en rechtstreeks: een lamp kan een opdracht missen, en een scène slaat een lamp
+// over die volgens HA al goed staat. scene.spots_bezet voorkomt dat twee signalen elkaars kleur bewaren.
 // Een lamp die niet bereikbaar is doet niet mee; de rest gaat gewoon door.
 const ANDERS = { laden: ["vaatwasser_klaar", "auto_vol_melding"], vol: ["auto_vergeten_te_laden", "vaatwasser_klaar"], klaar: ["auto_vergeten_te_laden", "auto_vol_melding"] };
+// Tint (0-360) zoals een Hue-lamp hem teruggeeft, met speling. Rood smal: warm wit begint al bij 27.
+const TINT = { laden: [10, 13], vol: [120, 60], klaar: [245, 35] };
+const heeftSein = (id) => `is_state(l, 'on') and state_attr(l, 'hs_color')
+             and state_attr(l, 'hs_color')[1] > 60 and (state_attr(l, 'hs_color')[0] - ${TINT[id][0]}) | abs <= ${TINT[id][1]}`;
+const zet = (rgb, wie = "lampen") => `  - action: light.turn_on
+    target:
+      entity_id: "{{ ${wie} }}"
+    data:
+      rgb_color: [${rgb.join(", ")}]
+      brightness_pct: 60`;
+const herstel = `  - repeat:
+      count: "{{ terug | length }}"
+      sequence:
+        - action: light.turn_on
+          continue_on_error: true
+          target:
+            entity_id: "{{ terug[repeat.index - 1] }}"
+          data: "{{ oud[lampen.index(terug[repeat.index - 1])] }}"`;
 const signaal = (n, id, { rgb, voor = "", stop = "", lampen = SPOTS }) => `actions:
 ${voor}  - wait_template: >-
       {{ states.scene.spots_bezet is none
@@ -48,51 +69,62 @@ ${voor}  - wait_template: >-
   - action: light.turn_on
     target:
       entity_id: "{{ lampen }}"
+  - wait_template: "{{ lampen | select('is_state', 'off') | list | length == 0 }}"
+    timeout: "00:00:05"
   - delay: "00:00:02"
-  - repeat:
-      count: "{{ lampen | length }}"
-      sequence:
-        - action: scene.create
-          data:
-            scene_id: "spots_oud_{{ repeat.index }}"
-            snapshot_entities: "{{ [lampen[repeat.index - 1]] }}"
-  - action: light.turn_on
-    target:
-      entity_id: "{{ lampen }}"
-    data:
-      rgb_color: [${rgb.join(", ")}]
-      brightness_pct: 60
+  - variables:
+      oud: >-
+        {% set ns = namespace(r=[]) %}
+        {% for l in lampen %}
+          {% set d = {'brightness': state_attr(l, 'brightness') | int(150)} %}
+          {% if state_attr(l, 'color_mode') == 'color_temp' and state_attr(l, 'color_temp_kelvin') %}
+            {% set d = dict(d, color_temp_kelvin=state_attr(l, 'color_temp_kelvin') | int) %}
+          {% elif state_attr(l, 'xy_color') %}
+            {% set d = dict(d, xy_color=state_attr(l, 'xy_color') | list) %}
+          {% endif %}
+          {% set ns.r = ns.r + [d] %}
+        {% endfor %}
+        {{ ns.r }}
+${zet(rgb)}
+  - delay: "00:00:04"
+${zet(rgb, "lampen | select('is_state', 'on') | list")}
   - delay: "00:00:03"
   - variables:
-      kleur: "{{ lampen | map('state_attr', 'xy_color') | map('string') | list }}"
+      mee: >-
+        {% set ns = namespace(r=[]) %}
+        {% for l in lampen if ${heeftSein(id)} %}
+          {% set ns.r = ns.r + [l] %}
+        {% endfor %}
+        {{ ns.r }}
   - wait_template: >-
-      {{ lampen | map('state_attr', 'xy_color') | map('string') | list != kleur
+      {% set ns = namespace(n=0) %}
+      {% for l in mee if ${heeftSein(id)} %}
+        {% set ns.n = ns.n + 1 %}
+      {% endfor %}
+      {{ ns.n < mee | length
          or ${over(id)}${stop} }}
     timeout: "${DUUR}"
   - delay: "00:00:02"
-  - repeat:
-      count: "{{ lampen | length }}"
-      sequence:
-        - variables:
-            lamp: "{{ lampen[repeat.index - 1] }}"
-            uit: "{{ is_state(lamp, 'off') }}"
-        - if:
-            - condition: template
-              value_template: >-
-                {{ uit or (is_state(lamp, 'on')
-                   and state_attr(lamp, 'xy_color') | string == kleur[repeat.index - 1]) }}
-          then:
-            - action: scene.turn_on
-              target:
-                entity_id: "scene.spots_oud_{{ repeat.index }}"
-            - if:
-                - condition: template
-                  value_template: "{{ uit or lamp in was_uit }}"
-              then:
-                - delay: "00:00:01"
-                - action: light.turn_off
-                  target:
-                    entity_id: "{{ lamp }}"
+  - variables:
+      terug: >-
+        {% set ns = namespace(r=[]) %}
+        {% for l in lampen if l not in mee or not is_state(l, 'on') or (${heeftSein(id)}) %}
+          {% set ns.r = ns.r + [l] %}
+        {% endfor %}
+        {{ ns.r }}
+      uit: "{{ terug | select('in', was_uit + (lampen | select('is_state', 'off') | list)) | list }}"
+${herstel}
+  - delay: "00:00:03"
+${herstel}
+  - delay: "00:00:02"
+  - if:
+      - condition: template
+        value_template: "{{ uit | length > 0 }}"
+    then:
+      - action: light.turn_off
+        target:
+          entity_id: "{{ uit }}"
+  - delay: "00:00:03"
   - action: scene.delete
     target:
       entity_id: scene.spots_bezet`;
