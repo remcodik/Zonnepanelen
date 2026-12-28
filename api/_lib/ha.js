@@ -54,6 +54,7 @@ export async function getStates() {
     const a = s.attributes || {};
     states[id] = {
       ...toWatt(id, s),
+      echt: id === s.entity_id ? undefined : s.entity_id, // naam in HA, voor de slimme regels
       brightness: a.brightness,
       rgb: a.rgb_color,
       color_temp_kelvin: a.color_temp_kelvin,

@@ -12,7 +12,7 @@ export const leesLaatst = () => { const x = lees(KEY); return x?.states && x.fet
 export function bewaarLaatst(r) {
   if (Date.now() - vorige < OM_DE) return;
   vorige = Date.now();
-  zet(KEY, { states: r.states, devices: r.devices, fetched_at: r.fetched_at });
+  zet(KEY, { states: r.states, devices: r.devices, haUrl: r.haUrl, fetched_at: r.fetched_at });
 }
 export const leesDag = () => lees(DAG); // verloop van de dag; model.js gebruikt het alleen als het van vandaag is
 export const bewaarDag = (r) => r?.mode === "live" && zet(DAG, r);

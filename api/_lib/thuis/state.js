@@ -3,6 +3,8 @@
 import { sendError } from '../enphase.js';
 import { requireRead, loginRequired } from '../auth.js';
 import { haConfigured, getStates, HA_MIN, haLeegTekst } from '../ha.js';
+import { vulAutoMorgen } from '../automorgen.js';
+import { haBase } from '../ha-net.js';
 import { metAutoThuis } from '../autothuis.js';
 
 export default async function handler(req, res) {
@@ -14,7 +16,8 @@ export default async function handler(req, res) {
   try {
     const { states, tracker, devices, total, bruikbaar } = await getStates();
     if (total < HA_MIN || bruikbaar < 3) return res.status(200).json({ mode: 'fout', leeg: true, error: haLeegTekst(total) });
-    return res.status(200).json({ mode: 'live', states: await metAutoThuis(states, tracker), devices, fetched_at: Date.now() });
+    await vulAutoMorgen(states);
+    return res.status(200).json({ mode: 'live', states: await metAutoThuis(states, tracker), devices, haUrl: haBase(), fetched_at: Date.now() });
   } catch (err) {
     return sendError(res, err);
   }

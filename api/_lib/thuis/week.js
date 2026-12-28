@@ -4,6 +4,7 @@
 import { getJson, setJson, sendError, HttpError } from '../enphase.js';
 import { requireRead, loginRequired, isAuthed, wakeToken } from '../auth.js';
 import { cleanWeek } from '../week.js';
+import { stuurAutoMorgen } from '../automorgen.js';
 
 export const WEEK_KEY = 'thuis:werkweek';
 
@@ -24,6 +25,7 @@ export default async function week(req, res) {
     const at = Number.isFinite(body.at) ? Math.min(body.at, Date.now()) : Date.now();
     const clean = cleanWeek(body.week || {});
     await setJson(WEEK_KEY, { at, week: clean });
+    await stuurAutoMorgen({ at, week: clean }); // Home Assistant weet dan meteen of de auto morgen moet rijden
     return res.status(200).json({ stored: true, at });
   } catch (err) {
     return sendError(res, err);

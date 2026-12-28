@@ -591,6 +591,7 @@ export function useThuis() {
     resetScene: sc.resetScene,
     moveScene: sc.moveScene,
     rules,
+    haUrl: bron?.haUrl,
     toggleRule,
     reload: () => {
       loadCore();
