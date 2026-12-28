@@ -51,20 +51,42 @@ function Zon({ data }) {
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   return (
     <>
-      <Head ico={<SunIco />} color="var(--sun)">Zon nu</Head>
+      <Head ico={<SunIco />} color="var(--sun)" right={z.report_hm ? `om ${z.report_hm}` : null}>Zon nu</Head>
       <div className="wg-big num">{kw ?? "–"}<small>{unit}</small></div>
-      <div className="wg-bar"><i style={{ width: `${pct}%` }} /></div>
+      {z.rest_kwh != null && total > 0 && (
+        <>
+          <div className="wg-bar"><i style={{ width: `${pct}%` }} /></div>
+          <div className="wg-cap">{pct}% van verwacht vandaag</div>
+        </>
+      )}
       <div className="wg-rows">
         <div><span>Vandaag</span><b className="num">{nf(z.today_kwh, 1)} kWh</b></div>
         <div><span>Nog verwacht</span><b className="num">{z.rest_kwh == null ? "–" : `${nf(z.rest_kwh, 1)} kWh`}</b></div>
       </div>
-      <div className="wg-foot">Enphase {z.report_hm || "–"}{z.status && z.status !== "normal" ? ` · ${z.status}` : ""}</div>
+      <div className="wg-foot">Gemeten door Enphase{z.status && z.status !== "normal" ? ` · ${z.status}` : ""}</div>
     </>
   );
 }
 
+// "Fuji Seal Europe BV" → "Fuji Seal Europe": de rechtsvorm zegt niets en kost ruimte.
+const kortNaam = (s) => s?.replace(/[\s,]+(b\.?\s?v\.?|n\.?\s?v\.?)$/i, "");
+
 function Vertrek({ data }) {
   const v = data.vertrek;
+  const t = data.thuiswekker;
+  if (t) {
+    return (
+      <>
+        <Head ico="⏰" color="var(--grid)" right={t.day}>Wekker</Head>
+        <div className="wg-big num">{t.wake}</div>
+        <div className="wg-rows">
+          <div><span>Thuiswerken</span><b className="num">{t.start}</b></div>
+          {v && !v.none && <div><span>Volgende rit</span><b>{v.day}</b></div>}
+          {v && !v.none && <div><span>Wekker dan</span><b className="num">{v.wake}</b></div>}
+        </div>
+      </>
+    );
+  }
   if (!v || v.none) {
     return (
       <>
@@ -80,11 +102,11 @@ function Vertrek({ data }) {
       <Head ico="⏰" color="var(--grid)" right={v.day}>Wekker</Head>
       <div className="wg-big num">{v.wake}</div>
       <div className="wg-rows">
-        <div><span>Vertrek</span><b className="num">{v.depart}</b></div>
-        <div><span>Rijtijd</span><b className="num">{v.travel_min} min{v.google ? "" : "*"}</b></div>
-        <div><span>Regen</span><b className={wet ? "wg-wet" : ""}>{v.rain_pct == null ? "–" : wet ? `☂ ${nf(v.rain_mm, 1)} mm · ${v.rain_pct}%` : `droog · ${v.rain_pct}%`}</b></div>
+        <div><span>Vertrek</span><b className="num">{v.depart} · {v.travel_min}′{v.google ? "" : "*"}</b></div>
+        <div><span>Aankomst</span><b className="num">{v.arrive}</b></div>
+        <div><span>Regen</span><b className={wet ? "wg-wet" : ""}>{v.rain_pct == null ? "nog onbekend" : wet ? `☂ ${nf(v.rain_mm, 1)} mm · ${v.rain_pct}%` : `droog · ${v.rain_pct}%`}</b></div>
       </div>
-      <div className="wg-foot wg-ell">→ {v.dest || "geen bestemming"} · aankomst {v.arrive}</div>
+      <div className="wg-foot wg-ell">→ {kortNaam(v.dest) || "geen bestemming"}</div>
     </>
   );
 }
@@ -107,6 +129,7 @@ function Euro({ data }) {
 
 function Morgen({ data }) {
   const m = data.morgen || {};
+  const van = `${m.today_done === false ? "verwacht\u00a0" : ""}${nf(m.today_kwh, 1)}\u00a0kWh`;
   const diff = m.kwh != null && m.today_kwh ? Math.round((m.kwh / m.today_kwh - 1) * 100) : null;
   return (
     <>
@@ -116,7 +139,7 @@ function Morgen({ data }) {
         <div className="wg-big num" style={{ fontSize: "19cqmin" }}>{nf(m.kwh, 1)}<small>kWh</small></div>
       </div>
       <div className="wg-note">
-        {diff == null ? "Verwachting volgt zodra er genoeg dagen zijn om te ijken." : Math.abs(diff) < 10 ? `Ongeveer zoals vandaag (${nf(m.today_kwh, 1)} kWh).` : `${Math.abs(diff)}% ${diff > 0 ? "meer" : "minder"} dan vandaag (${nf(m.today_kwh, 1)} kWh).`}
+        {diff == null ? "Verwachting volgt zodra er genoeg dagen zijn om te ijken." : Math.abs(diff) < 10 ? `Ongeveer zoals vandaag (${van}).` : `${Math.abs(diff)}% ${diff > 0 ? "meer" : "minder"} dan vandaag (${van}).`}
       </div>
       <div className="wg-foot">Open-Meteo, geijkt op je eigen panelen</div>
     </>
@@ -166,7 +189,7 @@ function Week({ data }) {
           return (
             <div key={x.date} className={`wg-col${best ? " best" : ""}${x.today ? " today" : ""}`}>
               <span className="wg-val num">{x.kwh == null ? "" : nf(x.kwh, x.kwh < 10 ? 1 : 0)}</span>
-              <i style={{ height: `${Math.max(3, ((x.kwh || 0) / max) * 100)}%` }} />
+              <i style={{ height: `calc((100% - var(--wg-staafrand)) * ${Math.max(0.03, (x.kwh || 0) / max).toFixed(3)})` }} />
               <span className="wg-day">{x.today ? "nu" : x.d}</span>
             </div>
           );
@@ -184,9 +207,9 @@ function Werkweek({ data }) {
       <Head ico="🚗" color="var(--car)" right={w.arrive ? `om ${w.arrive}` : null}>Werkweek</Head>
       <div className="wg-ww">
         {w.days.map((x) => (
-          <div key={x.date} className={`wg-wrow${x.today ? " today" : ""}${x.past ? " past" : ""}`}>
+          <div key={x.date} className={`wg-wrow${(kortNaam(x.dest) || "").length > 15 ? " lang" : ""}${x.today ? " today" : ""}${x.past ? " past" : ""}`}>
             <span className="wg-wd">{x.d}</span>
-            <span className="wg-wdest">{!x.work ? "vrij" : x.home ? "Thuis" : x.dest || "geen bestemming"}</span>
+            <span className="wg-wdest">{!x.work ? "vrij" : x.home ? "Thuis" : kortNaam(x.dest) || "geen bestemming"}</span>
             <span className="wg-wmin num">{x.work && !x.home && x.dest ? (x.travel_min != null ? `${x.travel_min}′` : "") : ""}</span>
           </div>
         ))}

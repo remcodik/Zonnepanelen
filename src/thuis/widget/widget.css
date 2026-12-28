@@ -15,6 +15,7 @@
 .wg-sub{font-size:5.6cqmin;color:var(--mute);margin-top:-1.4cqmin}
 .wg-bar{height:2.6cqmin;border-radius:2cqmin;background:var(--chip);overflow:hidden;margin:1cqmin 0}
 .wg-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sunf),#FFD27A);border-radius:inherit}
+.wg-cap{font-size:5.4cqmin;color:var(--mute);margin-top:-1.6cqmin}
 .wg-rows{display:flex;flex-direction:column;gap:1.8cqmin;margin-top:auto}
 .wg-rows>div{display:flex;justify-content:space-between;gap:3cqmin;font-size:6.2cqmin}
 .wg-rows span{color:var(--mute)}
@@ -29,9 +30,9 @@
 .wg-morgen+.wg-note{margin-top:auto}
 .wg-arc{width:100%;height:auto;margin-top:1cqmin}
 .wg-sunrow{display:flex;justify-content:space-between;font-size:8cqmin;font-weight:600;margin-top:-2cqmin}
-.wg-bars{flex:1;display:flex;align-items:flex-end;gap:2.4cqmin;margin-top:2cqmin;min-height:0}
+.wg-bars{flex:1;display:flex;align-items:flex-end;gap:2.4cqmin;margin-top:2cqmin;min-height:0;--wg-staafrand:18cqmin}
 .wg-col{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1.2cqmin;min-width:0}
-.wg-col i{width:100%;border-radius:2.2cqmin;background:color-mix(in srgb,var(--sunf) 35%,var(--chip));max-height:calc(100% - 15cqmin)}
+.wg-col i{width:100%;border-radius:2.2cqmin;background:color-mix(in srgb,var(--sunf) 35%,var(--chip));flex:none}
 .wg-col.best i{background:linear-gradient(180deg,#FFD27A,var(--sunf));box-shadow:0 0 6cqmin color-mix(in srgb,var(--sunf) 45%,transparent)}
 .wg-col.today i{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--sunf) 55%,var(--chip)) 0 1.6cqmin,color-mix(in srgb,var(--sunf) 30%,var(--chip)) 1.6cqmin 3.2cqmin)}
 .wg-val{font-size:4.4cqmin;color:var(--mute);white-space:nowrap}
@@ -44,6 +45,9 @@
 .wg-wrow.past{opacity:.45}
 .wg-wd{width:8cqmin;color:var(--mute);flex:none}
 .wg-wdest{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+/* Lange naam: twee kleinere regels in plaats van afkappen */
+.wg-wrow.lang{padding-block:.5cqmin}
+.wg-wrow.lang .wg-wdest{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:.82em;line-height:1.1;overflow-wrap:anywhere}
 .wg-wmin{flex:none;font-weight:600}
 .wg-stale{position:absolute;top:6cqmin;right:6cqmin;width:5cqmin;height:5cqmin;border-radius:50%;background:var(--bad);color:#fff;font-size:3.6cqmin;display:grid;place-items:center}
 .wg-back{position:absolute;bottom:-11cqmin;left:50%;transform:translateX(-50%);color:var(--mute);text-decoration:none;font-size:22px;padding:4px 14px}
@@ -62,3 +66,32 @@
 .wg-afv b{font-size:12cqmin;font-weight:650;letter-spacing:-.03em;line-height:1}
 .wg-afv span{font-size:8cqmin;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wg-dot{display:inline-block;width:2.6cqmin;height:2.6cqmin;border-radius:1cqmin;margin-right:2cqmin;vertical-align:middle}
+
+/* iPhone dwars (zelfde grens als phoneLandMq in App.jsx): alle acht widgets in één beeld, vrij van camera-eiland en thuisstreep. */
+@media (orientation:landscape) and (max-height:520px){
+  .wg-grid{box-sizing:border-box;height:100dvh;max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;
+    padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .wg-grid .wg{aspect-ratio:auto;height:100%}
+  /* Kleine tegels: grotere letters, bijzaken weg */
+  .wg-grid .wg-in{padding:6.5cqmin 7cqmin;gap:2cqmin}
+  .wg-grid .wg-foot:not(.wg-ell){display:none}
+  .wg-grid .wg-foot{font-size:6.4cqmin}
+  .wg-grid .wg-wd{width:11cqmin}
+  .wg-grid .wg-head{font-size:6.5cqmin;gap:1.6cqmin}
+  .wg-grid .wg-right{font-size:6cqmin}
+  .wg-grid .wg-rows>div,.wg-grid .wg-wrow,.wg-grid .wg-note{font-size:7.4cqmin}
+  .wg-grid .wg-cap{font-size:6.4cqmin}
+  .wg-grid .wg-ww{gap:.6cqmin;margin-inline:-2.6cqmin}
+  .wg-grid .wg-wrow{gap:1.6cqmin}
+  .wg-grid .wg-wrow.lang .wg-wdest{font-size:.78em;letter-spacing:-.01em}
+  .wg-grid .wg-bars{--wg-staafrand:23cqmin}
+  .wg-grid .wg-sub{font-size:6.8cqmin}
+  .wg-grid .wg-val,.wg-grid .wg-day{font-size:6.4cqmin}
+  .wg-grid .wg-bars{gap:1.4cqmin}
+  .wg-grid .wg-arc{flex:0 1 auto;min-height:0}
+  .wg-solo{padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .wg.solo{width:calc(100dvh - 28px - env(safe-area-inset-bottom))}
+  .wg-back{bottom:auto;top:50%;left:calc(100% + 8px);transform:translateY(-50%)}
+  .wg-index{max-width:none;padding:18px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  .wg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
