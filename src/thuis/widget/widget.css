@@ -74,9 +74,10 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg-dot{display:inline-block;width:2.6cqmin;height:2.6cqmin;border-radius:1cqmin;margin-right:2cqmin;vertical-align:middle}
 
 /* Agenda en taken: dubbel breed in het overzicht, onder elkaar op een vierkante tegel */
+.wg.breed{aspect-ratio:5/6}
 @media (min-width:506px){.wg-grid .wg.breed{grid-column:span 2;aspect-ratio:auto}}
-.wg-at{display:flex;flex-direction:column;gap:6cqmin;height:100%;min-height:0}
-.wg-at section{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:3cqmin;overflow:hidden}
+.wg-at{display:flex;flex-direction:column;justify-content:space-between;gap:5cqmin;height:100%;min-height:0}
+.wg-at section{flex:0 0 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:3cqmin;overflow:hidden}
 .wg-at ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2.4cqmin}
 .wg-at li{display:flex;flex-direction:column;font-size:6cqmin;line-height:1.2;min-width:0}
 .wg-at li i{font-style:normal;font-size:.8em;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -87,9 +88,19 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg-vink{display:block;flex:none;width:.86em;height:.86em;box-sizing:border-box;border:.13em solid currentColor;border-radius:50%}
 @container (min-aspect-ratio:3/2){
   .wg-at{flex-direction:row;gap:9cqmin}
+  .wg-at section{flex:1 1 0}
   .wg-at li:nth-child(n+3){display:flex}
   .wg-at li:nth-child(n+5){display:none}
 }
+.wg-bak{display:flex;align-items:center;gap:2cqmin;margin:auto 0 0;padding-top:1cqmin;font-size:6cqmin;line-height:1.2;white-space:nowrap}
+.wg-bak i{width:2.8cqmin;height:2.8cqmin;border-radius:1cqmin;flex:none}
+.wg-bak b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.wg-bak span{margin-left:auto;color:var(--mute)}
+.wg-bak.nu span{color:var(--ink);font-weight:600}
+@container (min-aspect-ratio:3/2){.wg-at section:first-child li:nth-child(n+4){display:none}}
+
+.wg-namen{font-size:5.8cqmin;line-height:1.3;color:var(--mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.wg-app{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Balk met streepje: accu met laadlimiet, verbruik met doel */
 .wg-baan{position:relative;height:6cqmin;border-radius:2.2cqmin;background:var(--chip)}
@@ -120,7 +131,7 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg-doel b{font-weight:600}
 .wg-doel b,.wg-regel b{font-family:inherit;letter-spacing:0}
 .wg-big.klein{font-size:18cqmin}
-.wg-big.klein small{font-family:Geist,system-ui,sans-serif}
+.wg-big.klein small,.wg-big small.woord{font-family:Geist,system-ui,sans-serif}
 .wg-doel small{font-size:.82em;font-weight:500;color:var(--mute)}
 .wg-doel em{display:block;font-style:normal;font-size:5.2cqmin;color:var(--mute)}
 
@@ -146,12 +157,13 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
   .wg-grid .wg-val,.wg-grid .wg-day{font-size:6.4cqmin}
   .wg-grid .wg-bars{gap:1.4cqmin}
   .wg-grid .wg-arc{flex:0 1 auto;min-height:0}
-  .wg-grid .wg-regel{font-size:7cqmin}
+  .wg-grid .wg-regel,.wg-grid .wg-bak,.wg-grid .wg-namen{font-size:7cqmin}
   .wg-grid .wg-doel p{font-size:7cqmin;margin-bottom:1.6cqmin}
   .wg-grid .wg-at li{font-size:7.4cqmin}
   .wg-grid .wg-as{font-size:5.8cqmin}
   .wg-solo{padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
   .wg.solo{width:calc(100dvh - 28px - env(safe-area-inset-bottom))}
+  .wg.solo.breed{aspect-ratio:2/1;width:min(100vw - 150px,200dvh - 100px)}
   /* Terug als ronde knop links, in de strook naast de tegels: boven het camera-eiland, dus geen tegel wordt kleiner op een iPhone met eiland */
   .wg-grid .wg-terug,.wg-solo .wg-terug{position:fixed;top:42px;left:8px;width:44px;height:44px;padding:0;justify-content:center}
   .wg-grid .wg-terug span,.wg-solo .wg-terug span{display:none}
