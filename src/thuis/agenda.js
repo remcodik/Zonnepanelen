@@ -20,20 +20,24 @@ export function opDag(items, now, n) {
   return [...straks.slice(0, n - erbij.length), ...erbij];
 }
 
+// Kort is alleen de weekdag ("vr"); vanaf 7 dagen vooruit met datum ("wo 20 jan"), anders lijkt het deze week.
 export function dagNaam(date, now, lang) {
   const today = nlDate(now);
   if (date <= today) return "vandaag";
   if (date === addDays(today, 1)) return "morgen";
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("nl-NL", lang ? { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" } : { weekday: "short", timeZone: "UTC" });
+  const d = new Date(`${date}T12:00:00Z`), stijl = lang ? "long" : "short";
+  if (!lang && date < addDays(today, 7)) return d.toLocaleDateString("nl-NL", { weekday: "short", timeZone: "UTC" });
+  return d.toLocaleDateString("nl-NL", { weekday: stijl, day: "numeric", month: stijl, timeZone: "UTC" });
 }
 
-// "07:30", "morgen 07:00", "vr hele dag", en voor wat al eerder begon "t/m 4 jan"
+// "07:30", "morgen 07:00", "vr hele dag", "wo 20 jan 08:00", en voor wat al eerder begon "t/m 4 jan"
 export function wanneer(x, now) {
   const today = nlDate(now);
   if (x.date < today) return x.lastDate > today ? `t/m ${new Date(`${x.lastDate}T12:00:00Z`).toLocaleDateString("nl-NL", { day: "numeric", month: "short", timeZone: "UTC" })}` : "loopt nog";
   const dag = dagNaam(x.date, now);
-  const tijd = x.time || "hele dag";
-  return dag === "vandaag" ? (x.time ? tijd : "vandaag") : `${dag} ${tijd}`;
+  if (dag === "vandaag") return x.time || dag;
+  if (!x.time && x.date >= addDays(today, 7)) return dag; // de datum zegt genoeg
+  return `${dag} ${x.time || "hele dag"}`;
 }
 
 // Volledige lijst, per dag; wat eerder begon staat onder vandaag.

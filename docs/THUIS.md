@@ -130,6 +130,7 @@ Rechtstreeks via het geheime iCal-adres, alleen lezen, zonder Home Assistant of 
 - Het adres is een geheim en komt nooit in een antwoord of foutmelding. Gelekt: in Google op "Resetten" klikken.
 - Zonder `APP_PASSWORD` geeft de route geen afspraken. Cache 2 minuten in Redis (`agenda:v1`).
 - Herhalingen, uitzonderingen en tijdzones: `api/_lib/agenda.js` (bibliotheek `ical.js`). Afgewezen en geannuleerde afspraken vallen weg.
+- Een afspraak vanaf 7 dagen vooruit krijgt een datum ("wo 20 jan 08:00"), daarvoor alleen de weekdag. Geldt voor Dag, Vandaag en de widget.
 - Een lopende meerdaagse afspraak (vakantie) staat op Dag als "t/m 4 jan", onder de komende afspraak. Hij wijkt alleen als er vandaag en morgen al twee afspraken zijn (`opDag`).
 - Dag toont de eerste twee (kleine of liggende iPhone: één), samen met de eerste taak in één vlak boven de horizon (`.hz-dagvak`); `#nu/agenda` toont twee weken. "Verberg" geldt per titel, op alle toestellen (Redis `agenda:verborgen`).
 
