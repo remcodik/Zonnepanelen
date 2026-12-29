@@ -3,12 +3,12 @@
 // Waarde 0-255 -> mm/u = 10^((waarde-109)/32).
 import { getJson, setJson, sendError } from './_lib/enphase.js';
 import { getSettings } from './_lib/settings.js';
-import { checkAccess } from './_lib/access.js';
+import { requireRead } from './_lib/auth.js';
 
 const MAX_AGE_MS = 5 * 60 * 1000;
 
 export default async function handler(req, res) {
-  if (!checkAccess(req, res)) return;
+  if (!requireRead(req, res)) return;
   try {
     const { place } = await getSettings();
     if (!place) return res.status(200).json({ place: null, points: [] });

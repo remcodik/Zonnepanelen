@@ -2,7 +2,7 @@
 // vandaag en morgen. Morgen komt rond 13:00 NL beschikbaar.
 // Bron: EnergyZero (gratis, geen sleutel). Cache 1 uur in Redis.
 import { getJson, setJson, nlDate, addDays, sendError } from './_lib/enphase.js';
-import { checkAccess } from './_lib/access.js';
+import { requireRead } from './_lib/auth.js';
 import { nlMidnightUtc } from './_lib/nltime.js';
 
 const MAX_AGE_MS = 60 * 60 * 1000;
@@ -31,7 +31,7 @@ async function pricesFor(date) {
 }
 
 export default async function handler(req, res) {
-  if (!checkAccess(req, res)) return;
+  if (!requireRead(req, res)) return;
   try {
     const today = nlDate();
     const [a, b] = await Promise.allSettled([pricesFor(today), pricesFor(addDays(today, 1))]);

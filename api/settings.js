@@ -1,4 +1,4 @@
-// GET /api/settings  — woonplaats + tarieven (openbaar leesbaar).
+// GET /api/settings  — woonplaats + tarieven (alleen ingelogd).
 // POST /api/settings — opslaan, alleen ingelogd (zonder APP_PASSWORD kan opslaan niet).
 //   body: { place: "Utrecht" | null, tariffs: [{from, stroom, terug, kost, laad, gas,
 //           vast, net, gasVast, gasNet, korting}], home? }
@@ -6,12 +6,11 @@
 // GET geeft ook `current`: het tarief dat vandaag geldt (voor Home Assistant).
 import { sendError, HttpError } from './_lib/enphase.js';
 import { getSettings, saveSettings, cleanTariffs, geocode, currentTariff } from './_lib/settings.js';
-import { loginRequired, isAuthed } from './_lib/auth.js';
-import { checkAccess } from './_lib/access.js';
+import { loginRequired, isAuthed, requireRead } from './_lib/auth.js';
 import { saveRoute, routeStatus } from './_lib/route.js';
 
 export default async function handler(req, res) {
-  if (!checkAccess(req, res)) return;
+  if (!requireRead(req, res)) return;
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
