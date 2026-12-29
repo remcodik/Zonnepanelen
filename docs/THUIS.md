@@ -110,7 +110,7 @@ Vertrek komt uit de werkweek (standaard), de agenda (start − reistijd − 5 mi
 Geld: werkgever vergoedt elke kWh (laadtarief); zon kost wat hij anders had opgebracht
 (tot 2027 het stroomtarief door salderen, daarna de terugleververgoeding), net het stroomtarief.
 De paal volgt het plan pas als HA de Alfen via Modbus aanstuurt (fase 6).
-Accucapaciteit staat op 77 kWh (gok) in `src/thuis/derive.js` (`CAR`).
+Per % accu rekent het laadadvies met 0,878 kWh aan de meter (`CAR.kwhPerPct` in `src/thuis/derive.js`): de ADAC mat 87,8 kWh voor een volle lading van de 77 kWh in een Enyaq 85x, dus 14% meer dan er in de accu komt.
 
 ## Aansluiten (checklist per bron)
 
