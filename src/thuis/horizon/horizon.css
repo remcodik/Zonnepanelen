@@ -72,13 +72,14 @@
 .hz-agenda small{display:block;font-size:13px;line-height:18px;color:#B4BDDC}
 .hz-agenda+.hz-her{border-top:1px solid #33407A}
 .hz-hierna b i{font-feature-settings:"tnum";color:#FFC75A;font-weight:600}
-.hz-flow{display:grid;grid-template-columns:minmax(92px,auto) minmax(60px,1fr) minmax(112px,auto);margin-top:8px;height:clamp(118px,17vh,150px)}
+.hz-flow{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;margin-top:6px;height:104px}
 .hz-kol{display:flex;flex-direction:column;justify-content:space-between}
-.hz-punt{border:0;background:none;color:#fff;padding:0;text-align:left;height:38px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;white-space:nowrap}
-.hz-punt.r{padding-left:8px}
-.hz-punt span{font-size:13px;line-height:16px;font-weight:500}
-.hz-punt b{font-size:19px;line-height:22px;font-weight:700;letter-spacing:-.01em}
-.hz-punt b i{font-style:normal;font-size:13px;font-weight:500;color:#FFC75A;margin-left:6px}
+.hz-punt{border:0;background:none;color:#fff;padding:0 8px 0 0;height:32px;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.hz-punt.r{padding:0 0 0 8px}
+.hz-punt svg{flex:none}
+.hz-punt b{font-size:18px;line-height:22px;font-weight:700;letter-spacing:-.01em;font-feature-settings:"tnum"}
+.hz-punt i{font-style:normal;font-size:13px;font-weight:500;color:#D5DBF0}
+.hz-punt.leeg{visibility:hidden}
 .hz-punt.uit{color:#B4BDDC}
 .hz-pins{margin-top:8px}
 .hz-pins .act-strip{gap:6px;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(46px,.6fr)}
@@ -216,10 +217,10 @@
 .ipad-hz .hz-agenda span{font-size:19px;line-height:32px}
 .ipad-hz .hz-pins{margin:0}
 .ipad-hz .hz-pins .act-tile{font-size:15px;line-height:18px;height:64px;gap:4px}
-.ipad-hz .hz-punt{height:52px}
-.ipad-hz .hz-punt span{font-size:16px;line-height:20px}
+.ipad-hz .hz-punt{height:46px;gap:12px}
+.ipad-hz .hz-punt svg{width:32px;height:32px}
 .ipad-hz .hz-punt b{font-size:25px;line-height:29px}
-.ipad-hz .hz-punt b i{font-size:16px}
+.ipad-hz .hz-punt i{font-size:16px}
 
 /* iPhone dwars: zelfde Dag, menu als kolom rechts */
 .dwars.hz-app{flex-direction:row;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
@@ -238,9 +239,9 @@
 .dwars .hz-kort{height:42px;margin-bottom:6px}
 .dwars .hz-kort em{display:none}
 .dwars .hz-flow{grid-column:1;grid-row:1/3;height:112px;margin:0}
-.dwars .hz-punt{height:34px}.dwars .hz-punt b{font-size:17px;line-height:19px}
+.dwars .hz-punt b{font-size:17px}
 .dwars .hz-pins{margin:0}.dwars .hz-pins .act-tile{height:50px}
-@media (max-height:700px) and (orientation:portrait){.hz-kort{height:42px}.hz-kort em,.hz-kort b:nth-of-type(n+2){display:none}.hz-flow{height:112px}.hz-punt{height:34px}.hz-tabs button{height:46px}}
+@media (max-height:700px) and (orientation:portrait){.hz-kort{height:42px}.hz-kort em,.hz-kort b:nth-of-type(n+2){display:none}.hz-tabs button{height:46px}}
 .hz-main .card,.hz-main .tile{border-radius:0!important}
 .hz-main a.pill{display:inline-flex;align-items:center;justify-content:center}
 .hz-main .zuinig-hero>div[aria-hidden]{display:none}
@@ -470,7 +471,6 @@
 .dwars .her-paneel ul{max-height:52dvh}
 
 /* Ook "nu aan" in beeld op de iPhone: iets compacter, zodat Dag niet hoeft te scrollen */
-@media (orientation:portrait) and (max-width:600px){.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-flow{height:112px}.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-punt{height:34px}}
 @media (orientation:portrait) and (max-height:700px){.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-mid{min-height:66px}}
 .dwars .hz-dag:has(.hz-aan) .hz-kort{display:none}
 
