@@ -9,6 +9,7 @@ import { Jaren, Maanden } from "./ZonJaren.jsx";
 import Zuinig from "./Zuinig.jsx";
 import Gas from "./Gas.jsx";
 import Dynamisch from "./Dynamisch.jsx";
+import Batterij from "./Batterij.jsx";
 import Salderen from "./Salderen.jsx";
 import { getJson } from "../api.js";
 import { useVerbruik } from "../verbruik.js";
@@ -159,6 +160,7 @@ function Prijzen({ d }) {
       <Salderen data={jaar.data} />
       <JouwPrijs tariffs={d.settings?.tariffs} />
       <Dynamisch data={jaar.data} err={jaar.err} />
+      <Batterij data={jaar.data} />
       <Uitklap titel="Beursprijs" sub={pr ? `Ter info${pr.now ? `, nu ${euro(pr.now.price)}` : ""}. Verandert je rekening niet` : "Nog geen prijzen geladen"}>
         {pr && (
           <>
