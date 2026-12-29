@@ -57,10 +57,10 @@ function Tekst({ x, naam, waarde, extra, kleur, anker = "middle" }) {
 
 export default function Stroom({ data, h }) {
   const doos = useRef(), laag = useRef();
-  // De bewegende laag heeft dezelfde maten als de tekening en schaalt net zo mee (vullend, onderkant vast).
+  // De bewegende laag heeft dezelfde maten als de tekening en schaalt net zo mee (alles in beeld, onderkant vast; lucht en grond lopen buiten de tekening door).
   useEffect(() => {
     const maat = () => {
-      const { clientWidth: b, clientHeight: g } = doos.current, k = Math.max(b / B, g / H);
+      const { clientWidth: b, clientHeight: g } = doos.current, k = Math.min(b / B, g / H);
       laag.current.style.transform = `translate(${(b - B * k) / 2}px,${g - H * k}px) scale(${k})`;
     };
     const ro = new ResizeObserver(maat);
@@ -80,8 +80,8 @@ export default function Stroom({ data, h }) {
   const p = l ? (m - min(l.sunrise)) / (min(l.sunset) - min(l.sunrise)) : zon > 20 ? 0.5 : -1;
   const dag = p > 0 && p < 1, hoog = dag ? Math.sin(Math.PI * p) : 0, licht = Math.min(1, hoog / 0.6);
   const zx = 70 + 380 * p, zy = GROND - 8 - 190 * hoog;
-  // Staat de zon laag, dan zijn cijfer erboven in de lucht, vrij van mast, huis en auto.
-  const onder = zy > 180, lx = onder ? Math.max(80, Math.min(440, zx)) : zx + 32, ly = onder ? Math.min(zy - 62, 148) : zy - 6;
+  // Laag: het cijfer van de zon erboven, vrij van mast, huis en auto. Hoog: ernaast, aan de kant waar de straal naar het dak niet loopt.
+  const onder = zy > 180, links = zx < 265, lx = onder ? Math.max(80, Math.min(440, zx)) : zx + (links ? -32 : 32), ly = onder ? Math.min(zy - 62, 148) : zy - 6;
   const lucht = dag ? [meng("#2A2F63", "#1E4C82", licht), meng("#B8604F", "#4C86B4", licht)] : ["#0A1030", "#1B2450"];
   const straal = `M${zx.toFixed(0)} ${zy.toFixed(0)} Q${((zx + 265) / 2).toFixed(0)} ${(Math.min(zy, 236) - 16).toFixed(0)} 265 232`;
 
@@ -98,7 +98,7 @@ export default function Stroom({ data, h }) {
 
   return (
     <div className={`st${dag ? "" : " nacht"}`} ref={doos} role="img" aria-label={uitleg}>
-      <svg viewBox={`0 0 ${B} ${H}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <svg viewBox={`0 0 ${B} ${H}`} preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <defs>
           <linearGradient id="st-lucht" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={lucht[0]} /><stop offset="1" stopColor={lucht[1]} /></linearGradient>
           <linearGradient id="st-grond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16243F" /><stop offset="1" stopColor="#0A1124" /></linearGradient>
@@ -137,7 +137,7 @@ export default function Stroom({ data, h }) {
         </g>
 
         <g fontFamily="Geist, system-ui, sans-serif">
-          {live && zon > 20 && <g textAnchor={onder ? "middle" : "start"}><text x={lx} y={ly} fontSize="13" fill="#fff">Zon</text><text x={lx} y={ly + 23} fontSize="23" fontWeight="600" fill="#fff">{pw(zon)}</text></g>}
+          {live && zon > 20 && <g textAnchor={onder ? "middle" : links ? "end" : "start"}><text x={lx} y={ly} fontSize="13" fill="#fff">Zon</text><text x={lx} y={ly + 23} fontSize="23" fontWeight="600" fill="#fff">{pw(zon)}</text></g>}
           {e && <>
             <Tekst x={34} anker="start" naam={levert ? "Terug naar net" : "Van het net"} waarde={net == null ? "–" : pw(levert || haalt)} kleur={levert ? KLEUR.terug : KLEUR.net} />
             <Tekst x={265} naam="Huis" waarde={huis == null ? "–" : pw(huis)} />
