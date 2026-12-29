@@ -677,3 +677,13 @@ button.ap-kop{cursor:pointer}
 .deurbel-dag i{flex:none;width:8px;height:8px;margin:0 4px;border-radius:4px;background:var(--mute)}
 .deurbel-dag .act-link{display:inline;margin-left:8px;padding:0;min-height:0}
 .rg-nieuw{align-self:flex-start;min-height:44px;padding:0 0 0 22px;background:transparent;border:0;color:var(--grid);font:inherit;font-size:14px;cursor:pointer}
+
+/* Auto > Bereik en temperatuur */
+.br-svg{display:block;touch-action:pan-y;cursor:ew-resize;border-radius:10px;-webkit-user-select:none;user-select:none}
+.br-svg text{font-size:13px;fill:var(--mute);font-feature-settings:"tnum"}
+.br-svg:focus{outline:none}.br-svg:focus-visible>circle:last-child{stroke:var(--sunf)!important}
+.br-nu{margin-left:10px;border:0;background:none;color:var(--grid);font:inherit;font-size:14px;font-weight:600;padding:10px 0;cursor:pointer}
+.br-legenda{display:flex;flex-wrap:wrap;gap:4px 18px}
+.br-legenda i{display:inline-block;vertical-align:middle;margin-right:7px}
+.br-legenda .lijn{width:18px;height:3px;border-radius:2px;background:var(--car)}
+.br-legenda .stip{width:9px;height:9px;border-radius:5px;background:var(--grid)}

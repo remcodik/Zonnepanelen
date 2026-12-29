@@ -9,7 +9,7 @@ import { monthRange, prevMonth, nlParts } from './nltime.js';
 
 const HOUR = 3600000;
 const GAS_KEY = 'thuis:gasmeter';
-const VELDEN = ['imp', 'exp', 'zonW', 'netW', 'netMax', 'autoW', 'socMin', 'socMax', 'gas', 'laadW']; // nieuwe velden achteraan: oude uren blijven leesbaar
+const VELDEN = ['imp', 'exp', 'zonW', 'netW', 'netMax', 'autoW', 'socMin', 'socMax', 'gas', 'laadW', 'kmStand']; // nieuwe velden achteraan: oude uren blijven leesbaar
 const r3 = (x) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : null);
 const teller = (max) => (r) => (r.change >= 0 && r.change <= max ? r3(r.change) : null); // reset of rare sprong telt niet
 
@@ -38,14 +38,14 @@ export async function haUren(n, now) {
   while (maanden.length < n) maanden.unshift(prevMonth(maanden[0]));
   const cache = await Promise.all(maanden.map((ym) => getJson(`uren:v1:${ym}`)));
   const blok = (t) => Math.floor((t - 2 * 60000) / HOUR);
-  const oud = maanden.filter((ym, i) => !cache[i]?.compleet && !(cache[i] && blok(cache[i].at) === blok(now)));
+  const oud = maanden.filter((ym, i) => !(cache[i]?.compleet && cache[i].velden === VELDEN.length) && !(cache[i] && blok(cache[i].at) === blok(now)));
   if (oud.length) {
     const k = DEVICES.skoda;
     let gas = null, st = null;
     try {
       gas = await gasMeter();
-      const ids = [METER.import, METER.export, POWER.zon, POWER.net, POWER.auto, k.soc, k.power, ...(gas ? [gas] : [])];
-      st = await haStatistics(ids, monthRange(oud[0])[0], now, { type: ['change', 'mean', 'min', 'max'], units: { energy: 'kWh', power: 'W', volume: 'm³' } });
+      const ids = [METER.import, METER.export, POWER.zon, POWER.net, POWER.auto, k.soc, k.power, k.mileage, ...(gas ? [gas] : [])];
+      st = await haStatistics(ids, monthRange(oud[0])[0], now, { type: ['change', 'mean', 'min', 'max', 'state'], units: { energy: 'kWh', power: 'W', volume: 'm³', distance: 'km' } });
     } catch (err) {
       if (!cache.some((c) => Object.keys(c?.uren || {}).length)) throw err;
       return plat(cache); // HA even weg: verder met de bewaarde uren
@@ -67,12 +67,13 @@ export async function haUren(n, now) {
     zet(k.soc, 'socMin', (r) => r3(r.min));
     zet(k.soc, 'socMax', (r) => r3(r.max));
     zet(k.power, 'laadW', (r) => r3(r.mean));
+    zet(k.mileage, 'kmStand', (r) => r3(r.state ?? r.max)); // stand aan het eind van het uur
     if (gas) zet(gas, 'gas', teller(20));
     await Promise.all(oud.map(async (ym) => {
       const [a, b] = monthRange(ym), i = maanden.indexOf(ym);
       const uren = { ...(cache[i]?.uren || {}) };
       for (const [t, v] of Object.entries(by)) if (t >= a && t < b) uren[t] = v;
-      cache[i] = { uren, compleet: b <= now - 2 * HOUR && Object.keys(by).length > 0, at: now };
+      cache[i] = { uren, compleet: b <= now - 2 * HOUR && Object.keys(by).length > 0, at: now, velden: VELDEN.length };
       await setJson(`uren:v1:${ym}`, cache[i]);
     }));
   }

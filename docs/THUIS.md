@@ -392,3 +392,11 @@ voeren hun andere stappen gewoon uit.
 - Het event is er meteen. "Laatste activiteit" loopt achter, maar komt uit de geschiedenis van Ring en vult aan wat HA miste; de app neemt de nieuwste van de twee.
 - Geen foto's: de Ring-integratie geeft alleen een beeld uit een opname, en die is er alleen met een Ring-abonnement (`camera.snapshot` geeft anders de fout `no_subscription`). Het eerdere plan met een foto per aanbellen kon dus niet werken en is weggehaald.
 - Livebeeld loopt via WebRTC en zit niet in de app. Meldingen bij aanbellen komen van de Ring-app zelf.
+
+## Bereik en temperatuur (29 dec)
+Auto > Laden, onder het laadadvies (`screens/Bereik.jsx`): hoe ver je komt bij welke buitentemperatuur. Tik of schuif in de grafiek voor een andere temperatuur.
+- Begint als schatting (`src/thuis/bereik.js`): Enyaq 85, 77 kWh, snelweg 110 km/u volgens ev-database.org, 237 Wh/km bij -10 °C en 186 Wh/km bij 23 °C, daartussen een rechte lijn.
+- Eigen metingen (`api/_lib/bereik.js`, `/api/thuis/bereik`): alles tussen twee laadbeurten is één meting, met gereden km, verbruikte accu en de temperatuur van de uren waarin de km-stand opliep. Minstens 25 km en 8%, anders is het met hele procenten te onnauwkeurig. Na een gat van 6 uur in de metingen begint een nieuw stuk.
+- De lijn is een gewogen rechte lijn (verbruik tegen temperatuur) door de eigen ritten en vier steunpunten van de schatting, samen goed voor 600 km. Daarna wegen de eigen ritten zwaarder.
+- De km-stand per uur staat in de uurmetingen (`kmStand` in `uren:v1:*`). Temperatuur: Open-Meteo bij de woonplaats, bewaard per rit in Redis (`bereik:temp:v1`).
+- De accubalk bovenaan blijft het bereik gebruiken dat de auto zelf meldt.
