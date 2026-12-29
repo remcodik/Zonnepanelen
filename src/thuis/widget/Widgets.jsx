@@ -3,6 +3,7 @@ import { kortNaam } from "../format.js";
 import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, Maand, Machines } from "./HuisTegels.jsx";
 import Werkweek from "./Werkweek.jsx";
 import Stroom from "./Stroom.jsx";
+import WeerIco from "../WeerIco.jsx";
 
 // Alle widgets. Elke widget is een vierkant dat meeschaalt (container-eenheden),
 // zodat hij er als los venster op de pc en als beginschermpagina op de iPhone hetzelfde uitziet.
@@ -104,7 +105,7 @@ function Vertrek({ data }) {
       <div className="wg-rows">
         <div><span>Vertrek</span><b className="num">{v.depart} · {v.travel_min}′{v.google ? "" : "*"}</b></div>
         <div><span>Aankomst</span><b className="num">{v.arrive}</b></div>
-        <div><span>Regen</span><b className={wet ? "wg-wet" : ""}>{v.rain_pct == null ? "nog onbekend" : wet ? `☂ ${nf(v.rain_mm, 1)} mm · ${v.rain_pct}%` : `droog · ${v.rain_pct}%`}</b></div>
+        <div><span>{v.weer ? "Weer" : "Regen"}</span><b className={wet ? "wg-wet" : ""}>{v.weer && <><WeerIco soort={v.weer.soort} />{v.weer.temp}°</>}{v.weer && " · "}{v.rain_pct == null ? "nog onbekend" : !wet ? `droog${v.weer ? "" : ` · ${v.rain_pct}%`}` : v.weer ? (v.rain_mm >= 0.2 ? `${nf(v.rain_mm, 1)} mm` : `${v.rain_pct}% regen`) : `☂ ${nf(v.rain_mm, 1)} mm · ${v.rain_pct}%`}</b></div>
       </div>
       <div className="wg-foot wg-ell">→ {kortNaam(v.dest) || "geen bestemming"}</div>
     </>

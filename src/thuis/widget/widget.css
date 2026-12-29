@@ -21,6 +21,7 @@
 .wg-rows span{color:var(--mute)}
 .wg-rows b{font-weight:600;white-space:nowrap}
 .wg-wet{color:var(--grid)}
+.wg .weer-ico{width:1.3em;height:1.3em;vertical-align:-.28em;margin-right:.25em}
 .wg-foot{font-size:5cqmin;color:var(--mute);opacity:.85;margin-top:auto}
 .wg-rows+.wg-foot{margin-top:0}
 .wg-ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -242,6 +243,9 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
 .st{position:absolute;inset:0;overflow:hidden;color:#fff}
 .st svg{position:absolute;inset:0;width:100%;height:100%;display:block;font-variant-numeric:tabular-nums}
 .st-kop{position:absolute;top:22px;left:26px;right:26px;font-size:clamp(20px,4.6cqmin,28px);line-height:1.2;font-weight:600;letter-spacing:-.02em}
+.st-kop b{display:block;font-weight:inherit}
+.st-kop .weer-ico{position:static;display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;margin-right:.3em}
+.st-kop span{display:block;margin-top:5px;font-size:.68em;font-weight:500;letter-spacing:0;color:#DCE4F6}
 .st-laag{position:absolute;left:0;top:0;width:520px;height:480px;transform-origin:0 0;pointer-events:none}
 .st-licht{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 55%,transparent),0 0 14px 4px currentColor;will-change:transform,opacity}
 .st.nacht .st-laag{opacity:.7}

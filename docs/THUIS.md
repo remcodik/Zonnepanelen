@@ -14,7 +14,7 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
   De gele knop, 25 s niets doen of de app opnieuw openen brengt je terug naar nu.
 - Inzicht, Zon: alle jaren tot en met vandaag naast elkaar, euro per maand, en een waarschuwing als gisteren veel te laag was
   (zelfde regel als de ntfy-melding, `api/_lib/anomaly.js`). De waarschuwing staat ook op Dag.
-- `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, regen, afval, agenda en reistijd.
+- `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, weer, regen, afval, agenda en reistijd.
 - Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en 3,25 km per procent accu (winter, snelweg).
 - Roomba: "Ik ga weg" slaat hem over na 3 dagen per week of als hij vandaag al zoog (`/api/thuis/roomba`, HA-historie).
   De regel in Home Assistant heeft dezelfde grens (zie Slimme regels).
@@ -40,6 +40,7 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Stroomprijs per uur, goedkoopste uren | EPEX via EnergyZero | echt |
 | Zonverwachting per dag en per uur | Open-Meteo, geijkt op eigen opbrengst | echt |
 | Regen komende 2 uur | Buienradar (`/api/rain`) | echt |
+| Temperatuur en weer | Open-Meteo per uur (`/api/forecast`: `c`, `code`), rekenwerk in `src/thuis/weer.js` | echt |
 | Agenda, komende 14 dagen | Google Agenda, geheim iCal-adres (`/api/thuis/agenda`) | echt zodra `AGENDA_ICAL_URL` in Vercel staat |
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |

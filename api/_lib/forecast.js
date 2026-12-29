@@ -1,9 +1,9 @@
 // Open-Meteo voor de woonplaats: instraling per dag (31 dagen terug om te ijken op de
-// echte opbrengst, plus vandaag en morgen), per uur instraling en neerslag, en
-// zonsop- en ondergang. Gratis, geen sleutel. Cache 1 uur in Redis.
+// echte opbrengst, plus vandaag en morgen), per uur instraling, neerslag,
+// temperatuur en weersoort, en zonsop- en ondergang. Gratis, geen sleutel. Cache 1 uur in Redis.
 import { getJson, setJson, HttpError } from './enphase.js';
 
-const CACHE_KEY = 'forecast:cache:v2';
+const CACHE_KEY = 'forecast:cache:v3';
 const MAX_AGE_MS = 60 * 60 * 1000;
 
 export async function loadForecast(place) {
@@ -32,7 +32,7 @@ async function ophalen(place) {
     latitude: place.lat,
     longitude: place.lon,
     daily: 'shortwave_radiation_sum,sunrise,sunset',
-    hourly: 'shortwave_radiation,precipitation,precipitation_probability',
+    hourly: 'shortwave_radiation,precipitation,precipitation_probability,temperature_2m,weather_code',
     past_days: '31',
     forecast_days: '3',
     timezone: 'Europe/Amsterdam',
@@ -48,7 +48,7 @@ async function ophalen(place) {
   const today = days[days.length - 3]?.date;
   const H = j.hourly || {};
   const hours = (H.time || [])
-    .map((t, i) => ({ t, w: H.shortwave_radiation[i], mm: H.precipitation?.[i] ?? null, pp: H.precipitation_probability?.[i] ?? null }))
+    .map((t, i) => ({ t, w: H.shortwave_radiation[i], mm: H.precipitation?.[i] ?? null, pp: H.precipitation_probability?.[i] ?? null, c: H.temperature_2m?.[i] ?? null, code: H.weather_code?.[i] ?? null }))
     .filter((h) => today && h.t >= today);
   const out = { place, lat: place.lat, days, hours, fetched_at: Date.now() };
   await setJson(CACHE_KEY, out);

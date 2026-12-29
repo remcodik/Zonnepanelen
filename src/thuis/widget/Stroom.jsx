@@ -5,6 +5,8 @@
 import { useEffect, useRef } from "react";
 import { nf, nlDate, nlHour, power, time } from "../format.js";
 import { laadStatus } from "../laadstatus.js";
+import WeerIco from "../WeerIco.jsx";
+import { weerVers, WOORD } from "../weer.js";
 
 const B = 520, H = 480, GROND = 326; // maten van de tekening
 const KLEUR = { zon: "#FFC247", net: "#86CFE6", terug: "#5FE0A0", auto: "#F2718B" };
@@ -67,6 +69,7 @@ export default function Stroom({ data, h }) {
     return () => ro.disconnect();
   }, []);
 
+  const w = weerVers(data);
   const e = h.energie, c = h.auto, now = Date.now(), live = Boolean(e) && !h.oud;
   const zon = Math.max(0, e?.zon || 0), net = e?.net ?? null, huis = e?.huis ?? null;
   const haalt = net > 20 ? net : 0, levert = net < -20 ? -net : 0;
@@ -91,7 +94,7 @@ export default function Stroom({ data, h }) {
   const v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, today = nlDate(), uren = Array(24).fill(null);
   for (const [t, x] of v?.uren || []) if (nlDate(t) === today) uren[nlHour(t)] = x;
   const max = Math.max(0.4, ...uren), som = v?.dagen?.find((d) => d.date === today), doel = h.doelen?.data?.huis;
-  const uitleg = !e ? kop : `${kop}. Zon ${pw(zon)}, ${levert ? `terug naar het net ${pw(levert)}` : `van het net ${pw(haalt)}`}, huis ${huis == null ? "onbekend" : pw(huis)}${laadt ? `, auto ${pw(laadt)}` : ""}.`;
+  const uitleg = !e ? kop : `${kop}. Zon ${pw(zon)}, ${levert ? `terug naar het net ${pw(levert)}` : `van het net ${pw(haalt)}`}, huis ${huis == null ? "onbekend" : pw(huis)}${laadt ? `, auto ${pw(laadt)}` : ""}.${w ? ` Buiten ${w.temp} graden, ${WOORD[w.soort]}${w.regen ? `, ${w.regen}` : ""}.` : ""}`;
 
   return (
     <div className={`st${dag ? "" : " nacht"}`} ref={doos} role="img" aria-label={uitleg}>
@@ -155,7 +158,7 @@ export default function Stroom({ data, h }) {
         {live && levert > 0 && <Lichtjes key={`t${stap(levert)}`} pad={PAD.terug} kleur={KLEUR.terug} niveau={Math.max(1, stap(levert))} />}
         {live && laadt > 0 && <Lichtjes key={`a${stap(laadt)}`} pad={PAD.auto} kleur={KLEUR.auto} niveau={Math.max(1, stap(laadt))} />}
       </div>
-      <b className="st-kop">{kop}</b>
+      <div className="st-kop"><b>{kop}</b>{w && <span><WeerIco soort={w.soort} />{w.temp}°{w.regen && ` · ${w.regen}`}</span>}</div>
     </div>
   );
 }

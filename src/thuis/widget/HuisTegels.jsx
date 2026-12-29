@@ -9,6 +9,8 @@ import { HELPERS, LAMPS } from "../../../api/_lib/thuis-config.js";
 import { nuAan } from "../aan.js";
 import { useBeurten } from "../beurten.js";
 import { Head, SunIco } from "./Kop.jsx";
+import WeerIco from "../WeerIco.jsx";
+import { weerVers } from "../weer.js";
 
 const lijn = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 export const Ico = ({ d }) => <svg width="1em" height="1em" viewBox="0 0 24 24" {...lijn} aria-hidden="true"><path d={d} /></svg>;
@@ -72,7 +74,8 @@ export function Auto({ h }) {
 }
 
 // ---- Huis: wat het nu vraagt en vandaag per uur, zonder de auto ----
-export function Huis({ h }) {
+export function Huis({ data, h }) {
+  const w = weerVers(data);
   const e = h.energie, v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, today = nlDate();
   const uren = Array(24).fill(null);
   for (const [t, huis] of v?.uren || []) if (nlDate(t) === today) uren[nlHour(t)] = huis;
@@ -80,7 +83,7 @@ export function Huis({ h }) {
   const uit = e?.net == null ? null : e.net < -20 ? `${pw(-e.net)} terug naar het net` : e.zon > 20 && e.net <= 20 ? "helemaal van de zon" : e.zon > 20 ? "van zon en net" : "van het net";
   return (
     <>
-      <Head ico={<Ico d={I.huis} />} color="var(--grid)" right={h.oud ? `om ${time(h.oud)}` : null}>Huis nu</Head>
+      <Head ico={<Ico d={I.huis} />} color="var(--grid)" right={h.oud ? `om ${time(h.oud)}` : w && <><WeerIco soort={w.soort} />{w.temp}° buiten</>}>Huis nu</Head>
       <div className="wg-big num">{watt(e?.huis)}</div>
       <div className="wg-sub">{h.wacht ? "Laden…" : e ? uit : PI}</div>
       {uren.some((x) => x != null) ? (

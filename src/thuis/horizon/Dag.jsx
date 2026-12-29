@@ -8,6 +8,9 @@ import { tariffFor, opwekWaarde } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { laadStatus } from "../laadstatus.js";
 import { toMin } from "../werkweek.js";
+import { rainSummary } from "../rain.js";
+import { weerOp, metRadar, regenStraks } from "../weer.js";
+import WeerIco from "../WeerIco.jsx";
 import { VasteActies } from "../screens/Acties.jsx";
 import Dagvak from "./Dagvak.jsx";
 import NuAan from "./NuAan.jsx";
@@ -177,6 +180,10 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   const meet = (w, tekst) => (f.kind === "niets" || (isNu && w == null) ? "–" : tekst);
   const pc = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}% zon` : "");
 
+  // Het weer op het getoonde moment. Nu met Buienradar (2 uur vooruit), op een ander moment met de verwachting per uur.
+  const datum = nlDate(now + dag * 864e5), radar = live ? rainSummary(d.rain) : null, weer = metRadar(weerOp(d.forecast, datum, live ? D.nu : t), radar);
+  const nat = !weer ? null : live ? (radar ? radar.text.toLowerCase() : regenStraks(d.forecast, datum, D.nu)) : weer.mm == null ? null : weer.mm >= 0.1 ? `${nf(weer.mm, 1)} mm` : weer.pp >= 50 ? `${weer.pp}% kans op neerslag` : "droog";
+
   return (
     <div className="hz-dag" ref={root}>
       <canvas ref={cv} aria-hidden="true" />
@@ -191,6 +198,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
         <button className="hz-tijd" onClick={() => naarDag(0)} aria-label={live ? `Het is ${hm(t)}` : `${hm(t)}, tik om terug te gaan naar nu`}>{hm(t)}</button>
         <div className="hz-meta">
           <span className="hz-datum">{kies != null && dag === 0 ? SOORT[f.kind] : new Date(now + dag * 864e5).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam", weekday: "long", day: "numeric", month: "long" })}</span>
+          {weer && <button className="hz-weer" onClick={() => go("nu", "alles")}><WeerIco soort={weer.soort} /><b>{weer.temp}°</b>{nat && <span>, {nat}</span>}</button>}
           {live || intro != null ? <WekkerStand k={klok} go={go} /> : <button className="hz-nu" onClick={() => naarDag(0)}>Terug naar nu</button>}
         </div>
         <Dagvak d={d} now={now} go={go} />
