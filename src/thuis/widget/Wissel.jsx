@@ -2,7 +2,7 @@
 // tik = Dag in de Thuis-app om te bedienen. Na 90 s zonder tik gaat de app vanzelf hierheen terug (Horizon.jsx).
 // De keuze staat op het toestel zelf: elke iPad kan iets anders tonen.
 import { useEffect, useRef, useState } from "react";
-import { WIDGETS, ALLES_GROOT, Widget, VAN_WIDGET } from "./Widgets.jsx";
+import { WIDGETS, ALLES_GROOT, Tegels, Widget, VAN_WIDGET } from "./Widgets.jsx";
 
 const KEY = "thuis:wissel", MIN = 60000;
 export const MINUTEN = [1, 2, 5, 10, 15, 30];
@@ -22,7 +22,7 @@ export function useWissel() {
   return [conf, (deel) => { const c = { ...conf, ...deel }; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* vol of geblokkeerd: geldt dan tot je de pagina sluit */ } zet(c); }];
 }
 // Welke tegels gegevens nodig hebben (huisdata.js).
-export const wisselTegels = (conf) => [...new Set(conf.ids.flatMap((id) => (id === "alle" ? ALLES_GROOT : [id])))];
+export const wisselTegels = (conf) => [...new Set(conf.ids.flatMap((id) => (id === "alle" ? ALLES_GROOT.flat() : [id])))];
 
 // Houdt het scherm aan waar de browser dat kan; anders geldt Automatisch slot van de iPad.
 function useSchermAan() {
@@ -100,7 +100,7 @@ export default function Wissel({ conf, zet, data, h, err }) {
           const id = conf.ids[nr(p)];
           return (
             <div key={p} className={`ws-blad${sleep != null ? " vast" : ""}`} inert={p !== pos} style={{ transform: `translate3d(calc(${(p - pos) * 100}% + ${sleep || 0}px),0,0)` }}>
-              {id === "alle" ? <div className="wg-grid groot ws-alles">{ALLES_GROOT.map((x) => <Widget key={x} id={x} data={data} h={h} err={err} groot />)}</div>
+              {id === "alle" ? <div className="wg-grid groot ws-alles"><Tegels lijst={ALLES_GROOT} data={data} h={h} err={err} groot /></div>
                 : <Widget id={id} data={data} h={h} err={err} solo />}
             </div>
           );

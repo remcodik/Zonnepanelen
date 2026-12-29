@@ -40,7 +40,7 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Stroomprijs per uur, goedkoopste uren | EPEX via EnergyZero | echt |
 | Zonverwachting per dag en per uur | Open-Meteo, geijkt op eigen opbrengst | echt |
 | Regen komende 2 uur | Buienradar (`/api/rain`) | echt |
-| Temperatuur en weer | Open-Meteo per uur (`/api/forecast`: `c`, `code`), rekenwerk in `src/thuis/weer.js` | echt |
+| Temperatuur en weer | Open-Meteo per uur (`/api/forecast`: `c`, `code`), 7 dagen vooruit, rekenwerk in `src/thuis/weer.js`; tegel `#weer`; pas vanaf 1 mm een regendag | echt |
 | Agenda, komende 14 dagen | Google Agenda, geheim iCal-adres (`/api/thuis/agenda`) | echt zodra `AGENDA_ICAL_URL` in Vercel staat |
 | Tarieven, waarde in euro, vergoeding | `/api/settings` | echt |
 | Slim laden (plan) | zonverwachting + EPEX + tarieven | echt plan, accu % voorbeeld |

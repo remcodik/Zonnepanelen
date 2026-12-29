@@ -1,9 +1,10 @@
 // Open-Meteo voor de woonplaats: instraling per dag (31 dagen terug om te ijken op de
-// echte opbrengst, plus vandaag en morgen), per uur instraling, neerslag,
+// echte opbrengst, plus een week vooruit), per uur instraling, neerslag,
 // temperatuur en weersoort, en zonsop- en ondergang. Gratis, geen sleutel. Cache 1 uur in Redis.
 import { getJson, setJson, HttpError } from './enphase.js';
 
 const CACHE_KEY = 'forecast:cache:v3';
+const VOORUIT = 7; // vandaag en zes dagen verder
 const MAX_AGE_MS = 60 * 60 * 1000;
 
 export async function loadForecast(place) {
@@ -12,7 +13,7 @@ export async function loadForecast(place) {
   try {
     return await ophalen(place);
   } catch (err) {
-    // Weerdienst even weg of traag: liever de vorige verwachting (die loopt 2 dagen vooruit) dan een fout.
+    // Weerdienst even weg of traag: liever de vorige verwachting (die loopt een week vooruit) dan een fout.
     if (cached && cached.lat === place.lat && Date.now() - cached.fetched_at < 24 * MAX_AGE_MS) return cached;
     throw err;
   }
@@ -34,7 +35,7 @@ async function ophalen(place) {
     daily: 'shortwave_radiation_sum,sunrise,sunset',
     hourly: 'shortwave_radiation,precipitation,precipitation_probability,temperature_2m,weather_code',
     past_days: '31',
-    forecast_days: '3',
+    forecast_days: String(VOORUIT),
     timezone: 'Europe/Amsterdam',
   });
   const r = await haal(url);
@@ -45,7 +46,7 @@ async function ophalen(place) {
   const days = (dl.time || []).map((date, i) => ({ date, rad_mj: dl.shortwave_radiation_sum[i], sunrise: hm(dl.sunrise?.[i]), sunset: hm(dl.sunset?.[i]) }));
   // Uurwaarden alleen vanaf vandaag. Tijden zijn NL-lokale tijd ('YYYY-MM-DDTHH:00');
   // instraling = gemiddelde over het voorgaande uur, neerslag = som over het voorgaande uur.
-  const today = days[days.length - 3]?.date;
+  const today = days[days.length - VOORUIT]?.date;
   const H = j.hourly || {};
   const hours = (H.time || [])
     .map((t, i) => ({ t, w: H.shortwave_radiation[i], mm: H.precipitation?.[i] ?? null, pp: H.precipitation_probability?.[i] ?? null, c: H.temperature_2m?.[i] ?? null, code: H.weather_code?.[i] ?? null }))

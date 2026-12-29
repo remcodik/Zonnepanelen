@@ -1,6 +1,6 @@
 import { Head, SunIco } from "./Kop.jsx";
 import { kortNaam } from "../format.js";
-import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, Maand, Machines } from "./HuisTegels.jsx";
+import { AgendaTaken, Auto, Huis, ZonWeek, Weer, Doelen, Maand, Machines } from "./HuisTegels.jsx";
 import Werkweek from "./Werkweek.jsx";
 import Stroom from "./Stroom.jsx";
 import WeerIco from "../WeerIco.jsx";
@@ -18,6 +18,7 @@ export const WIDGETS = [
   { id: "auto", naar: "laden", title: "Auto", sub: "Accu, bereik en of het genoeg is voor morgen", emoji: "⚡", color: "var(--car)" },
   { id: "huis", naar: "inzicht/zuinig", title: "Huis nu", sub: "Verbruik nu en vandaag per uur, zonder auto", emoji: "⌂", color: "var(--grid)" },
   { id: "zonweek", naar: "inzicht/zon", title: "Zon", sub: "Nu, vandaag, vijf dagen terug en morgen", emoji: "☀", color: "var(--sun)" },
+  { id: "weer", naar: "nu/alles", title: "Weer", sub: "Nu, vandaag, morgen en de dagen erna", emoji: "☁", color: "var(--grid)" },
   { id: "doelen", naar: "inzicht/zuinig", title: "Besparen", sub: "Huis, altijd aan en gas tegen je doel", emoji: "◎", color: "var(--good)" },
   { id: "maand", naar: "inzicht/zuinig", title: "Deze maand", sub: "Geschatte kosten van stroom en gas", emoji: "€", color: "var(--sun)" },
   { id: "aan", naar: "huis/apparaten", title: "Machines", sub: "Welke apparaten nu aanstaan", emoji: "●", color: "var(--sun)" },
@@ -32,7 +33,7 @@ export const WIDGETS = [
 ];
 
 // Wat er in Alles op één scherm staat; een paar deelt één vak. De andere widgets blijven los te openen.
-export const ALLES = ["vertrek", "agenda", "auto", "huis", "zonweek", ["doelen", "aan"], "werkweek"];
+export const ALLES = ["vertrek", "agenda", "auto", "huis", ["zonweek", "weer"], ["doelen", "aan"], "werkweek"];
 
 function Weather({ kind }) {
   const sun = <g stroke="var(--sun)" strokeWidth="3" strokeLinecap="round"><circle cx="24" cy="24" r="10" fill="var(--sun)" stroke="none" /><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5" /></g>;
@@ -228,10 +229,10 @@ function Afval({ data }) {
   );
 }
 
-// Op de iPad: de blikvanger Stroom nu in plaats van Huis nu, en geen halve tegels.
-export const ALLES_GROOT = ["stroom", "vertrek", "auto", "agenda", "werkweek", "doelen", "zonweek", "aan"];
+// Op de iPad: de blikvanger Stroom nu in plaats van Huis nu; alleen Machines en Weer delen een vak.
+export const ALLES_GROOT = ["stroom", "vertrek", "auto", "agenda", "werkweek", "doelen", "zonweek", ["aan", "weer"]];
 
-const MAP = { stroom: Stroom, agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, maand: Maand, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
+const MAP = { stroom: Stroom, agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, weer: Weer, doelen: Doelen, maand: Maand, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
 
 // Tik op een tegel = het bijbehorende scherm in de Thuis-app. De app onthoudt van welke
 // widgetpagina je kwam en toont daar een knop terug (Horizon.jsx).
@@ -239,6 +240,13 @@ export const VAN_WIDGET = "thuis:vanwidget";
 
 // Deze tegels halen hun eigen gegevens op (huisdata.js) en hoeven niet op /api/thuis/widget te wachten.
 const EIGEN = ["stroom", "agenda", "auto", "huis", "doelen", "maand", "aan", "werkweek"];
+
+// Alle tegels van een overzicht; een paar deelt één vak.
+export function Tegels({ lijst, groot, ...p }) {
+  return lijst.map((x) => (Array.isArray(x)
+    ? <div key={x[0]} className="wg-paar" style={groot ? { gridArea: `t-${x[0]}` } : undefined}>{x.map((y) => <Widget key={y} id={y} {...p} half />)}</div>
+    : <Widget key={x} id={x} {...p} groot={groot} />));
+}
 
 export function Widget({ id, data, h, err, solo, half, groot }) {
   const C = MAP[id];

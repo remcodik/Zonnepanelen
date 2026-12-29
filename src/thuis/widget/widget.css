@@ -117,6 +117,24 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg.half .wg-rows>div{white-space:nowrap;gap:1.5cqmin}
 .wg.half .wg-rows b{font-family:inherit;letter-spacing:0}
 .wg.half .wg-note{margin-block:auto}
+/* Weer: in het overzicht vijf dagen naast elkaar, los een week onder elkaar */
+.wg-paar:has(.wg-weer) .wg.half:first-child{flex-grow:.82}
+.wg-weer{flex:1;display:flex;justify-content:space-between;align-items:center}
+.wg-weer>div{display:flex;flex-direction:column;align-items:center;gap:.8cqmin;color:var(--mute);line-height:1}
+.wg-weer i{font-style:normal;font-size:5.4cqmin}
+.wg .wg-weer .weer-ico{width:9.5cqmin;height:9.5cqmin;margin:0;color:var(--ink)}
+.wg .wg-ico .weer-ico{margin:0;vertical-align:0;width:1.1em;height:1.1em}
+.wg-weer b{white-space:nowrap;font-size:6cqmin;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.wg-weer small{font-size:.82em;font-weight:500;color:var(--mute);margin-left:.8cqmin}
+.wg-weer .nu i{color:var(--ink);font-weight:600}
+.wg-weerrij{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;font-size:5cqmin;line-height:1;margin-top:1cqmin;font-variant-numeric:tabular-nums}
+.wg-weerrij>div{white-space:nowrap;display:grid;grid-template-columns:1fr 7cqmin 16cqmin 20cqmin;align-items:center;gap:2cqmin}
+.wg-in:has(>.wg-weerrij) .wg-big{font-size:15cqmin}
+.wg-weerrij span::first-letter{text-transform:uppercase}
+.wg-weerrij em{font-style:normal;text-align:right;color:var(--mute)}
+.wg-weerrij b{text-align:right;font-weight:500;color:var(--mute)}
+.wg-weerrij strong{font-weight:600;color:var(--ink)}
+.wg .wg-weerrij .weer-ico{margin:0;width:6.6cqmin;height:6.6cqmin}
 .wg-rows small{font-size:.85em;font-weight:500;color:var(--mute)}
 .wg-rows em{font-style:normal}
 .wg-mnd{color:var(--ink);font-size:1.3em;line-height:1;font-weight:700;font-family:inherit;margin-left:1cqmin}
@@ -228,6 +246,10 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
 @media (orientation:portrait){.wg-grid.groot{grid-template:"terug terug terug" auto "t-stroom t-stroom t-vertrek" minmax(0,1fr) "t-stroom t-stroom t-auto" minmax(0,1fr) "t-agenda t-agenda t-werkweek" minmax(0,1fr) "t-zonweek t-doelen t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}}
 .groot .wg-terug{grid-area:terug;position:static}
 .groot .wg,.groot .wg.breed{aspect-ratio:auto;height:100%}
+.groot .wg-paar{aspect-ratio:auto;height:100%;min-height:0}
+.groot .wg-paar .wg.half{height:auto}
+.groot .wg-paar .wg.half:first-child{flex-grow:1}
+.groot .wg-paar .wg-mach{margin-top:0}
 .groot .wg-in{border-radius:26px}
 .groot .wg-foot:not(.wg-ell){display:none}
 .groot .wg-mach{margin-top:2cqmin}
@@ -275,9 +297,9 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
 .ws-blad .wg-in{border-radius:26px}
 .ws-blad .wg.solo:has(.st){width:min(100%,(100dvh - 90px)*13/12);height:auto;aspect-ratio:13/12}
 .ws-blad .wg-mach{margin-top:4cqmin}
-.ws-blad .wg-right svg{display:none}
+.ws-blad .wg-right svg:not(.weer-ico){display:none}
 @media (orientation:landscape){.ws-blad .solo .wg-at li{font-size:4.8cqmin}.ws-blad .solo .wg-at{flex-direction:row;gap:9cqmin}.ws-blad .solo .wg-at section{flex:1 1 0}.ws-blad .solo .wg-at li:nth-child(n+3){display:flex}.ws-blad .solo .wg-at li:nth-child(n+5){display:none}}
-.wg-grid.groot.ws-alles{height:100%;padding:0;max-width:none;row-gap:14px;grid-template:"t-stroom t-stroom t-vertrek t-auto" minmax(0,1fr) "t-stroom t-stroom t-werkweek t-doelen" minmax(0,1fr) "t-agenda t-agenda t-zonweek t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.wg-grid.groot.ws-alles{width:100%;height:100%;padding:0;max-width:none;row-gap:14px;grid-template:"t-stroom t-stroom t-vertrek t-auto" minmax(0,1fr) "t-stroom t-stroom t-werkweek t-doelen" minmax(0,1fr) "t-agenda t-agenda t-zonweek t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
 @media (orientation:portrait){.wg-grid.groot.ws-alles{grid-template:"t-stroom t-stroom t-vertrek" minmax(0,1fr) "t-stroom t-stroom t-auto" minmax(0,1fr) "t-agenda t-agenda t-werkweek" minmax(0,1fr) "t-zonweek t-doelen t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}}
 .ws-keuze{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .ws-keuze label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}

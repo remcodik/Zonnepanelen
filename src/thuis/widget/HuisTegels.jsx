@@ -10,7 +10,7 @@ import { nuAan } from "../aan.js";
 import { useBeurten } from "../beurten.js";
 import { Head, SunIco } from "./Kop.jsx";
 import WeerIco from "../WeerIco.jsx";
-import { weerVers } from "../weer.js";
+import { weerVers, WOORD } from "../weer.js";
 
 const lijn = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 export const Ico = ({ d }) => <svg width="1em" height="1em" viewBox="0 0 24 24" {...lijn} aria-hidden="true"><path d={d} /></svg>;
@@ -97,10 +97,47 @@ export function Huis({ data, h }) {
   );
 }
 
+// ---- Weer: nu, vandaag, morgen en verder ----
+const gr = (x) => String(x).replace("-", "−");
+const dagKort = (date, i) => (i === 0 ? "vandaag" : new Date(`${date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "short", timeZone: "UTC" }));
+const dagLang = (date, i) => ["Vandaag", "Morgen"][i] || new Date(`${date}T12:00:00Z`).toLocaleDateString("nl-NL", { weekday: "long", timeZone: "UTC" });
+export function Weer({ data, half }) {
+  const w = weerVers(data), kop = (r) => <Head ico={<WeerIco soort={w?.soort || "half"} />} color="var(--grid)" right={r}>Weer</Head>;
+  if (!w) return <>{kop()}<div className="wg-note">{data?.place === null ? "Vul je woonplaats in bij Instellingen." : "Het weer is nu niet te laden."}</div></>;
+  const dagen = w.dagen || [];
+  if (half) return (
+    <>
+      {kop(`nu ${gr(w.temp)}°`)}
+      <div className="wg-weer">
+        {dagen.slice(0, 5).map((x, i) => <div key={x.date} className={i ? "" : "nu"} role="group" aria-label={`${dagLang(x.date, i)} ${WOORD[x.soort] || ""}, ${x.min} tot ${x.max} graden`}><i>{dagKort(x.date, i)}</i><WeerIco soort={x.soort} /><b>{gr(x.max)}°<small>{gr(x.min)}</small></b></div>)}
+      </div>
+    </>
+  );
+  return (
+    <>
+      {kop("nu")}
+      <div className="wg-big num klein">{gr(w.temp)}°<small className="woord">{WOORD[w.soort]}</small></div>
+      <div className="wg-sub">{w.regen}</div>
+      <div className="wg-weerrij">
+        {dagen.map((x, i) => <div key={x.date}><span>{dagLang(x.date, i)}</span><WeerIco soort={x.soort} /><em>{x.mm >= 0.2 ? `${nf(x.mm, x.mm < 10 ? 1 : 0)} mm` : "droog"}</em><b>{gr(x.min)}° <strong>{gr(x.max)}°</strong></b></div>)}
+      </div>
+    </>
+  );
+}
+
 // ---- Zon: vijf dagen terug, vandaag (met wat er nog komt) en morgen ----
-export function ZonWeek({ data, h }) {
+export function ZonWeek({ data, h, half }) {
   const z = data.zon || {}, m = data.morgen || {}, w = h.energie && !h.oud ? h.energie.zon : z.w;
   const rest = z.rest_kwh > 0.05 ? z.rest_kwh : 0;
+  if (half) return (
+    <>
+      <Head ico={<SunIco />} color="var(--sun)" right={w == null ? null : `nu ${pw(w)}`}>Zon</Head>
+      <div className="wg-rows">
+        <div><span>Vandaag</span><b>{nf(z.today_kwh, 1)}<small>{rest ? ` van ${nf((z.today_kwh || 0) + rest, 1)}` : ""} kWh</small></b></div>
+        <div><span>Morgen</span><b>{nf(m.kwh, 1)}<small> kWh</small></b></div>
+      </div>
+    </>
+  );
   const vakken = [...(data.week7?.days || []).slice(-6).map((x) => ({ k: x.date, d: x.today ? "nu" : x.d, kwh: x.kwh, straks: x.today ? rest : 0, nu: x.today })), { k: "morgen", d: "mrg", kwh: null, straks: m.kwh || 0, morgen: true }];
   const max = Math.max(0.1, ...vakken.map((x) => (x.kwh || 0) + x.straks));
   const diff = m.kwh != null && m.today_kwh ? Math.round((m.kwh / m.today_kwh - 1) * 100) : null;

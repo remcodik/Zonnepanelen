@@ -37,6 +37,22 @@ export function minMax(fc, date) {
   return c.length ? { min: Math.round(Math.min(...c)) || 0, max: Math.round(Math.max(...c)) || 0 } : null;
 }
 
+// Per dag vanaf vandaag: laagste, hoogste, neerslag en één weersoort. Open-Meteo's eigen dagcode is de zwaarste van het etmaal
+// (één spat = regendag); hier is het pas een regendag vanaf 1 mm, anders telt de bewolking overdag.
+export function weerDagen(fc, vandaag, n = 7) {
+  const uit = [];
+  for (let date = vandaag; uit.length < n; date = volgende(date)) {
+    const u = (fc?.hours || []).filter((x) => x.t > `${date}T00:00` && x.t <= sleutel(date, 24)), t = minMax(fc, date);
+    if (!t || u.length < 20) break;
+    const mm = u.reduce((a, x) => a + (x.mm || 0), 0), codes = u.map((x) => x.code).filter((x) => x != null);
+    const nat = codes.map((x) => soortVan(x)).filter((x) => NAT.includes(x));
+    const overdag = u.filter((x) => x.code != null && x.t.slice(11) >= "09:00" && x.t.slice(11) <= "18:00").map((x) => (x.code > 48 ? 3 : x.code)).sort((a, b) => a - b);
+    const soort = mm >= 1 && nat.length ? (nat.includes("onweer") ? "onweer" : nat.filter((x) => x === "sneeuw").length * 2 > nat.length ? "sneeuw" : "regen") : soortVan(overdag[overdag.length >> 1]);
+    uit.push({ date, ...t, mm: Math.round(mm * 10) / 10, soort });
+  }
+  return uit;
+}
+
 // Neerslag de komende 6 uur, voor waar Buienradar (2 uur vooruit) er niet is.
 export function regenStraks(fc, date, t) {
   const h = Math.floor(t), rij = [];
