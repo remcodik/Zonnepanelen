@@ -24,10 +24,11 @@ export function wanneer(due, now) {
 const sleutel = (x) => (x.due ? (x.due.length === 10 ? Date.parse(`${x.due}T23:59:00`) : Date.parse(x.due)) : Infinity);
 export const opDatum = (a, b) => { const p = sleutel(a), q = sleutel(b); return p === q ? 0 : p - q; };
 
-// Hoort een taak op Dag? Remco's eigen keuze gaat voor; anders alleen te laat, vandaag en morgen.
+// Hoort een taak op Dag? Remco's eigen keuze gaat voor; anders alles zonder datum, en met een datum
+// vanaf een week van tevoren (te laat blijft staan).
 export function hoortOpDag(x, keuze, now = Date.now()) {
   if (typeof keuze[x.uid] === "boolean") return keuze[x.uid];
-  return Boolean(x.due) && dagVan(x.due) <= addDays(nlDate(now), 1);
+  return !x.due || dagVan(x.due) <= addDays(nlDate(now), 7);
 }
 
 export function useHerinneringen(d, open) {

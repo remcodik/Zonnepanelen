@@ -1,7 +1,7 @@
 // Tegels over het huis zelf, met de metingen van Home Assistant: Agenda en taken, Auto, Huis, Zon, Doelen en Machines.
 import { addDays, euro, nf, nlDate, nlHour, power, time } from "../format.js";
 import { opDag, wanneer } from "../agenda.js";
-import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
+import { wanneer as taakWanneer, opDatum, hoortOpDag } from "../herinneringen.js";
 import { laadStatus } from "../laadstatus.js";
 import { moetNogLaden, overslaan } from "../seinen.js";
 import { maandKosten, standen } from "../verbruik.js";
@@ -31,10 +31,10 @@ const MAX = 5; // meer past er nooit; widget.css verbergt wat er op een kleinere
 export function AgendaTaken({ data, h }) {
   const now = Date.now(), a = h.agenda, t = h.taken, keuze = t?.data?.dag || {}, bak = data?.afval?.next;
   const afspraken = a?.data?.items ? opDag(a.data.items, now, MAX) : [];
-  // Wat je bij Taken van Dag hebt gehaald, hoeft hier ook niet.
-  const taken = (t?.data?.items || []).filter((x) => keuze[x.uid] !== false).sort(opDatum);
+  // Dezelfde keuze als op Dag; het aantal rechts is alles wat open staat.
+  const open = t?.data?.items || [], taken = open.filter((x) => hoortOpDag(x, keuze, now)).sort(opDatum);
   const geenA = !a ? "Laden…" : a.data?.none ? "Agenda nog koppelen" : a.fout && !a.data ? "Agenda niet bereikbaar" : "Geen afspraken";
-  const geenT = !t ? "Laden…" : t.fout && !t.data ? "Taken niet bereikbaar" : "Niets te doen";
+  const geenT = !t ? "Laden…" : t.fout && !t.data ? "Taken niet bereikbaar" : open.length ? "Niets voor deze week" : "Niets te doen";
   return (
     <div className="wg-at">
       <section>
@@ -43,7 +43,7 @@ export function AgendaTaken({ data, h }) {
         {bak && <p className={`wg-bak${bak.days <= 1 ? " nu" : ""}`}><i style={{ background: bak.soorten[0]?.color }} /><b>{bak.soorten.map((x) => x.kort).join(" + ")}</b><span>{bak.when}</span></p>}
       </section>
       <section>
-        <Head ico={<span className="wg-vink" />} color="var(--good)" right={taken.length ? `${taken.length} open` : null}>Taken</Head>
+        <Head ico={<span className="wg-vink" />} color="var(--good)" right={open.length ? `${open.length} open` : null}>Taken</Head>
         <ul>{taken.slice(0, MAX).map((x) => { const w = taakWanneer(x.due, now); return <li key={x.uid} className={w.rang === 0 ? "laat" : ""}><i>{w.tekst || "geen datum"}</i><b>{x.titel}</b></li>; })}{!taken.length && <li className="leeg">{geenT}</li>}</ul>
       </section>
     </div>
