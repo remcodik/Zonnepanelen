@@ -1,6 +1,6 @@
 import { Head, SunIco } from "./Kop.jsx";
 import { kortNaam } from "../format.js";
-import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, Machines } from "./HuisTegels.jsx";
+import { AgendaTaken, Auto, Huis, ZonWeek, Doelen, Maand, Machines } from "./HuisTegels.jsx";
 import Werkweek from "./Werkweek.jsx";
 import Stroom from "./Stroom.jsx";
 
@@ -18,6 +18,7 @@ export const WIDGETS = [
   { id: "huis", naar: "inzicht/zuinig", title: "Huis nu", sub: "Verbruik nu en vandaag per uur, zonder auto", emoji: "⌂", color: "var(--grid)" },
   { id: "zonweek", naar: "inzicht/zon", title: "Zon", sub: "Nu, vandaag, vijf dagen terug en morgen", emoji: "☀", color: "var(--sun)" },
   { id: "doelen", naar: "inzicht/zuinig", title: "Besparen", sub: "Huis, altijd aan en gas tegen je doel", emoji: "◎", color: "var(--good)" },
+  { id: "maand", naar: "inzicht/zuinig", title: "Deze maand", sub: "Geschatte kosten van stroom en gas", emoji: "€", color: "var(--sun)" },
   { id: "aan", naar: "huis/apparaten", title: "Machines", sub: "Welke apparaten nu aanstaan", emoji: "●", color: "var(--sun)" },
   { id: "zon", naar: "nu", title: "Zon nu", sub: "Vermogen, vandaag en wat er nog komt", emoji: "☀", color: "var(--sun)" },
   { id: "vertrek", naar: "laden/week", title: "Vertrek", sub: "Wekker, vertrek, reistijd en regen", emoji: "⏰", color: "var(--grid)" },
@@ -229,14 +230,14 @@ function Afval({ data }) {
 // Op de iPad: de blikvanger Stroom nu in plaats van Huis nu, en geen halve tegels.
 export const ALLES_GROOT = ["stroom", "vertrek", "auto", "agenda", "werkweek", "doelen", "zonweek", "aan"];
 
-const MAP = { stroom: Stroom, agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
+const MAP = { stroom: Stroom, agenda: AgendaTaken, auto: Auto, huis: Huis, zonweek: ZonWeek, doelen: Doelen, maand: Maand, aan: Machines, zon: Zon, vertrek: Vertrek, euro: Euro, morgen: Morgen, licht: Licht, week: Week, werkweek: Werkweek, afval: Afval };
 
 // Tik op een tegel = het bijbehorende scherm in de Thuis-app. De app onthoudt van welke
 // widgetpagina je kwam en toont daar een knop terug (Horizon.jsx).
 export const VAN_WIDGET = "thuis:vanwidget";
 
 // Deze tegels halen hun eigen gegevens op (huisdata.js) en hoeven niet op /api/thuis/widget te wachten.
-const EIGEN = ["stroom", "agenda", "auto", "huis", "doelen", "aan", "werkweek"];
+const EIGEN = ["stroom", "agenda", "auto", "huis", "doelen", "maand", "aan", "werkweek"];
 
 export function Widget({ id, data, h, err, solo, half, groot }) {
   const C = MAP[id];

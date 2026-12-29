@@ -163,3 +163,33 @@ export function standen(v, tariffs) {
     gas: { nu: g.jaar ?? null, dec: 0, eenheid: "m³ per jaar", circa: true, wacht: `Nog ${dagen(g.nodig)} meten`, hoe: `verwacht, uit ${dagen(g.n)}`, jaar: gasPrijs },
   };
 }
+
+// ---- Wat deze maand ongeveer kost (widgets) ----
+// Hele gemeten dagen tellen zoals ze waren. Elke andere dag van de maand, dus ook vandaag en dagen van voor de eerste
+// meting, telt als het gemiddelde van de laatste hele dagen. Stroom is huis en auto samen, min wat terug naar het net ging.
+export const MAAND_MIN = 3;
+const vijf = (x) => Math.round(x / 5) * 5;
+export function maandKosten(v, tariffs, vandaag = nlDate()) {
+  const goed = (l) => (l || []).filter((d) => d.vol && d.date < vandaag);
+  const dagen = goed(v.dagen), gas = goed(v.gas?.dagen);
+  if (dagen.length < MAAND_MIN) return { nodig: MAAND_MIN - dagen.length };
+  const metGas = gas.length >= MAAND_MIN;
+  const af = (d) => d.huis - d.huisZon + d.auto - d.autoZon;
+  const gem = (l, f) => som(l.slice(-14), f) / Math.min(14, l.length);
+  const gewoon = { af: gem(dagen, af), terug: gem(dagen, (d) => d.exp), auto: gem(dagen, (d) => d.auto), m3: metGas ? gem(gas, (d) => d.m3) : 0 };
+  const opDag = new Map(dagen.map((d) => [d.date, d])), gasOp = new Map(gas.map((d) => [d.date, d.m3]));
+  const [y, m] = vandaag.split("-").map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let stroom = 0, gasEur = 0, vast = 0, metVast = false, werk = 0, gemeten = 0;
+  for (let i = 1; i <= n; i++) {
+    const date = `${vandaag.slice(0, 8)}${String(i).padStart(2, "0")}`, t = tariffFor(tariffs, date), d = opDag.get(date), zon = zonWaarde(t, date);
+    if (t?.stroom == null || zon == null || (metGas && t.gas == null)) return { geenTarief: true };
+    if (d) gemeten += 1;
+    stroom += (d ? af(d) : gewoon.af) * t.stroom - (d ? d.exp : gewoon.terug) * zon;
+    gasEur += (gasOp.get(date) ?? gewoon.m3) * (t.gas ?? 0);
+    werk += (d ? d.auto : gewoon.auto) * (t.laad ?? 0);
+    const posten = [t.vast, t.net, t.gasVast, t.gasNet];
+    if (posten.some((x) => x != null)) { metVast = true; vast += (posten.reduce((a, b) => a + (b ?? 0), 0) - (t.korting ?? 0) / 12) / n; }
+  }
+  const delen = { stroom: vijf(stroom), gas: metGas ? vijf(gasEur) : null, vast: metVast ? vijf(vast) : null };
+  return { ...delen, totaal: delen.stroom + (delen.gas ?? 0) + (delen.vast ?? 0), werk: vijf(werk), gemeten, dagen: n, naam: kort(vandaag, { month: "long" }), kort: kort(vandaag, { month: "short" }).replace(".", "") };
+}

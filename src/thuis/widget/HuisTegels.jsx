@@ -4,7 +4,7 @@ import { opDag, wanneer } from "../agenda.js";
 import { wanneer as taakWanneer, opDatum } from "../herinneringen.js";
 import { laadStatus } from "../laadstatus.js";
 import { moetNogLaden, overslaan } from "../seinen.js";
-import { standen } from "../verbruik.js";
+import { maandKosten, standen } from "../verbruik.js";
 import { HELPERS, LAMPS } from "../../../api/_lib/thuis-config.js";
 import { nuAan } from "../aan.js";
 import { useBeurten } from "../beurten.js";
@@ -17,6 +17,7 @@ const I = {
   auto: "M4 16v-3.5l2-5h12l2 5V16M4 12.5h16M4 16h16M6.5 16v2.5M17.5 16v2.5",
   huis: "M4 11.5 12 5l8 6.5M6.5 10v9h11v-9",
   aan: "M5 4h14v16H5zM5 8h14M12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+  geld: "M17 7.5a6 6 0 1 0 0 9M5 10.5h8M5 13.5h8",
   doel: "M12 4a8 8 0 1 0 8 8M12 8.5a3.5 3.5 0 1 0 3.5 3.5M12 12l7-7",
 };
 const watt = (w) => { const p = power(w); return w == null ? "–" : <>{p.v}<small>{p.u}</small></>; };
@@ -121,17 +122,19 @@ export function ZonWeek({ data, h }) {
 
 // ---- Mijn doelen: huis per dag, altijd aan en gas per jaar ----
 const DOEL = [["huis", "Huis / dag", "kWh"], ["sluip", "Altijd aan", "W"], ["gas", "Gas / jaar", "m³"]];
-export function Doelen({ h, half }) {
+const bedrag = (x) => `${x < 0 ? "−" : ""}€${nf(Math.abs(x))}`;
+export function Doelen({ h, half, groot }) {
   const v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, doel = h.doelen?.data;
-  const kop = <Head ico={<Ico d={I.doel} />} color="var(--good)">Besparen</Head>;
+  const mnd = v && h.instellingen?.data && (half || groot) ? maandKosten(v, h.instellingen.data.tariffs || []) : null, geld = mnd?.totaal != null;
+  const kop = <Head ico={<Ico d={I.doel} />} color="var(--good)" right={half && geld ? <>{mnd.kort} <b className="wg-mnd num">±{bedrag(mnd.totaal)}</b></> : null}>{groot && geld ? "Kosten en besparen" : "Besparen"}</Head>;
   if (!v) return <>{kop}<div className="wg-note">{h.verbruik ? "Verbruik is nu niet te laden." : "Laden…"}</div></>;
   const s = standen(v, h.instellingen?.data?.tariffs || []);
   const rijen = DOEL.map(([k, naam, eenheid]) => {
     const { nu, dec, jaar } = s[k], rond = nu == null ? null : Math.round(nu * 10 ** dec) / 10 ** dec, d = doel?.[k] ?? null;
     return { k, naam, eenheid, dec, rond, d, boven: rond != null && d != null ? rond - d : null, geld: rond != null && d != null && jaar && rond > d ? (rond - d) * jaar : 0, wacht: s[k].wacht };
   });
-  // Halve tegel: alleen de cijfers, groen = gehaald en oranje = boven je doel.
-  if (half) return <>{kop}<div className="wg-rows">{rijen.map((x) => <div key={x.k}><span>{x.naam}</span><b className="num"><em className={x.boven == null ? "" : x.boven <= 0 ? "ok" : "op"}>{x.rond == null ? "–" : nf(x.rond, x.dec)}</em><small>{x.d != null ? ` / ${nf(x.d, x.d % 1 ? 1 : 0)}` : ""} {x.eenheid}</small></b></div>)}</div></>;
+  // Alleen de cijfers, groen = gehaald en oranje = boven je doel. Op de iPad met het maandbedrag erboven.
+  if (half || (groot && geld)) return <>{kop}{!half && <><div className="wg-big num klein"><small className="wg-circa">±</small>{bedrag(mnd.totaal)}</div><div className="wg-sub">{mnd.naam}, geschat</div></>}<div className="wg-rows">{rijen.map((x) => <div key={x.k}><span>{x.naam}</span><b className="num"><em className={x.boven == null ? "" : x.boven <= 0 ? "ok" : "op"}>{x.rond == null ? "–" : nf(x.rond, x.dec)}</em><small>{x.d != null ? ` / ${nf(x.d, x.d % 1 ? 1 : 0)}` : ""} {x.eenheid}</small></b></div>)}</div></>;
   const winst = rijen.reduce((a, b) => (b.geld > (a?.geld || 0) ? b : a), null);
   const gesteld = rijen.some((x) => x.d != null), alles = gesteld && rijen.every((x) => x.boven == null || x.boven <= 0);
   return (
@@ -149,6 +152,30 @@ export function Doelen({ h, half }) {
         })}
       </div>
       <div className="wg-regel los">{!gesteld ? "Tik om je doelen in te vullen" : alles ? "✓ Alle doelen gehaald" : winst ? <><span>{{ gas: "Gas", sluip: "Altijd aan", huis: "Huis" }[winst.k]} scheelt</span><b className="num">tot {euro(winst.geld, 0)}/jr</b></> : "Streepje = je doel"}</div>
+    </>
+  );
+}
+
+// ---- Deze maand: geschatte energiekosten, met waar het bedrag uit bestaat ----
+export function Maand({ h }) {
+  const v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, tar = h.instellingen;
+  const m = v && tar?.data ? maandKosten(v, tar.data.tariffs || []) : null;
+  const kop = <Head ico={<Ico d={I.geld} />} color="var(--sun)" right={m?.totaal != null ? "geschat" : null}>{m?.naam ? m.naam[0].toUpperCase() + m.naam.slice(1) : "Deze maand"}</Head>;
+  if (m?.totaal == null) {
+    const waarom = !h.verbruik || (v && !tar) ? "Laden…" : !v ? "Verbruik is nu niet te laden." : !m ? "Tarieven zijn nu niet te laden." : m.geenTarief ? "Vul bij Instellingen je tarieven voor deze maand in." : `Nog ${m.nodig} hele ${m.nodig === 1 ? "dag" : "dagen"} meten.`;
+    return <>{kop}<div className="wg-note">{waarom}</div></>;
+  }
+  return (
+    <>
+      {kop}
+      <div className="wg-big num klein"><small className="wg-circa">±</small>{bedrag(m.totaal)}</div>
+      <div className="wg-sub">{m.gemeten} van {m.dagen} dagen gemeten</div>
+      <div className="wg-rows">
+        <div><span>Stroom, met auto</span><b className="num">{bedrag(m.stroom)}</b></div>
+        <div><span>Gas</span><b className="num">{m.gas == null ? "niet gemeten" : bedrag(m.gas)}</b></div>
+        <div><span>Vaste kosten</span><b className="num">{m.vast == null ? "niet ingevuld" : bedrag(m.vast)}</b></div>
+        {m.werk > 0 && <div><span>Werk betaalt</span><b className="num"><em className="ok">{bedrag(-m.werk)}</em></b></div>}
+      </div>
     </>
   );
 }
