@@ -61,7 +61,14 @@ const INSTEL = { tarieven: "Tarieven", adres: "Woonplaats en adres", werk: "Werk
 const receptNaam = (sub) => (!sub || sub === "zon" ? "Recepten" : sub === "instellen" ? "iPhone" : sub.startsWith("nieuw") ? "Nieuw" : sub.startsWith("wijzig-") ? "Wijzig" : "Recept");
 // Geopend door een tik op een widget: welke widgetpagina, anders null (VAN_WIDGET in widget/Widgets.jsx).
 const vanWidget = () => { const w = sessionStorage.getItem("thuis:vanwidget"); return /^[a-z]+$/.test(w || "") ? w : null; };
-const RUST_MS = 90000; // wandstand: na 90 s zonder tik terug naar Dag
+const RUST_MS = 90000; // wandstand en wisselende widgets: na 90 s zonder tik terug
+function naRust(fn) {
+  let x;
+  const tik = () => { clearTimeout(x); x = setTimeout(fn, RUST_MS); }, op = ["pointerdown", "keydown", "scroll"];
+  tik();
+  op.forEach((n) => window.addEventListener(n, tik, { passive: true }));
+  return () => { clearTimeout(x); op.forEach((n) => window.removeEventListener(n, tik)); };
+}
 
 // Wat niet op Dag zelf past: kerncijfers, kort overzicht, agenda, bronnen.
 function AllesVanNu({ d, ctx, go }) {
@@ -86,12 +93,14 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
   if (wand) naarWand.current = true;
   useEffect(() => {
     if (!naarWand.current || wand) return;
-    let x;
-    const tik = () => { clearTimeout(x); x = setTimeout(() => go("wand"), RUST_MS); };
-    tik();
-    ["pointerdown", "keydown", "scroll"].forEach((n) => window.addEventListener(n, tik, { passive: true }));
-    return () => { clearTimeout(x); ["pointerdown", "keydown", "scroll"].forEach((n) => window.removeEventListener(n, tik)); };
+    return naRust(() => go("wand"));
   }, [wand, route.screen, route.sub]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // De iPad liet widgets wisselen (w.html#wissel) en je tikte om te bedienen: vanzelf weer terug. Niet uit een recept.
+  useEffect(() => {
+    if (van !== "wissel" || wand || naarWand.current || route.screen === "recepten") return;
+    return naRust(() => { location.href = "/thuis/w.html#wissel"; });
+  }, [van, wand, route.screen, route.sub]);
 
   // Bolletje naast verversen: groen = live. Bij rood staat de reden ernaast; tik daarop voor Bronnen en status.
   const stand = liveStand(d, now), opDag = scherm === "nu" && !["alles", "agenda"].includes(route.sub);

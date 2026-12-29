@@ -252,3 +252,30 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
 @keyframes st-adem{from{opacity:.65}to{opacity:1}}
 @keyframes st-draai{from{transform:rotate(12deg)}to{transform:rotate(372deg)}}
 @media (prefers-reduced-motion:reduce){.st-gloed,.st-wiek{animation:none}.st-wiek{transform:rotate(12deg)}}
+
+/* Wisselen op de iPad: één widget schermvullend, met een balk erboven. */
+.groot .ws-start{grid-area:terug;justify-self:end;padding:0 18px}
+.ws{box-sizing:border-box;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-top:max(8px,env(safe-area-inset-top))}
+.ws-balk{display:flex;align-items:center;justify-content:space-between;padding:0 16px;min-height:44px}
+.ws-balk .wg-terug{padding:0 18px;cursor:pointer}
+.ws-balk .ws-stel{width:44px;padding:0;justify-content:center;font:inherit}
+.ws-stip{display:flex}
+.ws-stip button{width:32px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.ws-stip button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);opacity:.45}
+.ws-stip button[aria-current=true]::before{background:var(--ink);opacity:1;transform:scale(1.25)}
+.ws-beeld{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ws-blad{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;box-sizing:border-box;padding:8px 16px max(16px,env(safe-area-inset-bottom));transition:transform .45s cubic-bezier(.3,.8,.3,1);will-change:transform}
+.ws-blad.vast{transition:none}
+.ws-blad *{pointer-events:none}
+.ws-blad .wg.solo{width:100%;height:100%;aspect-ratio:auto}
+.ws-blad .wg-in{border-radius:26px}
+.ws-blad .wg.solo:has(.st){width:min(100%,(100dvh - 90px)*13/12);height:auto;aspect-ratio:13/12}
+.ws-blad .wg-mach{margin-top:4cqmin}
+.ws-blad .wg-right svg{display:none}
+@media (orientation:landscape){.ws-blad .solo .wg-at li{font-size:4.8cqmin}.ws-blad .solo .wg-at{flex-direction:row;gap:9cqmin}.ws-blad .solo .wg-at section{flex:1 1 0}.ws-blad .solo .wg-at li:nth-child(n+3){display:flex}.ws-blad .solo .wg-at li:nth-child(n+5){display:none}}
+.wg-grid.groot.ws-alles{height:100%;padding:0;max-width:none;row-gap:14px;grid-template:"t-stroom t-stroom t-vertrek t-auto" minmax(0,1fr) "t-stroom t-stroom t-werkweek t-doelen" minmax(0,1fr) "t-agenda t-agenda t-zonweek t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+@media (orientation:portrait){.wg-grid.groot.ws-alles{grid-template:"t-stroom t-stroom t-vertrek" minmax(0,1fr) "t-stroom t-stroom t-auto" minmax(0,1fr) "t-agenda t-agenda t-werkweek" minmax(0,1fr) "t-zonweek t-doelen t-aan" minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}}
+.ws-keuze{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.ws-keuze label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}
+.ws-keuze input{width:20px;height:20px;margin:0;accent-color:var(--grid)}
+@media (prefers-reduced-motion:reduce){.ws-blad{transition:none}}
