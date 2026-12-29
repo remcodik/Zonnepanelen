@@ -170,7 +170,6 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
 
   const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, ctx.week, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
-  const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const live = kies == null && dag === 0;
@@ -183,6 +182,14 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   // Het weer op het getoonde moment. Nu met Buienradar (2 uur vooruit), op een ander moment met de verwachting per uur.
   const datum = nlDate(now + dag * 864e5), radar = live ? rainSummary(d.rain) : null, weer = metRadar(weerOp(d.forecast, datum, live ? D.nu : t), radar);
   const nat = !weer ? null : live ? (radar ? radar.text.toLowerCase() : regenStraks(d.forecast, datum, D.nu)) : weer.mm == null ? null : weer.mm >= 0.1 ? `${nf(weer.mm, 1)} mm` : weer.pp >= 50 ? `${weer.pp}% kans op neerslag` : "droog";
+
+  // Hierna: wat bovenaan al staat (wekker, regen) niet nog eens. Staand zijn er twee regels te zien,
+  // dus zon op en onder komen er alleen bij als er minder dan twee andere dingen zijn.
+  const staatAl = (e) => (live || intro != null) && (e.kort === "Wekker" || (e.kort === "Regen" && weer));
+  const later = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events.map((e) => ({ ...e, morgen: true })) : [])].filter((e) => !e.agenda && !staatAl(e));
+  const isZon = (e) => e.kort === "Zon op" || e.kort === "Zon onder";
+  const nuttig = later.filter((e) => !isZon(e)).slice(0, 4), zon = later.filter(isZon).slice(0, Math.max(0, 2 - nuttig.length));
+  const straks = later.filter((e) => nuttig.includes(e) || zon.includes(e));
 
   return (
     <div className="hz-dag" ref={root}>
@@ -219,7 +226,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
           </button>
           <button onClick={() => (straks[0]?.go ? go(...straks[0].go) : go("nu", "alles"))} className="hz-hierna">
             <span>Hierna</span>
-            {straks.map((e, i) => <b key={`${e.t}${e.kort}${i}`}><i>{hm(e.t)}</i> {e.kort}</b>)}
+            {straks.map((e, i) => <b key={`${e.t}${e.kort}${i}`}><i>{e.morgen && "morgen "}{hm(e.t)}</i> {e.kort}</b>)}
             {!straks.length && <b>Niets gepland</b>}
           </button>
         </div>
