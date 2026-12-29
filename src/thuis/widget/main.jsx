@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import "../thuis.css";
 import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
-import { WIDGETS, ALLES, ALLES_GROOT, Widget, VAN_WIDGET } from "./Widgets.jsx";
+import { WIDGETS, ALLES, ALLES_GROOT, Tegels, Widget, VAN_WIDGET } from "./Widgets.jsx";
 import { OP_BEGINSCHERM, NaarSafari, Kopieer } from "./Safari.jsx";
 import Wissel, { useWissel, wisselTegels } from "./Wissel.jsx";
 import { useHuisData } from "./huisdata.js";
@@ -131,7 +131,7 @@ function Gate() {
   const ok = auth && (!auth.required || auth.ok);
   const { data, err } = useWidgetData(Boolean(ok));
   const w = WIDGETS.find((x) => x.id === id);
-  const h = useHuisData(Boolean(ok), id === "wissel" ? wisselTegels(wissel) : id === "alle" ? (groot ? ALLES_GROOT : ALLES.flat()) : w ? [w.id] : []);
+  const h = useHuisData(Boolean(ok), id === "wissel" ? wisselTegels(wissel) : id === "alle" ? (groot ? ALLES_GROOT : ALLES).flat() : w ? [w.id] : []);
   const lijst = useRef(false); // deze keer via de lijst binnengekomen
   if (!w && !["alle", "wissel"].includes(id)) lijst.current = true;
   useEffect(() => { setTitle(w ? w.title : ["alle", "wissel"].includes(id) ? "Thuis" : "Widgets"); }, [w, id]);
@@ -145,7 +145,7 @@ function Gate() {
       <main className={`wg-grid${groot ? " groot" : ""}`}>
         <Terug lijst={lijst.current} />
         {groot && <a className="wg-terug ws-start" href="#wissel">Wisselen</a>}
-        {groot ? ALLES_GROOT.map((x) => <Widget key={x} id={x} data={data} h={h} err={err} groot />) : ALLES.map((x) => Array.isArray(x) ? <div key={x[0]} className="wg-paar">{x.map((y) => <Widget key={y} id={y} data={data} h={h} err={err} half />)}</div> : <Widget key={x} id={x} data={data} h={h} err={err} />)}
+        <Tegels lijst={groot ? ALLES_GROOT : ALLES} data={data} h={h} err={err} groot={groot} />
         {los}
       </main>
     );

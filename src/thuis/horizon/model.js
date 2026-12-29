@@ -143,12 +143,31 @@ export function buildDay(d, ctx, log, offset, now) {
   const autoPlek = plekAuto(d, lg);
   // Aantal lampen dat nu brandt (echt of voorbeeld); voor de ramen van het huisje.
   const lampenAan = Array.isArray(d.lamps) ? d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0) : null;
-  return { offset, date, nu, alt, sun, pv, hu, car, echt, gat, at, autoPlek, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, today }) };
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, gat, at, autoPlek, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, perUur }) };
 }
 export { STAP, N };
 
+// Begin van de twee uur met de meeste zon, of null als er gemiddeld minder dan 1 kW komt.
+export function besteZon(perUur) {
+  let t = null, top = 2; // kWh in twee uur
+  for (let h = 0; h < 23; h++) if (perUur[h] + perUur[h + 1] >= top) { top = perUur[h] + perUur[h + 1] + 1e-6; t = h; }
+  return t;
+}
+
+// Het uur waarop het op deze dag gaat vriezen, met de laagste temperatuur van de 12 uur erna. Alleen de overgang telt:
+// vriest het al, dan staat dat bij het weer bovenaan.
+export function vorst(fc, date) {
+  const u = (fc?.hours || []).filter((x) => x.c != null);
+  for (let i = 1; i < u.length; i++) {
+    if (!u[i].t.startsWith(date) || u[i].c > 0 || u.slice(Math.max(0, i - 6), i).some((x) => x.c <= 0)) continue;
+    const min = Math.round(Math.min(...u.slice(i, i + 12).map((x) => x.c)));
+    if (min <= -1) return { t: Number(u[i].t.slice(11, 13)), min };
+  }
+  return null;
+}
+
 // Wat er die dag gebeurt, als stippen op de horizon en als lijstje "Hierna".
-function events(d, ctx, { date, offset, sun, laad }) {
+function events(d, ctx, { date, offset, sun, laad, perUur }) {
   const ev = [];
   const add = (t, kort, zin, go) => t != null && t >= 0 && t < 24 && ev.push({ t, kort, zin: zin || `${kort}.`, go });
   if (sun) {
@@ -173,12 +192,18 @@ function events(d, ctx, { date, offset, sun, laad }) {
   const thuis = ctx?.week ? homeWakeOn(ctx.week, date) : null;
   if (thuis && echt?.date !== date) add(uur(thuis), "Opstaan", "Opstaan, je werkt vandaag thuis.", ["instellingen", "werk"]);
   const a = d.daily?.afval;
-  if (a?.live && a.days === offset) add(7.5, `${a.what} opgehaald`, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["huis", "rond"]);
-  if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten zetten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["huis", "rond"]);
+  if (a?.live && a.days === offset) add(7.5, a.what, `${a.what} wordt opgehaald. Zet de bak voor 7:30 aan straat.`, ["huis", "rond"]);
+  if (a?.live && a.days === offset + 1) add(19, `${a.what} buiten`, `Zet ${a.what} vanavond aan straat, morgen wordt het opgehaald.`, ["huis", "rond"]);
   if (offset === 0) {
     const r = rainSummary(d.rain);
     if (r?.start) add(uur(r.start), "Regen", r.text, ["nu", "alles"]);
   }
+  // Goedkoopste stroom: bij een vast tarief is dat je eigen zon, want terugleveren kost geld. Alleen als er genoeg zon is
+  // voor een apparaat, en niet als het laadadvies die zon al gebruikt.
+  const van = besteZon(perUur);
+  if (van != null && !(laad.length && plan?.sunShare > 50)) add(van, "Meeste zon", `Van ${hm(van)} tot ${hm(van + 2)} de meeste eigen zon, dus de goedkoopste stroom: goed moment voor de vaatwasser of de was.`, ["inzicht", "zon"]);
+  const v = vorst(d.forecast, date);
+  if (v) add(v.t, `Vorst, ${v.min}°`, `Vanaf ${hm(v.t)} vriest het, tot ${v.min}°. Denk aan de ruiten van de auto.`, ["nu", "alles"]);
   // Afspraken: stip op de horizon en een zin bij het slepen. De lijst zelf staat onder "Agenda".
   for (const x of d.agenda?.items || []) if (x.time && x.date === date && !x.hidden) ev.push({ t: uur(x.time), kort: x.title, zin: `${x.title} om ${x.time}${x.place ? `, ${x.place.split(",")[0]}` : ""}.`, go: ["nu", "agenda"], agenda: true });
   return ev.sort((x, y) => x.t - y.t);

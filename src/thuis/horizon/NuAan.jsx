@@ -57,7 +57,8 @@ export default function NuAan({ d, log, now, go }) {
     return () => { document.removeEventListener("pointerdown", buiten); document.removeEventListener("keydown", esc); };
   }, [open]);
 
-  const lijst = nuAan(d, log, beurten, now).filter((x) => !x.vraag || x.vraag.sinds > weg);
+  // Laadt de auto, dan staat dat al in de stroomtekening eronder.
+  const lijst = nuAan(d, log, beurten, now).filter((x) => !(x.id === "auto" && x.tekst) && (!x.vraag || x.vraag.sinds > weg));
   const vraag = lijst.find((x) => x.vraag)?.vraag;
   if (!lijst.length) return null;
   const gevraagd = () => { sessionStorage.setItem(NEGEER, String(now)); setWeg(now); setOpen(null); };

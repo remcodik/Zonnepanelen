@@ -12,7 +12,7 @@ import { nlTs } from '../nltime.js';
 import { WEEK_KEY } from './week.js';
 import { getAfval, summarize as afvalSummary } from '../afval.js';
 import { tariffFor, calibrate } from '../../../src/calc.js';
-import { weerOp, regenStraks, minMax } from '../../../src/thuis/weer.js';
+import { weerOp, regenStraks, minMax, weerDagen } from '../../../src/thuis/weer.js';
 
 const origin = (req) => `https://${req.headers?.['x-forwarded-host'] || req.headers?.host || 'zonnepanelen-liard.vercel.app'}`;
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
@@ -189,7 +189,7 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
   // Het weer nu bij huis
   const nuUur = toMin(nlHourMin(now)) / 60;
   const nuWeer = weerOp(fc, today, nuUur);
-  const weer = nuWeer && { ...nuWeer, ...minMax(fc, today), regen: regenStraks(fc, today, nuUur) };
+  const weer = nuWeer && { ...nuWeer, ...minMax(fc, today), regen: regenStraks(fc, today, nuUur), dagen: weerDagen(fc, today) };
 
   return { at: now, at_hm: nlHourMin(now), weer, place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, thuiswekker, werkweek, afval };
 }

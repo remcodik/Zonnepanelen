@@ -18,7 +18,8 @@ import { useKlok, WekkerStand } from "../klok.jsx";
 import { bijTerugkomst } from "../terug.js";
 import { buildDay, verdeling, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
-import { lucht, inkt, rgb, scherp } from "./kleur.js";
+import { lucht, inkt, rgb, scherp, ZON, NET, AUTO } from "./kleur.js";
+import { Icon, P } from "../icons.jsx";
 
 const TERUG_MS = 25000; // zo lang blijft een versleept moment staan
 const VAST_MS = 350; // zo lang vasthouden voordat slepen begint, zodat een losse tik niets verschuift
@@ -38,11 +39,12 @@ function useLog(live) {
   return log;
 }
 
-function Punt({ naam, w, extra, uit, onClick, rechts }) {
+// Eén punt van de stroom: symbool met het vermogen erachter. De naam is er voor VoiceOver.
+function Punt({ naam, icoon, kleur, w, extra, zon, uit, leeg, onClick, rechts }) {
   return (
-    <button className={`hz-punt${rechts ? " r" : ""}${uit ? " uit" : ""}`} onClick={onClick}>
-      <span>{naam}</span>
-      <b>{w}{extra && <i>{extra}</i>}</b>
+    <button className={`hz-punt${rechts ? " r" : ""}${uit ? " uit" : ""}${leeg ? " leeg" : ""}`} aria-label={[naam, w, extra, zon && `${zon} zon`].filter(Boolean).join(", ")} aria-hidden={leeg || undefined} tabIndex={leeg ? -1 : undefined} onClick={onClick}>
+      <Icon d={P[icoon]} size={24} style={{ color: uit ? undefined : kleur }} />
+      <b>{w}</b>{extra && <i>{extra}</i>}{zon && <i className="zon"><Icon d={P.zon} size={13} sw={2.4} />{zon}</i>}
     </button>
   );
 }
@@ -170,7 +172,6 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   const naarDag = (n) => { setIntro(null); setDag(n); setKies(n === 0 ? null : ctx.wk?.dayOffset === n ? toMin(ctx.wk.depart) / 60 : 12); };
 
   const D1 = useMemo(() => (dag === 0 ? buildDay(d, ctx, null, 1, now) : null), [d.forecast, d.prices, d.daily, ctx.plan, ctx.wk, ctx.week, klok, dag, minuut]); // eslint-disable-line react-hooks/exhaustive-deps
-  const straks = [...D.events.filter((e) => !e.agenda && e.t > t + 0.25), ...(D1 ? D1.events.filter((e) => !e.agenda) : [])].slice(0, 4);
   const zonPrijs = opwekWaarde(tariffFor(d.settings?.tariffs, nlDate(now)), nlDate(now));
   const dagKwh = s.todayWh != null ? s.todayWh / 1000 : null;
   const live = kies == null && dag === 0;
@@ -178,11 +179,24 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   // Op dit moment: wat niet gemeten is wordt een streepje, geen 0.
   const e = d.energy;
   const meet = (w, tekst) => (f.kind === "niets" || (isNu && w == null) ? "–" : tekst);
-  const pc = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}% zon` : "");
+  const vanNet = v.nh + v.na;
+  const deel = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}%` : null); // aandeel eigen zon
+  // Auto: het vermogen als hij laadt, anders waar hij is of hoe vol hij is.
+  const soc = d.car.soc == null ? "–" : `${nf(d.car.soc)}%`, stand = laadStatus(d.car, ctx.nuVol.start);
+  const autoW = f.car > 0.05 ? kw(f.car) : isNu && stand.bezig ? stand.kort : dag === 0 && D.autoPlek === "weg" ? "weg" : soc;
+  const autoLang = f.car > 0.05 ? "laadt" : isNu ? stand.lang : "laadt niet";
 
   // Het weer op het getoonde moment. Nu met Buienradar (2 uur vooruit), op een ander moment met de verwachting per uur.
   const datum = nlDate(now + dag * 864e5), radar = live ? rainSummary(d.rain) : null, weer = metRadar(weerOp(d.forecast, datum, live ? D.nu : t), radar);
   const nat = !weer ? null : live ? (radar ? radar.text.toLowerCase() : regenStraks(d.forecast, datum, D.nu)) : weer.mm == null ? null : weer.mm >= 0.1 ? `${nf(weer.mm, 1)} mm` : weer.pp >= 50 ? `${weer.pp}% kans op neerslag` : "droog";
+
+  // Hierna: wat bovenaan al staat (wekker, regen) niet nog eens. Staand zijn er twee regels te zien,
+  // dus zon op en onder komen er alleen bij als er minder dan twee andere dingen zijn.
+  const staatAl = (e) => (live || intro != null) && (e.kort === "Wekker" || (e.kort === "Regen" && weer));
+  const later = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events.map((e) => ({ ...e, morgen: true })) : [])].filter((e, _, lijst) => !e.agenda && !staatAl(e) && !lijst.some((x) => x !== e && x.kort === `${e.kort} buiten`)); // afval één keer: eerst buiten zetten, daarna pas het ophalen
+  const isZon = (e) => e.kort === "Zon op" || e.kort === "Zon onder";
+  const nuttig = later.filter((e) => !isZon(e)).slice(0, 4), zon = later.filter(isZon).slice(0, Math.max(0, 2 - nuttig.length));
+  const straks = later.filter((e) => nuttig.includes(e) || zon.includes(e));
 
   return (
     <div className="hz-dag" ref={root}>
@@ -219,20 +233,20 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
           </button>
           <button onClick={() => (straks[0]?.go ? go(...straks[0].go) : go("nu", "alles"))} className="hz-hierna">
             <span>Hierna</span>
-            {straks.map((e, i) => <b key={`${e.t}${e.kort}${i}`}><i>{hm(e.t)}</i> {e.kort}</b>)}
+            {straks.map((e, i) => <b key={`${e.t}${e.kort}${i}`}><i>{e.morgen && "morgen "}{hm(e.t)}</i> {e.kort}</b>)}
             {!straks.length && <b>Niets gepland</b>}
           </button>
         </div>
         <div className="hz-flow" ref={flow}>
           <div className="hz-kol">
-            <Punt naam="Zon" w={meet(e.zon, kw(f.pv))} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
-            <Punt naam="Van het net" w={meet(e.net, kw(v.nh + v.na))} uit={v.nh + v.na < 0.005} onClick={() => go("inzicht", "prijzen")} />
+            <Punt naam="Zon" icoon="zon" kleur={ZON} w={meet(e.zon, kw(f.pv))} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
+            <Punt naam="Van het net" icoon="mast" kleur={NET} w={meet(e.net, kw(vanNet))} uit={vanNet < 0.005} leeg={v.zn >= 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
           <div className="hz-lint" />
           <div className="hz-kol">
-            <Punt rechts naam="Huis" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} extra={pc(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={d.car.soc == null ? "Auto, accu onbekend" : `Auto, ${nf(d.car.soc)}%`} w={f.car > 0.05 ? kw(f.car) : isNu && laadStatus(d.car).bezig ? laadStatus(d.car).kort : dag === 0 && D.autoPlek === "weg" ? "is weg" : f.kind === "niets" || (isNu && e.auto == null) ? "–" : dag === 0 && D.autoPlek === "onbekend" ? "plek onbekend" : isNu ? laadStatus(d.car, ctx.nuVol.start).kort : "laadt niet"} extra={pc(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
-            <Punt rechts naam="Terug naar net" w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
+            <Punt rechts naam="Huis" icoon="huis" kleur="#fff" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} zon={deel(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam={`Auto, ${autoLang}`} icoon="laden" kleur={AUTO} w={autoW} extra={d.car.soc != null && autoW !== soc ? soc : null} zon={deel(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam="Terug naar het net" icoon="mast" kleur={NET} w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} leeg={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>
         <div className="hz-pins"><VasteActies d={d} go={go} ctx={ctx} /></div>

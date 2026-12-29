@@ -1,6 +1,9 @@
 // De horizon: boven de lijn wat het dak levert, eronder wat huis en auto vragen.
 import { clamp, STAP, N, verdeling } from "./model.js";
+import { P } from "../icons.jsx";
 import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, FONT } from "./kleur.js";
+
+const ICO = { zon: P.zon, stekker: P.stekker };
 
 // L = maten uit de pagina: { W, H, mid:{y,h}, flow:{x0,x1,l:[y,y],r:[y,y,y]}, pad }
 export function tekenDag(g, L, D, t, f, ts) {
@@ -139,11 +142,15 @@ export function tekenDag(g, L, D, t, f, ts) {
   g.font = `500 12px ${FONT}`; g.fillStyle = "rgba(226,232,250,.82)";
   const step = W > 700 ? 3 : 6;
   for (let q = 0; q <= 24; q += step) { g.textAlign = q === 0 ? "left" : q === 24 ? "right" : "center"; g.fillText(String(q).padStart(2, "0"), q === 0 ? pad : q === 24 ? W - pad : X(q), as + 10); }
-  const kant = x > W / 2, lx = kant ? pad : W - pad, i0 = kant ? 0 : Math.round(N * 0.84), i1 = kant ? Math.round(N * 0.16) : N;
+  const kant = x > W / 2, i0 = kant ? 0 : Math.round(N * 0.84), i1 = kant ? Math.round(N * 0.16) : N;
   const top = (l) => { let m = 0; for (let i = i0; i <= i1; i++) m = Math.max(m, l(i) || 0); return u(m); };
-  g.textAlign = kant ? "left" : "right";
-  g.fillStyle = rgb(inkt(sk), 0.85); g.fillText("opwek", lx, hy - 7 - top((i) => D.pv[i]));
-  g.fillStyle = "rgba(226,232,250,.82)"; g.fillText("verbruik", lx, Math.min(hy + 16 + top((i) => D.hu[i] + D.car[i]), as - 8));
+  // Zon = wat het dak levert, stekker = wat er verbruikt wordt.
+  const teken = (d, y) => {
+    g.save(); g.translate(kant ? pad : W - pad - 17, y); g.scale(17 / 24, 17 / 24);
+    g.strokeStyle = g.fillStyle; g.lineWidth = 2.2; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(d)); g.restore();
+  };
+  g.fillStyle = rgb(inkt(sk), 0.85); teken(ICO.zon, hy - 24 - top((i) => D.pv[i]));
+  g.fillStyle = "rgba(226,232,250,.82)"; teken(ICO.stekker, Math.min(hy + 7 + top((i) => D.hu[i] + D.car[i]), as - 24));
   g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as - 2); g.stroke();
 
   linten(g, L.flow, f, ts);
@@ -164,7 +171,7 @@ function linten(g, q, f, ts) {
       g.fillStyle = `rgba(255,255,255,${0.9 * Math.sin(k * Math.PI)})`; g.beginPath(); g.arc(bz(k, q.x0, m, m, q.x1), bz(k, y0, y0, y1, y1), Math.min(2.4, w / 2), 0, 7); g.fill();
     }
   });
-  [[q.x0 - 5, q.l[0], ls[0], ZON], [q.x0 - 5, q.l[1], ls[1], NET], [q.x1, q.r[0], rs[0], HUIS], [q.x1, q.r[1], rs[1], AUTO], [q.x1, q.r[2], rs[2], NET]].forEach(([px, y, h, c]) => {
-    const h2 = Math.max(h, 6); g.fillStyle = rgb(hx(c), h > 0.05 ? 1 : 0.35); g.fillRect(px, y - h2 / 2, 5, h2);
+  [[q.x0 - 5, q.l[0], ls[0], ZON], [q.x0 - 5, q.l[1], ls[1], NET], [q.x1, q.r[0], rs[0], HUIS], [q.x1, q.r[1], rs[1], AUTO], [q.x1, q.r[2], rs[2], NET]].filter((k) => k[2] > 0.05).forEach(([px, y, h, c]) => {
+    const h2 = Math.max(h, 6); g.fillStyle = rgb(hx(c)); g.fillRect(px, y - h2 / 2, 5, h2);
   });
 }
