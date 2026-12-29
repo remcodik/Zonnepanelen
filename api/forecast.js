@@ -2,11 +2,11 @@
 // voor de woonplaats. Zie _lib/forecast.js.
 import { sendError } from './_lib/enphase.js';
 import { getSettings } from './_lib/settings.js';
-import { checkAccess } from './_lib/access.js';
+import { requireRead } from './_lib/auth.js';
 import { loadForecast } from './_lib/forecast.js';
 
 export default async function handler(req, res) {
-  if (!checkAccess(req, res)) return;
+  if (!requireRead(req, res)) return;
   try {
     const { place } = await getSettings();
     if (!place) return res.status(200).json({ place: null, days: [] });
