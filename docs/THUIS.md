@@ -278,10 +278,17 @@ en blijven bewaard als Home Assistant opnieuw begint.
 Drie vaste doelen die je zelf invult: huis zonder auto (kWh per dag), altijd aan (W) en gas (m³ per jaar). De eerste twee staan
 op Inzicht > Stroom, gas op Inzicht > Gas; het formulier is hetzelfde. Ze vervangen het oude doel in procenten (`thuis:doel` in de browser).
 Opslag: `/api/thuis/doelen` (Redis `thuis:doelen`), alleen ingelogd. Er staan bewust geen standaarddoelen in de code.
-Een voorstel kan via een link: `#inzicht/zuinig/<base64url van {"huis":..,"sluip":..,"gas":..}>`; er wordt pas iets bewaard na Opslaan.
+Een voorstel kan via een link: `#inzicht/zuinig/<base64url van {"huis":..,"sluip":..,"gas":..,"woning":..,"bouw":..}>` (laatste twee mogen weg); er wordt pas iets bewaard na Opslaan.
 Huis = gemiddelde van de laatste 7 hele dagen, altijd aan = mediaan van 14 nachten: dezelfde cijfers als bovenaan Stroom.
 Gas hangt aan het weer, dus `gasPrognose` (`api/_lib/doelen.js`) deelt het gemeten gas door het deel van een normaal jaar dat bij die
 dagen hoort (gewogen graaddagen, 2.847 in een normaal jaar, 20% warm water als aanname). Vanaf 7 hele dagen met temperatuur.
+
+Verloop (29 dec): elk doel heeft een grafiek (`Verloop.jsx`, cijfers uit `verloop` in `verbruik.js`): stip = losse dag, dikke lijn =
+het cijfer dat toen bovenaan stond, hooguit 60 dagen. In de staven van Stroom en Gas en bij Altijd aan per nacht staat je doel als
+doorgetrokken lijn en het gemiddelde van een huishouden van één persoon als stippellijn (niet bij altijd aan: daar is geen cijfer van).
+Per week en maand tellen alleen gemeten dagen mee; bij gas gaan beide lijnen mee met het weer van die dag.
+Het gemiddelde komt uit CBS StatLine 85140NED (2025, cv-ketel, zonder zonnepanelen), tabel in `api/_lib/gemiddelde.js`. Soort woning
+en bouwjaar kies je bij Doel wijzigen en staan bij de doelen in Redis, dus niet in de code.
 
 ## Gas (27 dec)
 

@@ -1,12 +1,14 @@
 // GET/POST /api/thuis/doelen — eigen verbruiksdoelen: huis (kWh per dag, zonder auto), sluip (W altijd aan), gas (m³ per jaar).
-// GET  → { huis, sluip, gas }  (null = geen doel), met inlog-eis alleen ingelogd
-// POST { huis, sluip, gas } → bewaart (alleen ingelogd)
+// Daarnaast woning en bouw: met welke woning het CBS-gemiddelde voor één persoon vergelijkt (api/_lib/gemiddelde.js).
+// GET  → { huis, sluip, gas, woning, bouw }  (null = niet gekozen), met inlog-eis alleen ingelogd
+// POST dezelfde velden → bewaart (alleen ingelogd)
 import { getJson, setJson, sendError, HttpError } from '../enphase.js';
 import { requireRead, loginRequired, isAuthed } from '../auth.js';
 import { DOELEN, leesDoel } from '../doelen.js';
+import { BOUW, WONING } from '../gemiddelde.js';
 
 const KEY = 'thuis:doelen';
-const LEEG = { huis: null, sluip: null, gas: null };
+const LEEG = { huis: null, sluip: null, gas: null, woning: null, bouw: null };
 
 export default async function doelen(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -24,6 +26,8 @@ export default async function doelen(req, res) {
       if (!r.ok) throw new HttpError(400, r.fout);
       uit[veld] = r.v;
     }
+    uit.woning = Object.hasOwn(WONING, body.woning) ? body.woning : null;
+    uit.bouw = Object.hasOwn(BOUW, body.bouw) ? String(body.bouw) : null;
     await setJson(KEY, uit);
     return res.status(200).json(uit);
   } catch (err) {
