@@ -1,4 +1,4 @@
-// Losse widgets van de Thuis-app: /thuis/w.html#agenda, #auto, #huis, #zonweek, #doelen, #aan, #zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
+// Losse widgets van de Thuis-app: /thuis/w.html#agenda, #auto, #huis, #zonweek, #doelen, #maand, #aan, #zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
 // Eén pagina per widget, zodat je hem los op je iPhone-beginscherm zet of als klein venster op de pc opent.
 // Zon, vertrek en afval komen uit /api/thuis/widget (dezelfde bron als de Scriptable-widgets), het huis uit huisdata.js.
 import { StrictMode, useEffect, useRef, useState } from "react";

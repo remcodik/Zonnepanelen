@@ -118,6 +118,9 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg.half .wg-note{margin-block:auto}
 .wg-rows small{font-size:.85em;font-weight:500;color:var(--mute)}
 .wg-rows em{font-style:normal}
+.wg-mnd{color:var(--ink);font-size:1.3em;line-height:1;font-weight:700;font-family:inherit;margin-left:1cqmin}
+.wg-big .wg-circa{margin:0 1.5cqmin 0 0}
+.wg-mnd,.wg-big{white-space:nowrap}
 .wg-rows em.op{color:var(--sun)}
 .wg-rows em.ok{color:var(--good)}
 
