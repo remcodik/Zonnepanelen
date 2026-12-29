@@ -18,7 +18,8 @@ import { useKlok, WekkerStand } from "../klok.jsx";
 import { bijTerugkomst } from "../terug.js";
 import { buildDay, verdeling, dichtbij, hm, kw, clamp } from "./model.js";
 import { tekenDag } from "./tekenDag.js";
-import { lucht, inkt, rgb, scherp, ZON, NET, AUTO } from "./kleur.js";
+import { lucht, inkt, rgb, scherp, PALET } from "./kleur.js";
+import { useThema } from "../thema.js";
 import { Icon, P } from "../icons.jsx";
 
 const TERUG_MS = 25000; // zo lang blijft een versleept moment staan
@@ -51,6 +52,7 @@ function Punt({ naam, icoon, kleur, w, extra, zon, uit, leeg, onClick, rechts })
 
 export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen }) {
   const klok = useKlok();
+  const { dark } = useThema(), pal = PALET[dark ? "donker" : "licht"];
   const ctx = useMemo(() => ({ ...plan, klok }), [plan, klok]);
   const log = useLog(d.live);
   const [dag, setDag] = useState(morgen ? 1 : 0); // #nu/morgen (widget Zon morgen)
@@ -62,9 +64,9 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   // Zonder netmeting is niet te zeggen waar de zon heen gaat: dan geen stromen tekenen.
   const punt = D.at(t), isNu = kies == null && dag === 0;
   const f = { ...punt, leeg: dag === 0 && (punt.kind === "niets" || (isNu && d.energy.net == null)) }, v = verdeling(f);
-  const ink = rgb(inkt(lucht(D.alt(t), D.cloud)));
+  const ink = rgb(inkt(lucht(D.alt(t), D.cloud, dark)));
   // De pagina achter de app krijgt de kleur van de lucht (zonder de intro), zodat de statusbalk erbij past.
-  const boven = lucht(D.alt(kies ?? D.nu ?? 12), D.cloud), rand = rgb(boven[0]), schema = inkt(boven)[0] > 128 ? "dark" : "light";
+  const boven = lucht(D.alt(kies ?? D.nu ?? 12), D.cloud, dark), rand = rgb(boven[0]), schema = inkt(boven)[0] > 128 ? "dark" : "light";
   useLayoutEffect(() => {
     const st = document.documentElement.style;
     st.setProperty("--lucht", rand);
@@ -75,7 +77,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   const ex = useMemo(() => expectation(d), [d.history, d.forecast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const root = useRef(), cv = useRef(), mid = useRef(), flow = useRef(), maat = useRef(null), beeld = useRef();
-  beeld.current = { D, t, f };
+  beeld.current = { D, t, f, dark };
 
   // Maten van de vakken op de pagina, zodat de tekening op elk scherm past.
   useLayoutEffect(() => {
@@ -96,7 +98,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
     const L = maat.current, el = cv.current;
     if (!L || !el || !L.W) return;
     const b = beeld.current;
-    tekenDag(scherp(el, L.W, L.H), L, b.D, b.t, b.f, ts);
+    tekenDag(scherp(el, L.W, L.H), L, b.D, b.t, b.f, ts, b.dark);
   }
 
   // Beweging: ~30 beelden per seconde, alleen als het scherm zichtbaar is.
@@ -239,14 +241,14 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
         </div>
         <div className="hz-flow" ref={flow}>
           <div className="hz-kol">
-            <Punt naam="Zon" icoon="zon" kleur={ZON} w={meet(e.zon, kw(f.pv))} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
-            <Punt naam="Van het net" icoon="mast" kleur={NET} w={meet(e.net, kw(vanNet))} uit={vanNet < 0.005} leeg={v.zn >= 0.005} onClick={() => go("inzicht", "prijzen")} />
+            <Punt naam="Zon" icoon="zon" kleur={pal.zon} w={meet(e.zon, kw(f.pv))} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
+            <Punt naam="Van het net" icoon="mast" kleur={pal.net} w={meet(e.net, kw(vanNet))} uit={vanNet < 0.005} leeg={v.zn >= 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
           <div className="hz-lint" />
           <div className="hz-kol">
-            <Punt rechts naam="Huis" icoon="huis" kleur="#fff" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} zon={deel(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={`Auto, ${autoLang}`} icoon="laden" kleur={AUTO} w={autoW} extra={d.car.soc != null && autoW !== soc ? soc : null} zon={deel(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
-            <Punt rechts naam="Terug naar het net" icoon="mast" kleur={NET} w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} leeg={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
+            <Punt rechts naam="Huis" icoon="huis" kleur="currentColor" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} zon={deel(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam={`Auto, ${autoLang}`} icoon="laden" kleur={pal.auto} w={autoW} extra={d.car.soc != null && autoW !== soc ? soc : null} zon={deel(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam="Terug naar het net" icoon="mast" kleur={pal.net} w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} leeg={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>
         <div className="hz-pins"><VasteActies d={d} go={go} ctx={ctx} /></div>

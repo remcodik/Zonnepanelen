@@ -1,18 +1,19 @@
 // De horizon: boven de lijn wat het dak levert, eronder wat huis en auto vragen.
 import { clamp, STAP, N, verdeling } from "./model.js";
 import { P } from "../icons.jsx";
-import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, FONT } from "./kleur.js";
+import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, PALET, FONT } from "./kleur.js";
 
 const ICO = { zon: P.zon, stekker: P.stekker };
 
 // L = maten uit de pagina: { W, H, mid:{y,h}, flow:{x0,x1,l:[y,y],r:[y,y,y]}, pad }
-export function tekenDag(g, L, D, t, f, ts) {
+export function tekenDag(g, L, D, t, f, ts, donker) {
+  const pal = PALET[donker ? "donker" : "licht"];
   const { W, H, mid, pad } = L;
   const as = mid.y + mid.h - 16; // uurlabels
   const hy = Math.round(mid.y + (as - mid.y) * 0.54);
   const boven = hy - mid.y, onder = as - 14 - hy;
   const X = (q) => (q / 24) * W;
-  const alt = D.alt(t), sk = lucht(alt, D.cloud);
+  const alt = D.alt(t), sk = lucht(alt, D.cloud, donker);
   const A = (h) => hy - (h * Math.min(boven, 200)) / 62;
   const K = Math.min(boven / 2.7, onder / 3.6);
   const u = (v) => K * Math.sqrt(Math.max(0, v));
@@ -40,7 +41,7 @@ export function tekenDag(g, L, D, t, f, ts) {
   }
 
   // Grond
-  const gd = clamp((alt + 6) / 14, 0, 1), g1 = mix([10, 13, 32], [31, 45, 58], gd), g2 = mix([6, 8, 22], [15, 24, 34], gd);
+  const gd = clamp((alt + 6) / 14, 0, 1), g1 = mix(pal.nacht[0], pal.dag[0], gd), g2 = mix(pal.nacht[1], pal.dag[1], gd);
   G = g.createLinearGradient(0, hy, 0, H); G.addColorStop(0, rgb(g1)); G.addColorStop(1, rgb(g2));
   g.fillStyle = G; g.fillRect(0, hy, W, H - hy);
 
@@ -70,10 +71,10 @@ export function tekenDag(g, L, D, t, f, ts) {
   for (let i = 0; i * STAP < split; i++) if (D.gat[i]) { if (gaten.at(-1)?.[1] === i) gaten.at(-1)[1] = i + 1; else gaten.push([i, i + 1]); }
   gaten.filter(([a, z]) => (z - a) * STAP >= 0.4).forEach(([a, z]) => {
     const x0 = X(a * STAP), x1 = X(Math.min(split, z * STAP));
-    g.save(); g.beginPath(); g.rect(x0, hy, x1 - x0, 12); g.clip(); g.strokeStyle = "rgba(226,232,250,.3)"; g.lineWidth = 1;
+    g.save(); g.beginPath(); g.rect(x0, hy, x1 - x0, 12); g.clip(); g.strokeStyle = rgb(pal.zacht, 0.3); g.lineWidth = 1;
     for (let q = x0 - 12; q < x1; q += 6) { g.beginPath(); g.moveTo(q, hy + 12); g.lineTo(q + 12, hy); g.stroke(); }
     g.restore();
-    if (x1 - x0 > 30) { g.fillStyle = "rgba(226,232,250,.82)"; g.fillText("geen meting", clamp((x0 + x1) / 2, 40, W - 40), hy + 27); }
+    if (x1 - x0 > 30) { g.fillStyle = rgb(pal.zacht, 0.82); g.fillText("geen meting", clamp((x0 + x1) / 2, 40, W - 40), hy + 27); }
   });
 
   // Licht valt op het dak, stroom zakt het huis in
@@ -90,8 +91,8 @@ export function tekenDag(g, L, D, t, f, ts) {
     }
   }
 
-  g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(0, hy - 0.75, W, 1.5);
-  D.events.forEach((e) => { g.beginPath(); g.arc(clamp(X(e.t), 6, W - 6), hy, 4, 0, 7); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = rgb(g1); g.stroke(); });
+  g.fillStyle = rgb(pal.ink, 0.85); g.fillRect(0, hy - 0.75, W, 1.5);
+  D.events.forEach((e) => { g.beginPath(); g.arc(clamp(X(e.t), 6, W - 6), hy, 4, 0, 7); g.fillStyle = rgb(pal.ink); g.fill(); g.lineWidth = 2; g.strokeStyle = rgb(g1); g.stroke(); });
 
   // Het huis reist mee met de tijd. Ramen: rond nu (±30 min) de echte lampen uit Home Assistant
   // (brandt er één, dan geel); verder op de tijdlijn een gok op tijd van de dag.
@@ -126,7 +127,7 @@ export function tekenDag(g, L, D, t, f, ts) {
     [0.2, 0.8].forEach((p) => { g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.22, 0, 7); g.fillStyle = "#0b1022"; g.fill(); g.stroke();
       g.beginPath(); g.arc(ax + mx + neus * w * p, -h * 0.22, h * 0.09, 0, 7); g.fillStyle = "#8f9bcb"; g.fill(); });
     if (vaag) {
-      g.globalAlpha = 1; g.font = `500 12px ${FONT}`; g.textAlign = "center"; g.fillStyle = "rgba(226,232,250,.9)";
+      g.globalAlpha = 1; g.font = `500 12px ${FONT}`; g.textAlign = "center"; g.fillStyle = rgb(inkt(sk), 0.9);
       g.fillText(vaag, ax + w / 2, -h - 8);
     }
   }
@@ -139,7 +140,7 @@ export function tekenDag(g, L, D, t, f, ts) {
   g.restore();
 
   // Uren, en aan de kant zonder huisje wat boven en onder de lijn staat
-  g.font = `500 12px ${FONT}`; g.fillStyle = "rgba(226,232,250,.82)";
+  g.font = `500 12px ${FONT}`; g.fillStyle = rgb(pal.zacht, 0.82);
   const step = W > 700 ? 3 : 6;
   for (let q = 0; q <= 24; q += step) { g.textAlign = q === 0 ? "left" : q === 24 ? "right" : "center"; g.fillText(String(q).padStart(2, "0"), q === 0 ? pad : q === 24 ? W - pad : X(q), as + 10); }
   const kant = x > W / 2, i0 = kant ? 0 : Math.round(N * 0.84), i1 = kant ? Math.round(N * 0.16) : N;
@@ -150,8 +151,8 @@ export function tekenDag(g, L, D, t, f, ts) {
     g.strokeStyle = g.fillStyle; g.lineWidth = 2.2; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(d)); g.restore();
   };
   g.fillStyle = rgb(inkt(sk), 0.85); teken(ICO.zon, hy - 24 - top((i) => D.pv[i]));
-  g.fillStyle = "rgba(226,232,250,.82)"; teken(ICO.stekker, Math.min(hy + 7 + top((i) => D.hu[i] + D.car[i]), as - 24));
-  g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as - 2); g.stroke();
+  g.fillStyle = rgb(pal.zacht, 0.82); teken(ICO.stekker, Math.min(hy + 7 + top((i) => D.hu[i] + D.car[i]), as - 24));
+  g.strokeStyle = rgb(pal.ink, 0.75); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as - 2); g.stroke();
 
   linten(g, L.flow, f, ts);
 }

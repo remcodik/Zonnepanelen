@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useThuis } from "./useThuis.js";
-import { applyTheme } from "./main.jsx";
+import { useThema } from "./thema.js";
 import Horizon from "./horizon/Horizon.jsx";
 
 const SCHERMEN = ["nu", "lampen", "inzicht", "laden", "huis", "recepten", "acties", "instellingen", "wand"];
@@ -39,7 +39,7 @@ export default function App({ auth }) {
   const [route, setRoute] = useState(parseHash);
   const [ipad, setIpad] = useState(ipadMq.matches);
   const [phoneLand, setPhoneLand] = useState(phoneLandMq.matches);
-  const [dark, setDark] = useState(document.documentElement.classList.contains("dark"));
+  const { dark } = useThema();
 
   useEffect(() => {
     const onHash = () => {
@@ -61,11 +61,6 @@ export default function App({ auth }) {
     sessionStorage.setItem("thuis:intern", "1"); // er is een vorig scherm in de app om naar terug te gaan
     location.hash = sub ? `${screen}/${sub}` : screen;
   };
-  const toggleTheme = () => {
-    localStorage.setItem("thuis:theme", dark ? "light" : "dark");
-    applyTheme();
-    setDark(!dark);
-  };
 
-  return <Horizon d={d} now={now} route={route} go={go} auth={auth} theme={{ dark, toggle: toggleTheme }} ipad={ipad} dwars={phoneLand && !ipad} />;
+  return <Horizon d={d} now={now} route={route} go={go} auth={auth} dark={dark} ipad={ipad} dwars={phoneLand && !ipad} />;
 }
