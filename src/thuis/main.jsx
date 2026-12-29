@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import "./thuis.css";
 import App from "./App.jsx";
 import { pasToe } from "./thema.js";
+import { volgNieuweVersie } from "./nieuweVersie.js";
 import Login, { useAuth } from "./Login.jsx";
 
 pasToe();
+volgNieuweVersie(() => location.hash === "#wand"); // elders kun je iets aan het invullen zijn
 localStorage.removeItem("thuis:ontwerp"); // keuze tussen twee ontwerpen bestaat niet meer
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {

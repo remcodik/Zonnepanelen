@@ -12,9 +12,11 @@ import Wissel, { useWissel, wisselTegels } from "./Wissel.jsx";
 import { useHuisData } from "./huisdata.js";
 import { BEWAARD } from "../werkweek.js";
 import { pasToe } from "../thema.js";
+import { volgNieuweVersie } from "../nieuweVersie.js";
 import ThemaKeuze from "../ThemaKeuze.jsx";
 
 pasToe();
+volgNieuweVersie();
 
 const KEY = "thuis:widget:data";
 function useWidgetData(on) {

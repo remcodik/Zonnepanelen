@@ -226,6 +226,9 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 - `src/thuis/thema.js` + `ThemaKeuze.jsx`: schakelaar Automatisch (volgt het toestel) en, als die uit staat, Licht of Donker. Opslag per toestel in localStorage `thuis:theme` (`light`, `dark` of leeg = automatisch). In de app bij Instellingen > App; bij de widgets achter de ronde knop bovenin, in de lijst en bij Wisselen. Een widget los op het beginscherm heeft van iOS een eigen opslag en dus een eigen keuze.
 - Dag en `Stroom.jsx` hebben twee paletten (`kleur.js`, `PALET` in Stroom.jsx). De zon loopt in beide gelijk op. In licht blijft het scherm 's avonds licht, in donker overdag donker. De kleuren van de grond op Dag staan als `--d-…` in `horizon.css`.
 
+## Nieuwe versie op een scherm dat open blijft
+- `src/thuis/nieuweVersie.js`: de widgets en de wandstand kijken elk kwartier, en als je terugkomt, of er een nieuwe versie live staat, en herladen dan zelf. Niet binnen een minuut na een tik of met een open venster. Andere schermen van de app doen dit niet, want daar kun je iets aan het invullen zijn.
+
 ## Scènes
 - Avond, Film, Helder en Nacht staan in `SCENES` in `api/_lib/thuis-config.js`. De app schakelt de lampen zelf via `light.turn_on`/`turn_off`; er is geen scène of script in HA nodig. "Alles uit" werkt net zo.
 
