@@ -31,7 +31,9 @@ Zet in Vercel (Production) `APP_PASSWORD` (lang, uniek) en deploy opnieuw. Vanaf
 - zijn HA-toestand, bediening, rijtijd en zoeken alleen ingelogd bereikbaar;
 - logt wachtwoord wijzigen iedereen uit. Max 10 foute pogingen per kwartier per IP.
 Zonder `APP_PASSWORD` werkt de app open in demo-modus en staat bediening uit.
-Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals ze waren.
+Ook tarieven, woonplaats, energie-, prijs- en weerdata (`/api/settings`, `/api/enphase`, `/api/forecast`, `/api/rain`, `/api/prices`) en de
+testmelding (`/api/notify-test`) vragen de inlog. Zonder inlog geeft alleen `/api/thuis/zon` cijfers: zonopbrengst voor de iPhone-widget.
+Leest iets anders mee (zoals een rest-sensor in Home Assistant), zet dan `APP_ACCESS_KEY` en stuur die mee als header `x-app-key`.
 
 ## Wat is echt, wat is voorbeeld
 | Onderdeel | Bron | Nu |
