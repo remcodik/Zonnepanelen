@@ -80,12 +80,15 @@ export default function Stroom({ data, h }) {
   const p = l ? (m - min(l.sunrise)) / (min(l.sunset) - min(l.sunrise)) : zon > 20 ? 0.5 : -1;
   const dag = p > 0 && p < 1, hoog = dag ? Math.sin(Math.PI * p) : 0, licht = Math.min(1, hoog / 0.6);
   const zx = 70 + 380 * p, zy = GROND - 8 - 190 * hoog;
-  // Het cijfer van de zon blijft weg van de mast en van de straal: tot de middag rechts boven het dak, daarna rechts naast de zon
-  // en bij een lage middagzon erboven.
+  // De straal: een boog van de zon naar het dak.
+  const sx = (zx + 265) / 2, sy = Math.min(zy, 236) - 16;
+  // Het cijfer van de zon blijft weg van de mast en van de straal: tot de middag boven het dak, vlak rechts van de straal,
+  // daarna rechts naast de zon en bij een lage middagzon erboven.
   const ochtend = zx < 265, onder = !ochtend && zy > 180;
-  const [lx, ly] = ochtend ? [292, 163] : onder ? [Math.min(440, zx), Math.min(zy - 62, 148)] : [zx + 32, zy - 6];
+  const naast = () => Math.max(250, ...Array.from({ length: 41 }, (_, i) => { const t = i / 40, a = (1 - t) ** 2, b = 2 * t * (1 - t), c2 = t * t; return a * zy + b * sy + c2 * 232 < 192 ? a * zx + b * sx + c2 * 265 + 27 : 0; }));
+  const [lx, ly] = ochtend ? [naast(), 163] : onder ? [Math.min(440, zx), Math.min(zy - 62, 148)] : [zx + 32, zy - 6];
   const lucht = dag ? [meng("#2A2F63", "#1E4C82", licht), meng("#B8604F", "#4C86B4", licht)] : ["#0A1030", "#1B2450"];
-  const straal = `M${zx.toFixed(0)} ${zy.toFixed(0)} Q${((zx + 265) / 2).toFixed(0)} ${(Math.min(zy, 236) - 16).toFixed(0)} 265 232`;
+  const straal = `M${zx.toFixed(0)} ${zy.toFixed(0)} Q${sx.toFixed(0)} ${sy.toFixed(0)} 265 232`;
 
   const ramen = huis == null ? 0 : 1 + [250, 500, 1000, 2000, 4000].filter((x) => huis >= x).length;
   const uitZon = huis != null && zon > 20 ? Math.min(1, zon / Math.max(1, huis + laadt)) : 0;
