@@ -1,4 +1,4 @@
-// Losse widgets van de Thuis-app: /thuis/w.html#agenda, #auto, #huis, #zonweek, #doelen, #maand, #aan, #zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle.
+// Losse widgets van de Thuis-app: /thuis/w.html#agenda, #auto, #huis, #zonweek, #doelen, #maand, #aan, #zon, #vertrek, #euro, #morgen, #licht, #week, #werkweek, #afval, #alle, #wissel (iPad).
 // Eén pagina per widget, zodat je hem los op je iPhone-beginscherm zet of als klein venster op de pc opent.
 // Zon, vertrek en afval komen uit /api/thuis/widget (dezelfde bron als de Scriptable-widgets), het huis uit huisdata.js.
 import { StrictMode, useEffect, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import "./widget.css";
 import Login, { useAuth } from "../Login.jsx";
 import { WIDGETS, ALLES, ALLES_GROOT, Widget, VAN_WIDGET } from "./Widgets.jsx";
 import { OP_BEGINSCHERM, NaarSafari, Kopieer } from "./Safari.jsx";
+import Wissel, { useWissel, wisselTegels } from "./Wissel.jsx";
 import { useHuisData } from "./huisdata.js";
 import { BEWAARD } from "../werkweek.js";
 
@@ -81,8 +82,10 @@ function Terug({ lijst, naar = "" }) {
 
 const ALLES_LINK = { id: "alle", title: "Alles op één scherm", sub: "Alle tegels samen, ook handig naast je werk op de pc", emoji: "▦" };
 
+const WISSEL_LINK = { id: "wissel", title: "Widgets laten wisselen", sub: "Eén widget tegelijk, om de paar minuten een andere", emoji: "⇄" };
+
 // Overzicht (#) en uitleg: welke widgets er zijn, hoe je ze los zet, en de Scriptable-link.
-function Index({ data }) {
+function Index({ data, groot }) {
   const [copied, setCopied] = useState(false);
   const copy = () => data?.scriptUrl && navigator.clipboard?.writeText(data.scriptUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); });
   return (
@@ -98,7 +101,7 @@ function Index({ data }) {
       </ol>
       {OP_BEGINSCHERM && <p className="mute">Opent Safari niet? Tik op de widget zelf en kies onderaan Kopieer link.</p>}
       <div className="wg-list">
-        {[ALLES_LINK, ...WIDGETS.filter((w) => !w.ipad)].map((w) => (
+        {[ALLES_LINK, ...(groot ? [WISSEL_LINK] : []), ...WIDGETS.filter((w) => !w.ipad)].map((w) => (
           <div key={w.id} className="wg-link">
             <a href={`#${w.id}`}>
               <span className="wg-link-ico" style={{ color: w.color }}>{w.emoji}</span>
@@ -122,29 +125,33 @@ function Index({ data }) {
 
 function Gate() {
   const { auth, check } = useAuth();
-  const id = useHash(), groot = useGroot();
+  const hash = useHash(), groot = useGroot();
+  const id = hash === "wissel" && !groot ? "alle" : hash; // wisselen is voor de iPad
+  const [wissel, zetWissel] = useWissel();
   const ok = auth && (!auth.required || auth.ok);
   const { data, err } = useWidgetData(Boolean(ok));
   const w = WIDGETS.find((x) => x.id === id);
-  const h = useHuisData(Boolean(ok), id === "alle" ? (groot ? ALLES_GROOT : ALLES.flat()) : w ? [w.id] : []);
+  const h = useHuisData(Boolean(ok), id === "wissel" ? wisselTegels(wissel) : id === "alle" ? (groot ? ALLES_GROOT : ALLES.flat()) : w ? [w.id] : []);
   const lijst = useRef(false); // deze keer via de lijst binnengekomen
-  if (!w && id !== "alle") lijst.current = true;
-  useEffect(() => { setTitle(w ? w.title : id === "alle" ? "Thuis" : "Widgets"); }, [w, id]);
+  if (!w && !["alle", "wissel"].includes(id)) lijst.current = true;
+  useEffect(() => { setTitle(w ? w.title : ["alle", "wissel"].includes(id) ? "Thuis" : "Widgets"); }, [w, id]);
   if (!auth) return <div className="login" />;
   if (auth.required && !auth.ok) return <Login onOk={check} />;
   // Alleen via de lijst: een widget die al los op het beginscherm staat, heeft deze knoppen niet nodig.
   const los = OP_BEGINSCHERM && lijst.current && <div className="wg-los"><NaarSafari id={id} titel={w?.title || ALLES_LINK.title}>Open in Safari</NaarSafari><Kopieer key={id} id={id} /></div>;
+  if (id === "wissel") return <Wissel conf={wissel} zet={zetWissel} data={data} h={h} err={err} />;
   if (id === "alle") {
     return (
       <main className={`wg-grid${groot ? " groot" : ""}`}>
         <Terug lijst={lijst.current} />
+        {groot && <a className="wg-terug ws-start" href="#wissel">Wisselen</a>}
         {groot ? ALLES_GROOT.map((x) => <Widget key={x} id={x} data={data} h={h} err={err} groot />) : ALLES.map((x) => Array.isArray(x) ? <div key={x[0]} className="wg-paar">{x.map((y) => <Widget key={y} id={y} data={data} h={h} err={err} half />)}</div> : <Widget key={x} id={x} data={data} h={h} err={err} />)}
         {los}
       </main>
     );
   }
   if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} h={h} err={err} solo />{los}</main>;
-  return <Index data={data} />;
+  return <Index data={data} groot={groot} />;
 }
 
 createRoot(document.getElementById("root")).render(
