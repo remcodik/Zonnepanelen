@@ -10,6 +10,7 @@ import { haHours, bewaardeUren } from '../meter.js';
 import { epexMonth } from '../epex.js';
 import { monthRange, prevMonth, nlParts } from '../nltime.js';
 import { demoSessions } from './sessions.js';
+import { batterijJaar } from '../batterij.js';
 import { EB, ebFor, tariffFor, evPerHour, shiftSessions, demoHours, monthSums, saldeerJaar } from '../dynamisch.js';
 
 const HOUR = 3600000;
@@ -70,6 +71,9 @@ export default async function dynamisch(req, res) {
     // Een jaar terug begint in de maand vóór de eerste. Is HA even weg, dan tellen de bewaarde uren nog mee.
     const meter = await bewaardeUren([prevMonth(months[0]), ...months]);
     const saldeer = saldeerJaar(until, meter, solar, sessions, sessionSource === 'import');
+    // Van vóór de eerste echte laadbeurt is niets bekend: daar rekent de batterij met voorbeeldbeurten.
+    const eerste = Math.min(...sessions.map((s) => s.start));
+    const beurten = sessionSource === 'import' ? [...sessions, ...demoSessions(now).filter((s) => s.start < eerste)] : sessions;
 
     res.setHeader('Cache-Control', 'private, max-age=900');
     return res.status(200).json({
@@ -77,6 +81,7 @@ export default async function dynamisch(req, res) {
       sessionSource,
       warning,
       saldeer,
+      batterij: batterijJaar(until, meter, solar, beurten),
       months: list.filter((m) => m.hours > 0),
       tariffNow: tariffFor(settings.tariffs, nlParts(now).date),
       tariff2027: tariffFor(settings.tariffs, '2027-01-01'),

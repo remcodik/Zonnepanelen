@@ -48,6 +48,7 @@ Energie-, prijs- en weerdata (`/api/enphase`, `/api/prices`, ...) blijven zoals 
 | Gas per uur, dag, week en maand (Inzicht > Gas) | HA-uurstatistieken van de gasmeter achter de P1 + Open-Meteo | echt zodra HA een gasmeter doorgeeft; anders staat er dat hij ontbreekt |
 | Verbanden (eigen verbruik, laden op zon, kosten) | HA-uurstatistieken + Open-Meteo | per kaart echt zodra er genoeg dagen zijn, tot dan voorbeeld |
 | Vast vs dynamisch (Inzicht > Prijzen) | EPEX per uur + tarieven + verbruik per uur (HA-uurstatistieken HomeWizard) | prijzen/tarieven echt, verbruik voorbeeld tot HA |
+| Thuisbatterij en alternatieven (Inzicht > Prijzen) | `api/_lib/batterij.js`: gemeten uren, anders zon per dag + geschat huis + laadbeurten; richtprijzen in `src/thuis/batterij.js` | schatting tot er 360 dagen gemeten zijn |
 
 ## Home Assistant koppelen
 1. HA draait op de Pi, met Nabu Casa (of Tailscale Funnel) zodat HA van buitenaf bereikbaar is.
