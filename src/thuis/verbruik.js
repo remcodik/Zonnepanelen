@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getJson } from "./api.js";
 import { demoHours } from "../../api/_lib/dynamisch.js";
 import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
-import { gasPrognose } from "../../api/_lib/doelen.js";
+import { gasPrognose, jaardeel } from "../../api/_lib/doelen.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { addDays, nlDate, nlHour } from "./format.js";
 
@@ -158,10 +158,31 @@ export function standen(v, tariffs) {
   const g = gasPrognose(v.gas?.dagen || []);
   const dagen = (n) => `${n} ${n === 1 ? "dag" : "dagen"}`;
   return {
-    huis: { nu: vol.length ? som(vol, (d) => d.huis) / vol.length : null, dec: 1, eenheid: "kWh per dag", wacht: "Er is nog geen hele dag gemeten", hoe: vol.length === 1 ? "laatste hele dag" : `gemiddeld over ${vol.length} hele dagen`, jaar: stroom && 365 * stroom },
+    huis: { nu: vol.length ? som(vol, (d) => d.huis) / vol.length : null, dec: 1, eenheid: "kWh per dag", wacht: "Er is nog geen hele dag gemeten", hoe: vol.length === 1 ? "laatste hele dag" : `over ${vol.length} hele dagen`, jaar: stroom && 365 * stroom },
     sluip: { nu: sluipNu(v.dagen), dec: 0, eenheid: "W", wacht: "Er is nog geen nacht gemeten", hoe: "normale nacht", jaar: stroom && 8.76 * stroom },
     gas: { nu: g.jaar ?? null, dec: 0, eenheid: "m³ per jaar", circa: true, wacht: `Nog ${dagen(g.nodig)} meten`, hoe: `verwacht, uit ${dagen(g.n)}`, jaar: gasPrijs },
   };
+}
+
+// Het verloop per doel: per dag de meting (dag) en het cijfer dat toen bovenaan stond (lijn). Het laatste punt is dus het
+// cijfer van nu. Gas per dag is omgerekend naar een heel jaar; dat zegt alleen iets op dagen dat er gestookt wordt.
+export function verloop(v, n = 60) {
+  const reeks = (l, dag, lijn) => l.map((d, i) => (i < l.length - n ? null : { date: d.date, dag: dag(d), lijn: lijn(l.slice(0, i + 1)) })).filter(Boolean);
+  const vol = v.dagen.filter((d) => d.vol), nacht = v.dagen.filter((d) => d.sluip != null), gas = (v.gas?.dagen || []).filter((d) => d.vol && d.temp != null);
+  return {
+    huis: reeks(vol, (d) => d.huis, (l) => { const w = l.slice(-7); return som(w, (d) => d.huis) / w.length; }),
+    sluip: reeks(nacht, (d) => d.sluip, sluipNu),
+    gas: reeks(gas, (d) => (d.temp < 15 ? d.m3 / jaardeel(d.date, d.temp) : null), (l) => gasPrognose(l).jaar ?? null),
+  };
+}
+
+// Een doel of gemiddelde (per dag) voor een staaf: alleen de gemeten tijd telt, anders lijkt een halve week altijd zuinig.
+// Een losse dag krijgt het hele dagbedrag, ook als hij nog loopt.
+export const perVak = (x, soort, dag) => (dag == null ? null : soort === "dag" ? dag : dag * som(x.list, (d) => Math.min(24, d.uren) / 24) || null);
+// Voor gas hangt het dagbedrag aan het weer. Dagen zonder temperatuur tellen als het gemiddelde van de rest van het vak.
+export function gasPerVak(x, soort, jaar) {
+  const l = x.list.filter((d) => d.temp != null), tijd = (d) => (soort === "dag" ? 1 : Math.min(24, d.uren) / 24), t = som(l, tijd);
+  return jaar == null || !t ? null : (jaar * som(l, (d) => jaardeel(d.date, d.temp) * tijd(d)) * som(x.list, tijd)) / t;
 }
 
 // ---- Wat deze maand ongeveer kost (widgets) ----

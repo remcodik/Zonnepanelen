@@ -305,6 +305,15 @@
 .va-staven i.vast{background:var(--vast);opacity:.6}
 .va-staven button>span{position:relative}
 .va-staven s{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;border-radius:1px;background:var(--ink);opacity:.75}
+.va-staven s.doel,.va-staven s.gem{left:-3px;right:-3px;z-index:2;opacity:1;border-radius:0;pointer-events:none}
+.va-staven.dicht s.doel,.va-staven.dicht s.gem{left:-1px;right:-1px}
+.va-staven s.gem{height:0;margin-bottom:-1.5px;background:none;border-top:3px dotted var(--ink)}
+.va-lijnen{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin-top:-4px}
+.va-lijnen b{color:var(--ink);font-weight:600}
+.va-lijnen s{display:inline-block;width:20px;height:2px;margin-right:6px;vertical-align:middle;background:var(--ink)}
+.va-lijnen s.gem{height:0;background:none;border-top:3px dotted var(--ink)}
+.va-tegen{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}
+.va-tegen b{color:var(--ink);font-weight:600}
 .va-staven button[aria-pressed=true] i{opacity:1}
 .va-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
 .va-staven i.loopt{background:repeating-linear-gradient(135deg,var(--grid) 0 4px,transparent 4px 7px);box-shadow:inset 0 0 0 1px var(--grid)}
@@ -355,6 +364,18 @@
 .dl-baan i{display:block;height:100%;border-radius:5px;background:var(--sunf)}
 .dl-baan i.ok{background:var(--good)}
 .dl-baan s{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+.vl{display:flex;flex-direction:column;gap:2px}
+.vl svg{display:block;width:100%;touch-action:pan-y;cursor:pointer}
+.vl .stip{fill:var(--grid);opacity:.45}
+.vl .lijn{fill:none;stroke:var(--grid);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.vl .punt{fill:var(--grid);stroke:var(--card);stroke-width:2}
+.vl .doel{stroke:var(--ink);stroke-width:2}
+.vl .gem{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:.1 5.5;stroke-linecap:round}
+.vl .kies{stroke:var(--mute);stroke-width:1}
+.vl text{font-size:12.5px;fill:var(--mute)}
+.vl text.nm{fill:var(--ink)}
+.vl p{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);min-height:20px}
+.vl p b{color:var(--ink);font-weight:600}
 .dl-sub{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute)}
 .dl-klaar{color:var(--good);font-weight:600}
 .dl-wijzig{align-self:flex-start;min-height:44px}
@@ -362,6 +383,8 @@
 .dl-form label{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:12px;align-items:center;font-size:16px;font-weight:600}
 .dl-form label small{display:block;font-size:14px;font-weight:500;color:var(--mute)}
 .dl-form .set-in{text-align:right}
+.dl-form label.breed{grid-template-columns:minmax(0,1fr) 168px}
+.dl-form select.set-in{text-align:left;min-height:44px;font-size:16px}
 .dl-fout{color:var(--bad);font-size:15px}
 .dl-kn{display:flex;justify-content:flex-end;gap:10px}
 .dl-kn .pill{min-height:44px}
