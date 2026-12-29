@@ -12,6 +12,7 @@ import { nlTs } from '../nltime.js';
 import { WEEK_KEY } from './week.js';
 import { getAfval, summarize as afvalSummary } from '../afval.js';
 import { tariffFor, calibrate } from '../../../src/calc.js';
+import { weerOp, regenStraks, minMax } from '../../../src/thuis/weer.js';
 
 const origin = (req) => `https://${req.headers?.['x-forwarded-host'] || req.headers?.host || 'zonnepanelen-liard.vercel.app'}`;
 const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
@@ -154,6 +155,7 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
       wake: fromMin(toMin(p.depart) - week.wake), depart: p.depart, arrive: p.arrive, travel_min: p.travel, google: Boolean(t?.min), dest: dest?.name || null,
       rain_mm: hrs.length ? r1(Math.max(...hrs.map((h) => h.mm ?? 0))) : null,
       rain_pct: hrs.length ? Math.max(...hrs.map((h) => h.pp ?? 0)) : null,
+      weer: weerOp(fc, date, toMin(p.depart) / 60), // temperatuur en weersoort bij vertrek
     };
     break;
   }
@@ -184,7 +186,12 @@ export async function buildWidgets(now = Date.now(), { solarOnly = false } = {})
     afval = { none: true, reason: 'Afvalkalender niet bereikbaar' };
   }
 
-  return { at: now, at_hm: nlHourMin(now), place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, thuiswekker, werkweek, afval };
+  // Het weer nu bij huis
+  const nuUur = toMin(nlHourMin(now)) / 60;
+  const nuWeer = weerOp(fc, today, nuUur);
+  const weer = nuWeer && { ...nuWeer, ...minMax(fc, today), regen: regenStraks(fc, today, nuUur) };
+
+  return { at: now, at_hm: nlHourMin(now), weer, place: place?.name || null, zon, euro, week7, morgen, licht, vertrek, thuiswekker, werkweek, afval };
 }
 
 export default async function widget(req, res) {

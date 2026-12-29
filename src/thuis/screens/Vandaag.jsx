@@ -1,6 +1,8 @@
 // Sobere "Vandaag"-kaart: regen (echt, Buienradar), afval, agenda + reistijd.
-import { nf } from "../format.js";
+import { nf, nlDate, nlHour } from "../format.js";
 import { rainSummary } from "../rain.js";
+import { weerOp, metRadar, minMax, WOORD } from "../weer.js";
+import WeerIco from "../WeerIco.jsx";
 import { opDag, wanneer } from "../agenda.js";
 
 function leaveAt(start, min) {
@@ -30,10 +32,12 @@ function Row({ k, v, demo, children }) {
 export default function Vandaag({ d, go }) {
   const r = rainSummary(d.rain);
   const { agenda, reistijd, afval } = d.daily;
+  const nu = Date.now(), t = nlHour(nu) + new Date(nu).getMinutes() / 60, w = metRadar(weerOp(d.forecast, nlDate(nu), t), r), mm = minMax(d.forecast, nlDate(nu)), mo = minMax(d.forecast, nlDate(nu + 864e5));
   const lijst = d.agenda?.items ? opDag(d.agenda.items, Date.now(), 4) : null;
   const leave = leaveAt(agenda.start, reistijd.min);
   return (
     <div className="card" style={{ padding: "6px 20px" }}>
+      {w && <Row k="Weer" v={<><WeerIco soort={w.soort} /> {w.temp}°, {WOORD[w.soort]}<span className="mute">{mm && `, vandaag ${mm.min} tot ${mm.max}°`}{mo && `, morgen ${mo.min} tot ${mo.max}°`}</span></>} />}
       <Row k="Regen" v={r ? r.text : d.rain?.place === null ? "Woonplaats invullen" : "–"}>
         {r && (
           <span style={{ display: "flex", gap: 1, alignItems: "flex-end", height: 18, width: 72 }} aria-hidden="true">
