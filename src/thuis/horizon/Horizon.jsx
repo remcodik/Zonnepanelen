@@ -16,6 +16,7 @@ import Taken from "../screens/Taken.jsx";
 import { Indelen, KnopRij } from "../screens/Acties.jsx";
 import Inzicht from "../screens/Inzicht.jsx";
 import Laden, { LaadOpbrengst, Week } from "../screens/Laden.jsx";
+import Bereik from "../screens/Bereik.jsx";
 import Sessies from "../screens/Sessies.jsx";
 import Huis from "../screens/Huis.jsx";
 import Boodschappen from "../screens/Boodschappen.jsx";
@@ -174,7 +175,7 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
           {scherm === "nu" && (route.sub === "agenda" ? <><Taken d={d} go={go} /><Agenda d={d} now={now} /></> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
           {scherm === "acties" && <Indelen key={route.sub} d={d} ctx={ctx} go={go} scherm={route.sub.split("-")[1]} />}
           {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
-          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : deel === "opbrengst" ? <LaadOpbrengst d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ctx={ctx} /></>)}
+          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : deel === "opbrengst" ? <LaadOpbrengst d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ctx={ctx} /><Bereik d={d} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
           {beurt && <Beurten d={d} />}
           {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" alles />}
