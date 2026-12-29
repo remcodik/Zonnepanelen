@@ -11,9 +11,10 @@ import { OP_BEGINSCHERM, NaarSafari, Kopieer } from "./Safari.jsx";
 import Wissel, { useWissel, wisselTegels } from "./Wissel.jsx";
 import { useHuisData } from "./huisdata.js";
 import { BEWAARD } from "../werkweek.js";
+import { pasToe } from "../thema.js";
+import ThemaKeuze from "../ThemaKeuze.jsx";
 
-const pref = localStorage.getItem("thuis:theme");
-document.documentElement.classList.toggle("dark", pref ? pref === "dark" : true);
+pasToe();
 
 const KEY = "thuis:widget:data";
 function useWidgetData(on) {
@@ -80,6 +81,27 @@ function Terug({ lijst, naar = "" }) {
   );
 }
 
+// Licht of donker kiezen. Zelf een knop, want een widget los op het beginscherm deelt zijn opslag niet met de app.
+function Weergave() {
+  const [open, setOpen] = useState(false), ref = useRef();
+  useEffect(() => { if (open) ref.current.showModal(); }, [open]);
+  return (
+    <>
+      <button className="wg-terug wg-thema" onClick={() => setOpen(true)} aria-label="Licht of donker">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></svg>
+      </button>
+      {open && (
+        <dialog ref={ref} className="wg-venster" aria-label="Licht of donker" onClose={() => setOpen(false)} onClick={(e) => e.target === ref.current && ref.current.close()}>
+          <div className="wg-vin">
+            <header><b>Licht of donker</b><button className="pill on" onClick={() => ref.current.close()}>Klaar</button></header>
+            <ThemaKeuze />
+          </div>
+        </dialog>
+      )}
+    </>
+  );
+}
+
 const ALLES_LINK = { id: "alle", title: "Alles op één scherm", sub: "Alle tegels samen, ook handig naast je werk op de pc", emoji: "▦" };
 
 const WISSEL_LINK = { id: "wissel", title: "Widgets laten wisselen", sub: "Eén widget tegelijk, om de paar minuten een andere", emoji: "⇄" };
@@ -111,6 +133,8 @@ function Index({ data, groot }) {
           </div>
         ))}
       </div>
+      <h2>Licht of donker</h2>
+      <ThemaKeuze />
       <h2>Echte iPhone-widgets</h2>
       <p className="mute">Met de gratis app Scriptable staan de cijfers als echte widget op je beginscherm of vergrendelscherm. Stap 1: kopieer je eigen link. Die bevat een geheime sleutel, dus niet delen of in een chat plakken.</p>
       <button className="pill" onClick={copy} disabled={!data?.scriptUrl}>{copied ? "Gekopieerd" : data?.scriptUrl ? "Kopieer widget-link" : "Link volgt na inloggen"}</button>
@@ -144,13 +168,14 @@ function Gate() {
     return (
       <main className={`wg-grid${groot ? " groot" : ""}`}>
         <Terug lijst={lijst.current} />
+        <Weergave />
         {groot && <a className="wg-terug ws-start" href="#wissel">Wisselen</a>}
         <Tegels lijst={groot ? ALLES_GROOT : ALLES} data={data} h={h} err={err} groot={groot} />
         {los}
       </main>
     );
   }
-  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Widget id={w.id} data={data} h={h} err={err} solo />{los}</main>;
+  if (w) return <main className="wg-solo"><Terug lijst={lijst.current} /><Weergave /><Widget id={w.id} data={data} h={h} err={err} solo />{los}</main>;
   return <Index data={data} groot={groot} />;
 }
 

@@ -83,7 +83,7 @@ function AllesVanNu({ d, ctx, go }) {
   );
 }
 
-export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars }) {
+export default function Horizon({ d, now, route, go, auth, dark, ipad, dwars }) {
   const ctx = usePlanCtx(d);
   const wand = route.screen === "wand";
   const scherm = wand ? "nu" : route.screen;
@@ -170,19 +170,19 @@ export default function Horizon({ d, now, route, go, auth, theme, ipad, dwars })
         )}
         {deel && <Delen d={d} van={scherm === "laden" ? "laden" : "huis"} deel={deel} go={go} />}
         {scherm === "inzicht" && route.sub === "zon" && zonFout && <div className="banner err">{zonFout}</div>}
-        {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={theme.dark} />}
+        {scherm === "inzicht" && route.sub === "zon" && <Vergelijk s={solar(d)} dark={dark} />}
         <div className={kolommen ? "stack cols" : "stack"}>
           {scherm === "nu" && (route.sub === "agenda" ? <><Taken d={d} go={go} /><Agenda d={d} now={now} /></> : <AllesVanNu d={d} ctx={ctx} go={go} />)}
           {scherm === "acties" && <Indelen key={route.sub} d={d} ctx={ctx} go={go} scherm={route.sub.split("-")[1]} />}
-          {scherm === "lampen" && <Licht d={d} dark={theme.dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
-          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : deel === "opbrengst" ? <LaadOpbrengst d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={theme.dark} /><Laden d={d} ctx={ctx} /><Bereik d={d} ctx={ctx} /></>)}
+          {scherm === "lampen" && <Licht d={d} dark={dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
+          {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : deel === "opbrengst" ? <LaadOpbrengst d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={dark} /><Laden d={d} ctx={ctx} /><Bereik d={d} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
           {beurt && <Beurten d={d} />}
           {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" alles />}
           {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
           {deel === "boodschappen" && <Boodschappen d={d} go={go} />}
           {scherm === "huis" && deel && deel !== "boodschappen" && <Huis key={route.sub} d={d} ctx={ctx} auth={auth} go={go} sub={route.sub} deel={deel} />}
-          {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} theme={theme} />}
+          {scherm === "instellingen" && <Instellingen d={d} go={go} ctx={ctx} sub={route.sub} auth={auth} />}
         </div>
       </main>
       {tabs}

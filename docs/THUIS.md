@@ -222,6 +222,10 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
   Hele maanden komen in Redis (`meter:YYYY-MM`), EPEX ook (`epex:YYYY-MM`). Zonder HA: huisprofiel (~3.100 kWh/jr) + echte
   Enphase-dagopbrengst + laadsessies.
 
+## Licht of donker
+- `src/thuis/thema.js` + `ThemaKeuze.jsx`: schakelaar Automatisch (volgt het toestel) en, als die uit staat, Licht of Donker. Opslag per toestel in localStorage `thuis:theme` (`light`, `dark` of leeg = automatisch). In de app bij Instellingen > App; bij de widgets achter de ronde knop bovenin, in de lijst en bij Wisselen. Een widget los op het beginscherm heeft van iOS een eigen opslag en dus een eigen keuze.
+- Dag en `Stroom.jsx` hebben twee paletten (`kleur.js`, `PALET` in Stroom.jsx). De zon loopt in beide gelijk op. In licht blijft het scherm 's avonds licht, in donker overdag donker. De kleuren van de grond op Dag staan als `--d-…` in `horizon.css`.
+
 ## Scènes
 - Avond, Film, Helder en Nacht staan in `SCENES` in `api/_lib/thuis-config.js`. De app schakelt de lampen zelf via `light.turn_on`/`turn_off`; er is geen scène of script in HA nodig. "Alles uit" werkt net zo.
 

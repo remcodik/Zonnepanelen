@@ -2,6 +2,7 @@
 // tik = Dag in de Thuis-app om te bedienen. Na 90 s zonder tik gaat de app vanzelf hierheen terug (Horizon.jsx).
 // De keuze staat op het toestel zelf: elke iPad kan iets anders tonen.
 import { useEffect, useRef, useState } from "react";
+import ThemaKeuze from "../ThemaKeuze.jsx";
 import { WIDGETS, ALLES_GROOT, Tegels, Widget, VAN_WIDGET } from "./Widgets.jsx";
 
 const KEY = "thuis:wissel", MIN = 60000;
@@ -127,6 +128,8 @@ function Instellen({ conf, zet, onClose }) {
         <div className="ws-keuze">
           {KEUZE.map((w) => { const aan = conf.ids.includes(w.id); return <label key={w.id}><input type="checkbox" checked={aan} disabled={aan && conf.ids.length === 1} onChange={() => kies(w.id)} />{w.title}</label>; })}
         </div>
+        <p className="note">Licht of donker</p>
+        <ThemaKeuze />
         <p className="note">Veeg voor de vorige of volgende. Tik op het beeld om je huis te bedienen; na 90 seconden zonder tik begint het wisselen weer. Gaat het scherm uit? Zet op de iPad Automatisch slot op Nooit.</p>
       </div>
     </dialog>

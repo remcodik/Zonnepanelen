@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { postJson } from "../api.js";
 import { nlDate, euro, dayLabel } from "../format.js";
 import { tariffFor } from "../../calc.js";
+import ThemaKeuze from "../ThemaKeuze.jsx";
 import { logout } from "../Login.jsx";
 import WorkWeek from "./WorkWeek.jsx";
 import Wekker from "./Wekker.jsx";
@@ -351,7 +352,7 @@ const bronSub = (d) => {
   return bad ? `${bad} ${bad === 1 ? "bron heeft" : "bronnen hebben"} een probleem` : "Laatst bijgewerkt per bron, storingen, energiebalans";
 };
 
-function Menu({ d, go, auth, theme }) {
+function Menu({ d, go, auth }) {
   const s = d.settings || {};
   const week = useWerkweek();
   const cur = s.current;
@@ -391,7 +392,7 @@ function Menu({ d, go, auth, theme }) {
 
       <span className="set-sec">App</span>
       <div className="card set-group">
-        <Item icon={theme?.dark ? "☀" : "☾"} bg="var(--chip)" title={theme?.dark ? "Licht thema" : "Donker thema"} onClick={theme?.toggle} sub="Wissel tussen licht en donker" />
+        <ThemaKeuze />
         <Item icon="↻" bg="var(--chip)" title={d.loading ? "Verversen…" : "Alles verversen"} onClick={d.reload} sub="Haalt alle cijfers opnieuw op" />
         <Item icon="▭" bg="var(--chip)" title="Wandstand" onClick={() => go("wand")} sub="iPad aan de muur: keert vanzelf terug naar Dag" />
         <Item icon="▦" bg="var(--sunf)" title="Widgets" onClick={() => { location.href = "/thuis/w.html"; }} sub="Bekijken, of via Safari los op je beginscherm zetten" />
@@ -410,7 +411,7 @@ function Menu({ d, go, auth, theme }) {
   );
 }
 
-export default function Instellingen({ d, go, ctx, sub, auth, theme }) {
+export default function Instellingen({ d, go, ctx, sub, auth }) {
   if (sub === "tarieven") return <Tarieven d={d} go={go} />;
   if (sub === "adres") return <Adres d={d} go={go} />;
   if (sub === "werk") return <Werk d={d} go={go} />;
@@ -419,5 +420,5 @@ export default function Instellingen({ d, go, ctx, sub, auth, theme }) {
   if (sub === "koppelen") return <Koppelen d={d} go={go} />;
   if (sub === "bronnen") return <><Back go={go} /><Bronnen d={d} /></>;
   if (sub === "herinneringen") return <><Back go={go} /><HerinneringenUitleg d={d} /></>;
-  return <Menu d={d} go={go} auth={auth} theme={theme} />;
+  return <Menu d={d} go={go} auth={auth} />;
 }

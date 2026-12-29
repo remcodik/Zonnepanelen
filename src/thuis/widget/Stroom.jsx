@@ -4,12 +4,21 @@
 // Meer vermogen = dikkere lijn en snellere lichtjes. Bij "minder beweging" staat alles stil.
 import { useEffect, useRef } from "react";
 import { nf, nlDate, nlHour, power, time } from "../format.js";
+import { useThema } from "../thema.js";
 import { laadStatus } from "../laadstatus.js";
 import WeerIco from "../WeerIco.jsx";
 import { weerVers, WOORD } from "../weer.js";
 
 const B = 520, H = 480, GROND = 326; // maten van de tekening
-const KLEUR = { zon: "#FFC247", net: "#86CFE6", terug: "#5FE0A0", auto: "#F2718B" };
+// lucht, heuvel en ver: [avond of nacht, zon laag, zon hoog]
+const PALET = {
+  donker: { zon: "#FFC247", net: "#86CFE6", terug: "#5FE0A0", auto: "#F2718B", ink: "#fff", zacht: "#C3CEE6", grond: ["#16243F", "#0A1124"], draad: "#0A1026", maan: "#E9EDFA",
+    boven: ["#0A1030", "#2A2F63", "#1E4C82"], onder: ["#1B2450", "#B8604F", "#4C86B4"], ver: ["#141C40", "#3B3A5E", "#2C5A7E"], heuvel: ["#101735", "#2A2D4E", "#234A66"],
+    muur: "#1B2750", dak: "#0C1430", paneel: "#24346A", rand: "#3A4C8A", paneelZon: "#5B4B2A", raam: "#FFD27A", uit: "#0E1738", staaf: "#5E9BFF" },
+  licht: { zon: "#E08A00", net: "#1F7391", terug: "#0F7147", auto: "#C23A5C", ink: "#0F1430", zacht: "#4F5672", grond: ["#EFF1EC", "#FFFFFF"], draad: "#4A5678", maan: "#FFFFFF",
+    boven: ["#B9C4E3", "#C9CCE8", "#8FC4E8"], onder: ["#E3E1F0", "#FBD3B4", "#DDEFF6"], ver: ["#B3BEDC", "#C9C3D8", "#B4D3DC"], heuvel: ["#A3B0D0", "#B5B4CC", "#9CC4C0"],
+    muur: "#FBF6EA", dak: "#3B4A78", paneel: "#24346A", rand: "#8FA0D6", paneelZon: "#8A6A1F", raam: "#FFC23F", uit: "#C5CEE2", staaf: "#3B78E0" },
+};
 const PAD = {
   net: "M84 232 Q150 292 206 266",
   terug: "M206 266 Q150 292 84 232",
@@ -46,17 +55,18 @@ function Lijn({ d, w, kleur }) {
   return <g fill="none" stroke={kleur} strokeLinecap="round"><path d={d} strokeWidth={dik(w) + 7} opacity=".16" /><path d={d} strokeWidth={dik(w)} opacity=".6" /></g>;
 }
 
-function Tekst({ x, naam, waarde, extra, kleur, anker = "middle" }) {
+function Tekst({ x, naam, waarde, extra, kleur, pal, anker = "middle" }) {
   return (
     <g textAnchor={anker}>
-      <text x={x} y={GROND + 28} fontSize="13" fill="#C3CEE6">{naam}</text>
-      <text x={x} y={GROND + 52} fontSize="23" fontWeight="600" fill={kleur || "#fff"}>{waarde}{extra && <tspan fontSize="13" fontWeight="500" fill="#C3CEE6" dx="6">{extra}</tspan>}</text>
+      <text x={x} y={GROND + 28} fontSize="13" fill={pal.zacht}>{naam}</text>
+      <text x={x} y={GROND + 52} fontSize="23" fontWeight="600" fill={kleur || pal.ink}>{waarde}{extra && <tspan fontSize="13" fontWeight="500" fill={pal.zacht} dx="6">{extra}</tspan>}</text>
     </g>
   );
 }
 
 export default function Stroom({ data, h }) {
   const doos = useRef(), laag = useRef();
+  const pal = PALET[useThema().dark ? "donker" : "licht"];
   // De bewegende laag heeft dezelfde maten als de tekening en schaalt net zo mee (alles in beeld, onderkant vast; lucht en grond lopen buiten de tekening door).
   useEffect(() => {
     const maat = () => {
@@ -87,7 +97,8 @@ export default function Stroom({ data, h }) {
   const ochtend = zx < 265, onder = !ochtend && zy > 180;
   const naast = () => Math.max(250, ...Array.from({ length: 41 }, (_, i) => { const t = i / 40, a = (1 - t) ** 2, b = 2 * t * (1 - t), c2 = t * t; return a * zy + b * sy + c2 * 232 < 192 ? a * zx + b * sx + c2 * 265 + 27 : 0; }));
   const [lx, ly] = ochtend ? [naast(), 163] : onder ? [Math.min(440, zx), Math.min(zy - 62, 148)] : [zx + 32, zy - 6];
-  const lucht = dag ? [meng("#2A2F63", "#1E4C82", licht), meng("#B8604F", "#4C86B4", licht)] : ["#0A1030", "#1B2450"];
+  const tint = ([nacht, laagte, top]) => (dag ? meng(laagte, top, licht) : nacht);
+  const lucht = [tint(pal.boven), tint(pal.onder)];
   const straal = `M${zx.toFixed(0)} ${zy.toFixed(0)} Q${sx.toFixed(0)} ${sy.toFixed(0)} 265 232`;
 
   const ramen = huis == null ? 0 : 1 + [250, 500, 1000, 2000, 4000].filter((x) => huis >= x).length;
@@ -106,62 +117,62 @@ export default function Stroom({ data, h }) {
       <svg viewBox={`0 0 ${B} ${H}`} preserveAspectRatio="xMidYMax meet" aria-hidden="true">
         <defs>
           <linearGradient id="st-lucht" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={lucht[0]} /><stop offset="1" stopColor={lucht[1]} /></linearGradient>
-          <linearGradient id="st-grond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#16243F" /><stop offset="1" stopColor="#0A1124" /></linearGradient>
+          <linearGradient id="st-grond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={pal.grond[0]} /><stop offset="1" stopColor={pal.grond[1]} /></linearGradient>
         </defs>
         <rect x="-300" y="-400" width={B + 600} height={GROND + 400} fill="url(#st-lucht)" />
-        {!dag && <g fill="#fff">{STERREN.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 1 : 1.6} opacity={i % 2 ? 0.45 : 0.8} />)}<path d="M428 78a26 26 0 1 0 24 36 21 21 0 0 1-24-36z" fill="#E9EDFA" /></g>}
+        {!dag && <g fill="#fff">{STERREN.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 1 : 1.6} opacity={i % 2 ? 0.45 : 0.8} />)}<path d="M428 78a26 26 0 1 0 24 36 21 21 0 0 1-24-36z" fill={pal.maan} /></g>}
         {dag && <circle cx={zx} cy={zy} r="21" fill={meng("#FFA25C", "#FFD977", licht)} />}
-        <path d={`M-300 ${GROND} V300 Q-60 262 90 292 T340 284 T600 280 T830 300 V${GROND}z`} fill={dag ? meng("#3B3A5E", "#2C5A7E", licht) : "#141C40"} />
-        <path d={`M-300 ${GROND} V314 Q40 296 200 312 T520 306 T830 314 V${GROND}z`} fill={dag ? meng("#2A2D4E", "#234A66", licht) : "#101735"} />
+        <path d={`M-300 ${GROND} V300 Q-60 262 90 292 T340 284 T600 280 T830 300 V${GROND}z`} fill={tint(pal.ver)} />
+        <path d={`M-300 ${GROND} V314 Q40 296 200 312 T520 306 T830 314 V${GROND}z`} fill={tint(pal.heuvel)} />
         {/* molen in de verte; de wieken zitten in de bewegende laag */}
-        <path d="M349 312l4-34h10l4 34zM352 278q6-9 12 0z" fill="#0C1430" />
+        <path d="M349 312l4-34h10l4 34zM352 278q6-9 12 0z" fill={pal.draad} />
         <rect x="-300" y={GROND} width={B + 600} height="300" fill="url(#st-grond)" />
 
-        {live && zon > 20 && <Lijn d={straal} w={zon} kleur={KLEUR.zon} />}
+        {live && zon > 20 && <Lijn d={straal} w={zon} kleur={pal.zon} />}
         {/* mast */}
-        <g fill="none" stroke="#0A1026" strokeWidth="3" strokeLinejoin="round"><path d="M50 326 70 206 90 326M54 300 84 282M57 282 80 262M62 254 76 244M54 300 56 282M46 232h48M54 218h32M70 206v-6" /></g>
-        <path d="M46 232Q-10 268-300 250" fill="none" stroke="#0A1026" strokeWidth="1.5" />
-        <path d={PAD.net} fill="none" stroke="#0A1026" strokeWidth="1.5" />
-        {live && haalt > 0 && <Lijn d={PAD.net} w={haalt} kleur={KLEUR.net} />}
-        {live && levert > 0 && <Lijn d={PAD.terug} w={levert} kleur={KLEUR.terug} />}
+        <g fill="none" stroke={pal.draad} strokeWidth="3" strokeLinejoin="round"><path d="M50 326 70 206 90 326M54 300 84 282M57 282 80 262M62 254 76 244M54 300 56 282M46 232h48M54 218h32M70 206v-6" /></g>
+        <path d="M46 232Q-10 268-300 250" fill="none" stroke={pal.draad} strokeWidth="1.5" />
+        <path d={PAD.net} fill="none" stroke={pal.draad} strokeWidth="1.5" />
+        {live && haalt > 0 && <Lijn d={PAD.net} w={haalt} kleur={pal.net} />}
+        {live && levert > 0 && <Lijn d={PAD.terug} w={levert} kleur={pal.terug} />}
 
         {/* huis: hoe meer het vraagt, hoe meer ramen branden */}
-        <path d="M212 258h106v68H212z" fill="#1B2750" />
-        <path d="M196 262 226 206h78l30 56z" fill="#0C1430" />
-        <g fill={live && zon > 20 ? "#5B4B2A" : "#24346A"} stroke={live && zon > 20 ? KLEUR.zon : "#3A4C8A"} strokeWidth="1">
+        <path d="M212 258h106v68H212z" fill={pal.muur} />
+        <path d="M196 262 226 206h78l30 56z" fill={pal.dak} />
+        <g fill={live && zon > 20 ? pal.paneelZon : pal.paneel} stroke={live && zon > 20 ? pal.zon : pal.rand} strokeWidth="1">
           {[0, 1, 2, 3].flatMap((i) => [0, 1].map((r) => { const y = 214 + r * 21, x = (a, yy) => 265 + (a - 2) * 17 * (1 + (yy - 206) * 0.0075); return <path key={`${i}${r}`} d={`M${x(i, y) + 1} ${y}H${x(i + 1, y) - 1}L${x(i + 1, y + 18) - 1} ${y + 18}H${x(i, y + 18) + 1}z`} />; }))}
         </g>
-        {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={222 + (i % 3) * 32} y={270 + (i > 2 ? 28 : 0)} width="22" height="19" rx="2" fill={[4, 0, 2, 5, 1, 3][i] < ramen ? "#FFD27A" : "#0E1738"} />)}
+        {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={222 + (i % 3) * 32} y={270 + (i > 2 ? 28 : 0)} width="22" height="19" rx="2" fill={[4, 0, 2, 5, 1, 3][i] < ramen ? pal.raam : pal.uit} />)}
 
         {/* auto */}
         <g opacity={!c || c.home === false ? 0.35 : 1}>
-          {laadt > 0 && live && <Lijn d={PAD.auto} w={laadt} kleur={KLEUR.auto} />}
+          {laadt > 0 && live && <Lijn d={PAD.auto} w={laadt} kleur={pal.auto} />}
           <path d="M392 318v-13q0-7 8-8l12-2 14-15q3-3 8-3h34q6 0 9 4l10 15q5 2 5 8v14z" fill="#3FBF74" />
           <path d="M419 294l11-12h14v12zM449 282h17q4 0 6 3l6 9h-29z" fill="#0E1738" />
           <g fill="#0A1026" stroke="#93A0C2" strokeWidth="2.5"><circle cx="413" cy="318" r="8.5" /><circle cx="473" cy="318" r="8.5" /></g>
         </g>
 
         <g fontFamily="Geist, system-ui, sans-serif">
-          {live && zon > 20 && <g textAnchor={onder ? "middle" : "start"}><text x={lx} y={ly} fontSize="13" fill="#fff">Zon</text><text x={lx} y={ly + 23} fontSize="23" fontWeight="600" fill="#fff">{pw(zon)}</text></g>}
+          {live && zon > 20 && <g textAnchor={onder ? "middle" : "start"}><text x={lx} y={ly} fontSize="13" fill={pal.ink}>Zon</text><text x={lx} y={ly + 23} fontSize="23" fontWeight="600" fill={pal.ink}>{pw(zon)}</text></g>}
           {e && <>
-            <Tekst x={34} anker="start" naam={levert ? "Terug naar net" : "Van het net"} waarde={net == null ? "–" : pw(levert || haalt)} kleur={levert ? KLEUR.terug : KLEUR.net} />
-            <Tekst x={265} naam="Huis" waarde={huis == null ? "–" : pw(huis)} />
-            <Tekst x={486} anker="end" naam={!c || c.soc == null ? "Auto" : c.home === false ? "Auto, weg" : laadt ? `Auto laadt, ${nf(c.soc)}%` : `Auto, ${st.kort}`} waarde={laadt ? pw(laadt) : c?.soc != null ? `${nf(c.soc)}%` : "–"} kleur={laadt ? KLEUR.auto : null} />
+            <Tekst pal={pal} x={34} anker="start" naam={levert ? "Terug naar net" : "Van het net"} waarde={net == null ? "–" : pw(levert || haalt)} kleur={levert ? pal.terug : pal.net} />
+            <Tekst pal={pal} x={265} naam="Huis" waarde={huis == null ? "–" : pw(huis)} />
+            <Tekst pal={pal} x={486} anker="end" naam={!c || c.soc == null ? "Auto" : c.home === false ? "Auto, weg" : laadt ? `Auto laadt, ${nf(c.soc)}%` : `Auto, ${st.kort}`} waarde={laadt ? pw(laadt) : c?.soc != null ? `${nf(c.soc)}%` : "–"} kleur={laadt ? pal.auto : null} />
           </>}
           {uren.some((x) => x != null) && <>
-            {uren.map((x, i) => { const hh = x == null ? 2 : Math.max(3, (x / max) * 34); return <rect key={i} x={34 + i * 18.9} y={442 - hh} width="15.5" height={hh} rx="2" fill="#5E9BFF" opacity={x == null ? 0.2 : x === max ? 1 : 0.55} />; })}
-            <text x="34" y="460" fontSize="13" fill="#C3CEE6">Huis vandaag per uur</text>
-            {som && <text x="486" y="460" fontSize="13" fontWeight="600" fill="#fff" textAnchor="end">{nf(som.huis, 1)}{doel ? ` van ${nf(doel, doel % 1 ? 1 : 0)}` : ""} kWh</text>}
+            {uren.map((x, i) => { const hh = x == null ? 2 : Math.max(3, (x / max) * 34); return <rect key={i} x={34 + i * 18.9} y={442 - hh} width="15.5" height={hh} rx="2" fill={pal.staaf} opacity={x == null ? 0.2 : x === max ? 1 : 0.55} />; })}
+            <text x="34" y="460" fontSize="13" fill={pal.zacht}>Huis vandaag per uur</text>
+            {som && <text x="486" y="460" fontSize="13" fontWeight="600" fill={pal.ink} textAnchor="end">{nf(som.huis, 1)}{doel ? ` van ${nf(doel, doel % 1 ? 1 : 0)}` : ""} kWh</text>}
           </>}
         </g>
       </svg>
       <div className="st-laag" ref={laag} aria-hidden="true">
         {dag && <span className="st-gloed" style={{ left: zx, top: zy, scale: String(0.55 + 0.45 * hoog) }} />}
         <span className={`st-wiek${haalt ? "" : " rust"}`} style={{ animationDuration: `${[40, 34, 28, 22, 18, 14][stap(haalt)]}s` }} />
-        {live && zon > 20 && <Lichtjes key={`z${stap(zon)}`} pad={straal} kleur={KLEUR.zon} niveau={Math.max(1, stap(zon))} />}
-        {live && haalt > 0 && <Lichtjes key={`n${stap(haalt)}`} pad={PAD.net} kleur={KLEUR.net} niveau={Math.max(1, stap(haalt))} />}
-        {live && levert > 0 && <Lichtjes key={`t${stap(levert)}`} pad={PAD.terug} kleur={KLEUR.terug} niveau={Math.max(1, stap(levert))} />}
-        {live && laadt > 0 && <Lichtjes key={`a${stap(laadt)}`} pad={PAD.auto} kleur={KLEUR.auto} niveau={Math.max(1, stap(laadt))} />}
+        {live && zon > 20 && <Lichtjes key={`z${stap(zon)}`} pad={straal} kleur={pal.zon} niveau={Math.max(1, stap(zon))} />}
+        {live && haalt > 0 && <Lichtjes key={`n${stap(haalt)}`} pad={PAD.net} kleur={pal.net} niveau={Math.max(1, stap(haalt))} />}
+        {live && levert > 0 && <Lichtjes key={`t${stap(levert)}`} pad={PAD.terug} kleur={pal.terug} niveau={Math.max(1, stap(levert))} />}
+        {live && laadt > 0 && <Lichtjes key={`a${stap(laadt)}`} pad={PAD.auto} kleur={pal.auto} niveau={Math.max(1, stap(laadt))} />}
       </div>
       <div className="st-kop"><b>{kop}</b>{w && <span><WeerIco soort={w.soort} />{w.temp}°{w.regen && ` · ${w.regen}`}</span>}</div>
     </div>

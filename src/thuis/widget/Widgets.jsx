@@ -37,7 +37,7 @@ export const ALLES = ["vertrek", "agenda", "auto", "huis", ["zonweek", "weer"], 
 
 function Weather({ kind }) {
   const sun = <g stroke="var(--sun)" strokeWidth="3" strokeLinecap="round"><circle cx="24" cy="24" r="10" fill="var(--sun)" stroke="none" /><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5" /></g>;
-  const cloud = (x, y, s, op) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M14 36h22a9 9 0 0 0 0-18 12 12 0 0 0-23 3 7.5 7.5 0 0 0 1 15z" fill="#C9D4EC" opacity={op} />;
+  const cloud = (x, y, s, op) => <path transform={`translate(${x} ${y}) scale(${s})`} d="M14 36h22a9 9 0 0 0 0-18 12 12 0 0 0-23 3 7.5 7.5 0 0 0 1 15z" fill="var(--wolk)" opacity={op} />;
   return (
     <svg viewBox="0 0 64 56" width="100%" height="100%" aria-hidden="true">
       {kind === "zon" && <g transform="translate(8 4)">{sun}</g>}

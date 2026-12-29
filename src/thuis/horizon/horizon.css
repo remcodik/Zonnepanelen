@@ -1,17 +1,20 @@
 /* De horizon. Hangt onder .hz op <html> (thuis/index.html), zodat de losse widgets hun eigen kleuren houden. */
 :root.hz{--bg:#F3F1EA;--card:#FBFAF6;--ink:#0F1430;--mute:#4F5672;--line:#D9D6CC;--chip:#E5E2D8;--bar:#C2BFB4;--sun:#8A5200;--sunf:#F0A010;--grid:#3F55B8;--car:#C23A5C;--good:#0F7147;--bad:#B3341C}
 :root.hz.dark{--bg:#080C1E;--card:#2B3563;--ink:#FFFFFF;--mute:#B4BDDC;--line:#28315C;--chip:#1A2246;--bar:#4A568C;--sun:#FFC75A;--sunf:#FFB627;--grid:#9DB0F5;--car:#F2718B;--good:#5FE0A0;--bad:#FF9F8C}
+/* Dag: eigen tinten, want de grond onder de horizon ligt net anders dan de andere schermen. --d-ink = tekst, vak = agenda, pop = pilletjes en vensters. */
+:root.hz{--d-ink:#0F1430;--d-mute:#4F5672;--d-soft:#3A4160;--d-vak:#FBFAF6;--d-lijn:#D9D6CC;--d-geel:#8A5200;--d-tegel:#E1DDD0;--d-pop:#FBFAF6;--d-popz:#4F5672;--d-knop:#E5E2D8;--d-blauw:#3F55B8;--d-groen:#0F7147}
+:root.hz.dark{--d-ink:#fff;--d-mute:#B4BDDC;--d-soft:#D5DBF0;--d-vak:#1C2550;--d-lijn:#33407A;--d-geel:#FFC75A;--d-tegel:#222A50;--d-pop:#10173A;--d-popz:#C6CDE8;--d-knop:#222B5C;--d-blauw:#9FB0FF;--d-groen:#5FE0A0}
 :root.hz body,:root.hz.dark body{background:var(--bg);font-family:"Familjen Grotesk",Geist,system-ui,sans-serif}
 /* iOS kleurt de waas achter de statusbalk en een lege strook onder de app met de pagina zelf. Op Dag volgt de pagina daarom de lucht (Dag.jsx zet --lucht en --schema), niet het lichte of donkere thema. */
 :root.hz.dark{color-scheme:dark}
-:root.hz:has(.hz-app.dag){color-scheme:var(--schema,dark);background:var(--lucht,#080C1E);overflow:hidden}
-:root.hz:has(.hz-app.dag) body{background:var(--lucht,#080C1E)}
+:root.hz:has(.hz-app.dag){color-scheme:var(--schema,inherit);background:var(--lucht,var(--bg));overflow:hidden}
+:root.hz:has(.hz-app.dag) body{background:var(--lucht,var(--bg))}
 /* Vanaf het beginscherm start iOS de app soms één statusbalk te kort en blijft onderin een strook leeg. Is de pagina zo hoog als het hele scherm, dan rekt iOS de app op en gaat 100dvh mee. */
 @media (display-mode:standalone),(display-mode:fullscreen){:root.hz{min-height:min(100vh,calc(100dvh + env(safe-area-inset-top)))}}
 .hz .num{font-family:inherit;font-feature-settings:"tnum";letter-spacing:-.02em}
 
 .hz-app{min-height:100dvh;display:flex;flex-direction:column;color:var(--ink)}
-.hz-app.dag{height:100dvh;overflow:hidden;background:#080C1E;color:#fff}
+.hz-app.dag{height:100dvh;overflow:hidden;background:var(--bg);color:var(--d-ink)}
 .hz-app button{font-family:inherit}
 .hz-app button:focus-visible,.hz-app canvas:focus-visible,.hz-mid:focus-visible{outline:2px solid var(--sunf);outline-offset:2px}
 
@@ -55,46 +58,49 @@
 .hz-tip{box-shadow:0 0 0 1px rgba(255,255,255,.25);position:absolute;left:50%;top:0;transform:translateX(-50%);z-index:2;pointer-events:none;width:max-content;max-width:calc(100% - 40px);text-align:center;line-height:19px;padding:5px 12px;border-radius:12px;background:#0F1430;color:#fff;font-size:14px;font-weight:600}
 .hz-onder{flex:none;padding:8px 14px 0}
 .hz-kort{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;height:62px;overflow:hidden}
-.hz-kort button{border:0;background:none;color:#fff;padding:0;text-align:left;font-size:14px;line-height:20px;cursor:pointer;display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.hz-kort span{font-size:13px;color:#B4BDDC}
+.hz-kort button{border:0;background:none;color:var(--d-ink);padding:0;text-align:left;font-size:14px;line-height:20px;cursor:pointer;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.hz-kort span{font-size:13px;color:var(--d-mute)}
 .hz-kort b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
-.hz-kort i,.hz-kort em{font-style:normal;font-weight:500;color:#D5DBF0;white-space:nowrap}
+.hz-kort i,.hz-kort em{font-style:normal;font-weight:500;color:var(--d-soft);white-space:nowrap}
 /* Afspraken en taken: samen in één vlak, het duidelijkste blok boven de horizon */
-.hz-dagvak{grid-column:1/-1;margin:6px -6px 8px;padding:4px 14px;border-radius:18px;background:#1C2550;min-width:0}
-.hz-agenda{display:block;width:100%;border:0;background:none;color:#fff;padding:5px 0;text-align:left;font:inherit;cursor:pointer}
+.hz-dagvak{grid-column:1/-1;margin:6px -6px 8px;padding:4px 14px;border-radius:18px;background:var(--d-vak);min-width:0}
+.hz-agenda{display:block;width:100%;border:0;background:none;color:var(--d-ink);padding:5px 0;text-align:left;font:inherit;cursor:pointer}
 .hz-agenda span{display:flex;align-items:baseline;gap:10px;font-size:17px;line-height:30px}
-.hz-agenda span:first-child::after{content:"›";flex:none;color:#B4BDDC}
+.hz-agenda span:first-child::after{content:"›";flex:none;color:var(--d-mute)}
 .hz-main .stack>.ag-kop{margin-top:20px}
 .hz-main .stack>.ag-kop+.card{border-top:0;padding-top:6px!important}
 .hz-agenda b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hz-agenda i{flex:none;font-style:normal;font-weight:700;font-feature-settings:"tnum";color:#FFC75A}
-.hz-agenda .leeg b{color:#B4BDDC;font-weight:500}
-.hz-agenda small{display:block;font-size:13px;line-height:18px;color:#B4BDDC}
-.hz-agenda+.hz-her{border-top:1px solid #33407A}
-.hz-hierna b i{font-feature-settings:"tnum";color:#FFC75A;font-weight:600}
+.hz-agenda i{flex:none;font-style:normal;font-weight:700;font-feature-settings:"tnum";color:var(--d-geel)}
+.hz-agenda .leeg b{color:var(--d-mute);font-weight:500}
+.hz-agenda small{display:block;font-size:13px;line-height:18px;color:var(--d-mute)}
+.hz-agenda+.hz-her{border-top:1px solid var(--d-lijn)}
+.hz-hierna b i{font-feature-settings:"tnum";color:var(--d-geel);font-weight:600}
 .hz-flow{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;margin-top:6px;height:104px}
 .hz-kol{display:flex;flex-direction:column;justify-content:space-between}
-.hz-punt{border:0;background:none;color:#fff;padding:0 8px 0 0;height:32px;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.hz-punt{border:0;background:none;color:var(--d-ink);padding:0 8px 0 0;height:32px;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
 .hz-punt.r{padding:0 0 0 8px}
 .hz-punt svg{flex:none}
 .hz-punt b{font-size:18px;line-height:22px;font-weight:700;letter-spacing:-.01em;font-feature-settings:"tnum"}
-.hz-punt i{font-style:normal;font-size:13px;font-weight:500;color:#D5DBF0}
-.hz-punt i.zon{display:inline-flex;align-items:center;gap:3px;color:#FFC75A}
+.hz-punt i{font-style:normal;font-size:13px;font-weight:500;color:var(--d-soft)}
+.hz-punt i.zon{display:inline-flex;align-items:center;gap:3px;color:var(--d-geel)}
 .hz-punt.leeg{visibility:hidden}
-.hz-punt.uit{color:#B4BDDC}
+.hz-punt.uit{color:var(--d-mute)}
 .hz-pins{margin-top:8px}
 .hz-pins .act-strip{gap:6px;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(46px,.6fr)}
-.hz-pins .act-tile{background:#222A50;border:2px solid transparent;color:#fff;border-radius:15px;font-size:12px;line-height:13px;padding:3px 2px;gap:1px;height:52px;justify-content:center}
+.hz-pins .act-tile{background:var(--d-tegel);border:2px solid transparent;color:var(--d-ink);border-radius:15px;font-size:12px;line-height:13px;padding:3px 2px;gap:1px;height:52px;justify-content:center}
 .hz-pins .act-tile .act-ic{background:none;width:20px;height:18px}
 .hz-pins .act-tile.on{background:var(--ac);color:#0B1224}
 .hz-pins .act-tile.on .act-ic{color:#0B1224}
-.hz-pins .act-tile.more{background:none;border-color:transparent;font-weight:500;color:#D5DBF0}
-.hz-pins .act-tile.more .act-ic{color:#fff}
-.hz-app.dag{--sunf:#FFB627;--car:#F2718B;--grid:#86CFE6;--good:#5FE0A0;--ink:#fff}
+.hz-pins .act-tile.more{background:none;border-color:transparent;font-weight:500;color:var(--d-soft)}
+.hz-pins .act-tile.more .act-ic{color:var(--d-ink)}
+.dark .hz-app.dag{--grid:#86CFE6}
+:root.hz:not(.dark) .act-tile:not(.on) .act-ic{color:color-mix(in srgb,var(--ac) 62%,#0F1430)}
 .hz-fout{flex:none;margin:2px 16px 8px;border:0;border-radius:12px;padding:9px 14px;min-height:40px;background:#5A1F1A;color:#fff;font-size:15px;line-height:20px;text-align:left;cursor:pointer}
 .ipad-hz .hz-fout{margin:4px 32px 10px;align-self:flex-start}
 .dwars .hz-fout{margin:calc(env(safe-area-inset-top) + 46px) 16px -26px 20px;padding:4px 12px;min-height:28px;align-self:flex-start;font-size:14px}
-.hz .toast{background:#F4F1EA;color:#0B1224;font-size:15px;border-radius:14px;width:max-content}
+.hz .toast{background:#0F1430;color:#fff;font-size:15px;border-radius:14px;width:max-content}
+
+.hz.dark .toast{background:#F4F1EA;color:#0B1224}
 
 /* Andere schermen: geen kaarten, maar één rustige kolom met lijnen */
 .hz-kopbalk{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 10px) 8px 4px 20px}
@@ -425,18 +431,18 @@
 .hz-her{position:relative}
 .her-rij{display:flex;align-items:center}
 .her-vink{flex:none;width:44px;height:46px;margin-left:-10px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
-.her-vink i{width:24px;height:24px;border-radius:12px;border:2px solid #9FB0FF;display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;color:#0B1224}
+.her-vink i{width:24px;height:24px;border-radius:12px;border:2px solid var(--d-blauw);display:grid;place-items:center;font-style:normal;font-size:14px;font-weight:700;color:#0B1224}
 .her-vink[aria-checked=true] i{background:#5FE0A0;border-color:#5FE0A0}
-.her-regel{flex:1;min-width:0;height:46px;border:0;background:none;color:#fff;padding:0;display:flex;align-items:center;gap:10px;font-size:17px;text-align:left;cursor:pointer}
+.her-regel{flex:1;min-width:0;height:46px;border:0;background:none;color:var(--d-ink);padding:0;display:flex;align-items:center;gap:10px;font-size:17px;text-align:left;cursor:pointer}
 .her-regel b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.her-vink[aria-checked=true]+.her-regel b{text-decoration:line-through;color:#B4BDDC}
-.her-regel i{flex:none;font-style:normal;font-size:14px;color:#B4BDDC}
-.hz-dagvak .her-regel em,.hz-her em{flex:none;font-style:normal;font-size:14px;font-weight:600;color:#D5DBF0;white-space:nowrap}
-.hz-her em.laat{color:#FFC75A}
+.her-vink[aria-checked=true]+.her-regel b{text-decoration:line-through;color:var(--d-mute)}
+.her-regel i{flex:none;font-style:normal;font-size:14px;color:var(--d-mute)}
+.hz-dagvak .her-regel em,.hz-her em{flex:none;font-style:normal;font-size:14px;font-weight:600;color:var(--d-soft);white-space:nowrap}
+.hz-her em.laat{color:var(--d-geel)}
 .her-paneel{left:-14px;right:-14px;top:calc(100% + 10px);bottom:auto;padding:6px 14px}
-.her-paneel{--ink:#fff;--mute:#B4BDDC;--line:#28315C;--grid:#9FB0FF}
+.her-paneel{--ink:var(--d-ink);--mute:var(--d-mute);--line:var(--d-lijn);--grid:var(--d-blauw)}
 .her-paneel .tk{max-height:min(38dvh,420px);overflow-y:auto;overscroll-behavior:contain}
-.her-rest{min-height:44px;border:0;background:none;padding:0;color:#9FB0FF;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.her-rest{min-height:44px;border:0;background:none;padding:0;color:var(--d-blauw);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .tk ul{list-style:none;margin:0;padding:0}
 .tk h4{margin:0;padding:6px 0 2px;font-size:14px;line-height:20px;font-weight:600;color:var(--mute)}.tk section+section h4{padding-top:16px}
 .tk li{display:flex;flex-wrap:wrap;align-items:center;column-gap:10px}
@@ -452,12 +458,12 @@
 .tk-taak span{flex:1;min-width:0}
 .tk-taak b{display:block;font-size:16px;line-height:21px;font-weight:500;overflow-wrap:anywhere}
 .tk-taak small{display:block;font-size:13px;line-height:18px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-taak em{font-style:normal;color:inherit}.tk-taak em.laat{color:var(--bad);font-weight:600}.her-paneel .tk-taak em.laat{color:#FFC75A}
+.tk-taak em{font-style:normal;color:inherit}.tk-taak em.laat{color:var(--bad);font-weight:600}.her-paneel .tk-taak em.laat{color:var(--d-geel)}
 .tk-dag{position:relative;flex:none;height:30px;padding:0 12px;border-radius:15px;border:1.5px solid var(--line);background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .tk-dag::after{content:"";position:absolute;inset:-9px -5px}
 .tk-dag[aria-pressed=true]{background:var(--grid);border-color:var(--grid);color:var(--bg)}
-.her-paneel .tk-dag[aria-pressed=true]{color:#10173A}
-.her-paneel p{margin:8px 0;font-size:14px;color:#B4BDDC}
+.her-paneel .tk-dag[aria-pressed=true]{color:var(--d-pop)}
+.her-paneel p{margin:8px 0;font-size:14px;color:var(--d-mute)}
 .ipad-hz .her-regel{font-size:19px}.ipad-hz .hz-dagvak .her-regel em{font-size:16px}
 /* Breed: het vlak staat naast de klok, zodat de horizon hoog blijft */
 .ipad-hz .hz-kop,.dwars .hz-kop{grid-template-columns:auto minmax(0,1fr) auto}
@@ -641,20 +647,20 @@ button.ap-kop{cursor:pointer}
 .hz-aan{position:relative;z-index:3;grid-column:1/-1;min-width:0;margin:-4px 0 6px}
 .hz-aan-rij{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:5px 14px}
 .hz-aan-rij::-webkit-scrollbar{display:none}
-.hz-aan-rij button{position:relative;flex:none;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px 0 9px;border:0;border-radius:17px;background:#10173A;color:#fff;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.hz-aan-rij button{position:relative;flex:none;height:34px;display:flex;align-items:center;gap:6px;padding:0 11px 0 9px;border:0;border-radius:17px;background:var(--d-pop);color:var(--d-ink);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
 .hz-aan-rij button::after{content:"";position:absolute;inset:-5px 0}
-.hz-aan-rij b{font-weight:600}.hz-aan-rij span{color:#C6CDE8}
-.hz-aan-rij .klaar{box-shadow:inset 0 0 0 1.5px #5FE0A0}.hz-aan-rij i{font-style:normal;font-size:12px;color:#C6CDE8;margin-left:2px}
+.hz-aan-rij b{font-weight:600}.hz-aan-rij span{color:var(--d-popz)}
+.hz-aan-rij .klaar{box-shadow:inset 0 0 0 1.5px #5FE0A0}.hz-aan-rij i{font-style:normal;font-size:12px;color:var(--d-popz);margin-left:2px}
 .hz-aan-rij .vraag{box-shadow:inset 0 0 0 1.5px #FFB627}
-.hz-aan-kies{position:absolute;z-index:4;left:0;bottom:calc(100% + 4px);width:min(100%,420px);padding:14px;border-radius:18px;background:#10173A;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px}
+.hz-aan-kies{position:absolute;z-index:4;left:0;bottom:calc(100% + 4px);width:min(100%,420px);padding:14px;border-radius:18px;background:var(--d-pop);color:var(--d-ink);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:15px}
 .hz-aan-kies>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.hz-aan-kies button{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:14px;background:#222B5C;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.hz-aan-kies button{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:0;border-radius:14px;background:var(--d-knop);color:var(--d-ink);font:inherit;font-weight:600;cursor:pointer}
 .dwars .hz-aan-rij{padding:2px 20px}.dwars .hz-aan-rij button{height:28px;font-size:13px}
-.hz-aan-kies .vol{background:#fff;color:#10173A}.hz-aan-kies button:disabled{background:#222B5C;color:#fff;opacity:.4;cursor:default}
+.hz-aan-kies .vol{background:var(--d-ink);color:var(--d-pop)}.hz-aan-kies button:disabled{background:var(--d-knop);color:var(--d-ink);opacity:.4;cursor:default}
 .hz-aan-kies>.eind{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hz-aan-kies .eind button{flex:none;width:52px;height:52px;justify-content:center;padding:0;font-size:24px}
-.hz-aan-kies .eind label{display:flex;flex-direction:column;align-items:center;font-size:13px;color:#C6CDE8}
-.hz-aan-kies .eind input{min-height:40px;border:0;background:none;color:#fff;color-scheme:dark;font:inherit;font-size:28px;font-weight:650;text-align:center}
+.hz-aan-kies .eind label{display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--d-popz)}
+.hz-aan-kies .eind input{min-height:40px;border:0;background:none;color:var(--d-ink);color-scheme:inherit;font:inherit;font-size:28px;font-weight:650;text-align:center}
 .dwars .hz-aan-kies>div:not(.eind){grid-template-columns:repeat(3,1fr)}
 .ipad-hz .hz-aan-rij{margin:0 -32px;padding:6px 32px}.ipad-hz .hz-aan-rij button{height:40px;border-radius:20px;font-size:16px;padding:0 15px 0 12px}
 
@@ -692,3 +698,6 @@ button.ap-kop{cursor:pointer}
 .br-legenda i{display:inline-block;vertical-align:middle;margin-right:7px}
 .br-legenda .lijn{width:18px;height:3px;border-radius:2px;background:var(--car)}
 .br-legenda .stip{width:9px;height:9px;border-radius:5px;background:var(--grid)}
+
+/* Automatisch, licht of donker (ThemaKeuze.jsx) */
+.set-group>.thema{padding:12px 18px}

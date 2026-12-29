@@ -58,6 +58,7 @@ a.wg:focus-visible .wg-in,.wg-terug:focus-visible{outline:3px solid var(--grid);
 .wg-terug i{font-style:normal;font-size:28px;line-height:1;margin-top:-4px}
 .wg-grid .wg-terug{grid-column:1/-1;position:sticky;top:max(10px,env(safe-area-inset-top))}
 .wg-solo .wg-terug{position:fixed;top:max(10px,env(safe-area-inset-top));left:14px}
+.wg-solo .wg-thema{left:auto;right:14px}
 .wg-index{max-width:560px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 18px 40px;display:flex;flex-direction:column;gap:12px}
 .wg-index h1{font-size:28px;margin:0;letter-spacing:-.02em}
 .wg-index h2{font-size:18px;margin:18px 0 0}
@@ -235,6 +236,7 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
   /* Terug als ronde knop links, in de strook naast de tegels: boven het camera-eiland, dus geen tegel wordt kleiner op een iPhone met eiland */
   .wg-grid .wg-terug,.wg-solo .wg-terug{position:fixed;top:42px;left:8px;width:44px;height:44px;padding:0;justify-content:center}
   .wg-grid .wg-terug span,.wg-solo .wg-terug span{display:none}
+  .wg-grid .wg-thema,.wg-solo .wg-thema{top:94px;left:8px;right:auto}
   .wg-los{display:none}
   .wg-index{max-width:none;padding:18px max(18px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
   .wg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -261,19 +263,19 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
 .groot .wg-wrow.lang .wg-wdest{font-size:.9em}
 
 /* Stroom nu: stilstaande tekening met een laag die beweegt. Zelfde maten als in Stroom.jsx (520 bij 480). */
-.wg-in:has(>.st){padding:0;background:#0A1124}
-.st{position:absolute;inset:0;overflow:hidden;color:#fff}
+.wg-in:has(>.st){padding:0;background:#fff}.dark .wg-in:has(>.st){background:#0A1124}
+.st{--wiek:#6B7799;position:absolute;inset:0;overflow:hidden;color:#0F1430}.dark .st{--wiek:#93A0C2;color:#fff}
 .st svg{position:absolute;inset:0;width:100%;height:100%;display:block;font-variant-numeric:tabular-nums}
 .st-kop{position:absolute;top:22px;left:26px;right:26px;font-size:clamp(20px,4.6cqmin,28px);line-height:1.2;font-weight:600;letter-spacing:-.02em}
 .st-kop b{display:block;font-weight:inherit}
 .st-kop .weer-ico{position:static;display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;margin-right:.3em}
-.st-kop span{display:block;margin-top:5px;font-size:.68em;font-weight:500;letter-spacing:0;color:#DCE4F6}
+.st-kop span{display:block;margin-top:5px;font-size:.68em;font-weight:500;letter-spacing:0;color:#3A4160}.dark .st-kop span{color:#DCE4F6}
 .st-laag{position:absolute;left:0;top:0;width:520px;height:480px;transform-origin:0 0;pointer-events:none}
 .st-licht{position:absolute;left:-4.5px;top:-4.5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 55%,transparent),0 0 14px 4px currentColor;will-change:transform,opacity}
 .st.nacht .st-laag{opacity:.7}
 .st-gloed{position:absolute;width:190px;height:190px;margin:-95px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.55),rgba(255,214,120,.16) 45%,transparent 70%);animation:st-adem 9s ease-in-out infinite alternate;will-change:opacity}
 .st-wiek{position:absolute;left:358px;top:276px;width:40px;height:40px;margin:-20px;animation:st-draai linear infinite;will-change:transform;
-  background:linear-gradient(#93A0C2 0 0) center/2.5px 100% no-repeat,linear-gradient(#93A0C2 0 0) center/100% 2.5px no-repeat}
+  background:linear-gradient(var(--wiek) 0 0) center/2.5px 100% no-repeat,linear-gradient(var(--wiek) 0 0) center/100% 2.5px no-repeat}
 .st-wiek.rust{animation-play-state:paused}
 @keyframes st-adem{from{opacity:.65}to{opacity:1}}
 @keyframes st-draai{from{transform:rotate(12deg)}to{transform:rotate(372deg)}}
@@ -305,3 +307,9 @@ button.wg-wrow:focus-visible{outline:2px solid var(--grid);outline-offset:-2px}
 .ws-keuze label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer}
 .ws-keuze input{width:20px;height:20px;margin:0;accent-color:var(--grid)}
 @media (prefers-reduced-motion:reduce){.ws-blad{transition:none}}
+
+/* Licht of donker: ronde knop bovenin (overzicht en losse widget) */
+:root{--wolk:#9AA6C0}:root.dark{--wolk:#C9D4EC}
+.wg-thema{width:44px;padding:0;justify-content:center;cursor:pointer}
+.wg-grid:not(.groot) .wg-terug{grid-row:1}.wg-grid:not(.groot) .wg-thema{justify-self:end}
+.groot .wg-thema{justify-self:end;margin-right:116px}
