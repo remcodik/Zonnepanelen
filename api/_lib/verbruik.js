@@ -16,7 +16,7 @@ const MIN_KWH = 2; // zoveel meer dan normaal in een uur met zo'n piek
 const MIN_TRAAG = 0.5; // zoveel meer dan normaal in een uur waarin de accu opliep
 const MAX_KWH = 11.5;
 const BASIS = 0.35; // kWh per uur zolang er nog te weinig gemeten is
-const KWH_PER_PCT = 0.9; // uit de meter per % accu: 0,77 kWh in de accu plus laadverlies
+export const KWH_PER_PCT = 0.9; // uit de meter per % accu: 0,77 kWh in de accu plus laadverlies
 const VERLIES = 1.1; // de auto meldt soms wat de accu krijgt; de meter ziet het laadverlies erbij
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
