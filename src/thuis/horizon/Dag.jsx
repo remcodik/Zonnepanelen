@@ -186,7 +186,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   // Hierna: wat bovenaan al staat (wekker, regen) niet nog eens. Staand zijn er twee regels te zien,
   // dus zon op en onder komen er alleen bij als er minder dan twee andere dingen zijn.
   const staatAl = (e) => (live || intro != null) && (e.kort === "Wekker" || (e.kort === "Regen" && weer));
-  const later = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events.map((e) => ({ ...e, morgen: true })) : [])].filter((e) => !e.agenda && !staatAl(e));
+  const later = [...D.events.filter((e) => e.t > t + 0.25), ...(D1 ? D1.events.map((e) => ({ ...e, morgen: true })) : [])].filter((e, _, lijst) => !e.agenda && !staatAl(e) && !lijst.some((x) => x !== e && x.kort === `${e.kort} buiten`)); // afval één keer: eerst buiten zetten, daarna pas het ophalen
   const isZon = (e) => e.kort === "Zon op" || e.kort === "Zon onder";
   const nuttig = later.filter((e) => !isZon(e)).slice(0, 4), zon = later.filter(isZon).slice(0, Math.max(0, 2 - nuttig.length));
   const straks = later.filter((e) => nuttig.includes(e) || zon.includes(e));

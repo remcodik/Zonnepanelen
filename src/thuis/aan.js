@@ -47,7 +47,7 @@ export function nuAan(d, log, beurten, now) {
     const kind = x.kind || (x.how === "gemeten" && !x.lamp && !ALTIJD.test(x.name) ? NAAM.find(([re]) => re.test(x.name))?.[1] : null);
     if (!KIND[kind] || x.w < (kind === "stofzuiger" ? 10 : 15)) continue;
     const [id, naam] = KIND[kind];
-    zet(id, { naam, tekst: x.how === "gemeten" ? watt(x.w) : "", icon: P[id], kleur: APPARATEN[id]?.kleur || KLEUR[id], naar: ["huis", { tv: "tv", roomba: "roomba", vaat: "vaat" }[id] || "meten"] });
+    zet(id, { naam, tekst: x.how === "gemeten" ? watt(x.w) : x.eind ? `tot ${time(x.eind)}` : "", icon: P[id], kleur: APPARATEN[id]?.kleur || KLEUR[id], naar: ["huis", { tv: "tv", roomba: "roomba", vaat: "vaat" }[id] || "meten"] });
   }
   const nu = Math.max(now, Date.now()); // de klok van Dag tikt per minuut, een net genoteerde of beëindigde beurt moet meteen kloppen
   if (!vb) for (const b of beurten || []) {

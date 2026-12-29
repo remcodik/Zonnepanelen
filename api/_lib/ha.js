@@ -105,6 +105,14 @@ function estimateFor(s) {
   if (id.startsWith('switch.') && /(kook|inducti|fornuis|cooktop|hob)/i.test(id) && /(power|voeding|stroom|vermogen|aan.?uit)/i.test(`${id} ${a.friendly_name || ''}`)) return { kind: 'kookplaat', w: st === 'on' ? 50 : 0, terugval: true };
   return null;
 }
+// Verwachte eindtijd van een lopend Home Connect-programma (ms): de tijdsensor van hetzelfde apparaat, als die nog moet komen.
+function eindVan(list, s) {
+  if (!s.entity_id.startsWith('sensor.')) return undefined;
+  const id = s.entity_id.split('.')[1].split('_')[0];
+  const t = list.filter((x) => x.entity_id.startsWith(`sensor.${id}_`) && x.attributes?.device_class === 'timestamp' && /finish|eind|klaar/i.test(`${x.entity_id} ${x.attributes.friendly_name || ''}`))
+    .map((x) => Date.parse(x.state)).filter((x) => x > Date.now() && x < Date.now() + 864e5);
+  return t.length ? Math.min(...t) : undefined;
+}
 export function discoverDevices(list, wanted = new Set()) {
   const out = [];
   const kookStatus = list.some((s) => s.entity_id.startsWith('sensor.') && estimateFor(s)?.kind === 'kookplaat' && !['unavailable', 'unknown'].includes(s.state));
@@ -123,7 +131,7 @@ export function discoverDevices(list, wanted = new Set()) {
       continue;
     }
     const e = estimateFor(s);
-    if (e && !(e.terugval && kookStatus)) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$| +(power|voeding|stroom|vermogen)$/i, ''), w: e.w, how: 'geschat', kind: e.kind, at: s.last_reported || s.last_updated });
+    if (e && !(e.terugval && kookStatus)) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$| +(power|voeding|stroom|vermogen)$/i, ''), w: e.w, how: 'geschat', kind: e.kind, eind: e.w ? eindVan(list, s) : undefined, at: s.last_reported || s.last_updated });
   }
   return out;
 }
