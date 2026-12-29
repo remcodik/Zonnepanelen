@@ -1,7 +1,7 @@
 // Slim laden: vol vóór vertrek, zoveel mogelijk zon. Het sterkste scherm.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chargePlanner, nextDeparture, SPELING } from "../derive.js";
-import { euro, hh, nf, time, nlDate } from "../format.js";
+import { euro, hh, nf, time, nlDate, TZ } from "../format.js";
 import { Maatlijn } from "../viz.jsx";
 import Uitklap from "./Uitklap.jsx";
 import { useWerkweek, useTravel, upcoming, toMin, fromMin } from "../werkweek.js";
@@ -282,6 +282,12 @@ export function PlanCard({ d, ctx }) {
   return <Plan d={d} ctx={ctx} />;
 }
 
+function snelheidTekst(car, kw) {
+  if (car.laadKw != null) return `Het plan rekent met ${nf(kw, 1)} kW: zo snel laadt de auto nu.`;
+  if (car.vorigeKw != null) return `Het plan rekent met ${nf(kw, 1)} kW: zo snel laadde de auto de vorige keer (${new Date(car.vorigeOp).toLocaleDateString("nl-NL", { day: "numeric", month: "long", timeZone: TZ })}).`;
+  return `Het plan rekent met ${nf(kw)} kW, want de app heeft nog geen laadbeurt gemeten.`;
+}
+
 function Plan({ d, ctx }) {
   const { plan, alt } = ctx;
   const car = d.car;
@@ -342,7 +348,7 @@ function Plan({ d, ctx }) {
         <summary>Hoe rekent het plan?</summary>
         <p className="note">
           {plan.money && plan.charged > 0.5 && <>Deze lading kost {euro(plan.money.zonKost + plan.money.netKost)} en je werkgever vergoedt {euro(plan.money.vergoed)}. </>}
-          De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven.
+          {snelheidTekst(car, plan.maxKw)} De paal laadt 3-fase, minimaal 4,1 kW. Je panelen (6,48 kWp) halen dat alleen op zonnige uren; daaronder vult het net aan. Het plan rekent met je eigen zonverwachting, EPEX-prijzen en tarieven.
         </p>
       </details>
     </div>

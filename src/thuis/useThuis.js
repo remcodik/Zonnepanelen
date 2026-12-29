@@ -367,10 +367,17 @@ export function useThuis() {
 
   // ---- Skoda (officiële Škoda-integratie in HA: lezen én schakelen) ----
   const [demoCar, setDemoCar] = useState(DEMO_CAR);
+  const [snelheid, setSnelheid] = useState(null);
   const car = useMemo(() => {
     if (!live) return { ...demoCar, live: false };
-    return autoLive(states);
-  }, [live, states, demoCar]);
+    return { ...autoLive(states), vorigeKw: snelheid?.kw ?? null, vorigeOp: snelheid?.start ?? null };
+  }, [live, states, demoCar, snelheid]);
+
+  // Hoe snel hij de vorige keer laadde. Opnieuw ophalen als het laden begint of stopt.
+  useEffect(() => {
+    if (ha.mode !== "live") return;
+    getJson("/api/thuis/laadsnelheid").then(setSnelheid).catch(() => {}); // mislukt: vorige waarde houden
+  }, [ha.mode, car.charging]);
 
   // Controle achteraf: de Škoda past een opdracht met vertraging toe, en HA toont tot de volgende
   // ophaalronde (elke 5 min) de gevraagde waarde. Na 7 min kijken we of de auto hem echt overnam.
