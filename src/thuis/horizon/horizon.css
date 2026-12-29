@@ -79,6 +79,7 @@
 .hz-punt svg{flex:none}
 .hz-punt b{font-size:18px;line-height:22px;font-weight:700;letter-spacing:-.01em;font-feature-settings:"tnum"}
 .hz-punt i{font-style:normal;font-size:13px;font-weight:500;color:#D5DBF0}
+.hz-punt i.zon{display:inline-flex;align-items:center;gap:3px;color:#FFC75A}
 .hz-punt.leeg{visibility:hidden}
 .hz-punt.uit{color:#B4BDDC}
 .hz-pins{margin-top:8px}
@@ -218,7 +219,8 @@
 .ipad-hz .hz-pins{margin:0}
 .ipad-hz .hz-pins .act-tile{font-size:15px;line-height:18px;height:64px;gap:4px}
 .ipad-hz .hz-punt{height:46px;gap:12px}
-.ipad-hz .hz-punt svg{width:32px;height:32px}
+.ipad-hz .hz-punt>svg{width:32px;height:32px}
+.ipad-hz .hz-punt i svg{width:16px;height:16px}
 .ipad-hz .hz-punt b{font-size:25px;line-height:29px}
 .ipad-hz .hz-punt i{font-size:16px}
 

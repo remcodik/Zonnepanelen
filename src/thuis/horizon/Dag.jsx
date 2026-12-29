@@ -40,11 +40,11 @@ function useLog(live) {
 }
 
 // Eén punt van de stroom: symbool met het vermogen erachter. De naam is er voor VoiceOver.
-function Punt({ naam, icoon, kleur, w, extra, uit, leeg, onClick, rechts }) {
+function Punt({ naam, icoon, kleur, w, extra, zon, uit, leeg, onClick, rechts }) {
   return (
-    <button className={`hz-punt${rechts ? " r" : ""}${uit ? " uit" : ""}${leeg ? " leeg" : ""}`} aria-label={[naam, w, extra].filter(Boolean).join(", ")} aria-hidden={leeg || undefined} tabIndex={leeg ? -1 : undefined} onClick={onClick}>
+    <button className={`hz-punt${rechts ? " r" : ""}${uit ? " uit" : ""}${leeg ? " leeg" : ""}`} aria-label={[naam, w, extra, zon && `${zon} zon`].filter(Boolean).join(", ")} aria-hidden={leeg || undefined} tabIndex={leeg ? -1 : undefined} onClick={onClick}>
       <Icon d={P[icoon]} size={24} style={{ color: uit ? undefined : kleur }} />
-      <b>{w}</b>{extra && <i>{extra}</i>}
+      <b>{w}</b>{extra && <i>{extra}</i>}{zon && <i className="zon"><Icon d={P.zon} size={13} sw={2.4} />{zon}</i>}
     </button>
   );
 }
@@ -180,6 +180,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
   const e = d.energy;
   const meet = (w, tekst) => (f.kind === "niets" || (isNu && w == null) ? "–" : tekst);
   const vanNet = v.nh + v.na;
+  const deel = (a, b) => (a > 0.004 && b > 0.004 ? `${Math.round((a / b) * 100)}%` : null); // aandeel eigen zon
   // Auto: het vermogen als hij laadt, anders waar hij is of hoe vol hij is.
   const soc = d.car.soc == null ? "–" : `${nf(d.car.soc)}%`, stand = laadStatus(d.car, ctx.nuVol.start);
   const autoW = f.car > 0.05 ? kw(f.car) : isNu && stand.bezig ? stand.kort : dag === 0 && D.autoPlek === "weg" ? "weg" : soc;
@@ -243,8 +244,8 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
           </div>
           <div className="hz-lint" />
           <div className="hz-kol">
-            <Punt rechts naam="Huis" icoon="huis" kleur="#fff" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} onClick={() => go("inzicht", "zuinig")} />
-            <Punt rechts naam={`Auto, ${autoLang}`} icoon="laden" kleur={AUTO} w={autoW} extra={d.car.soc != null && autoW !== soc ? soc : null} uit={f.car < 0.05} onClick={() => go("laden")} />
+            <Punt rechts naam="Huis" icoon="huis" kleur="#fff" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} zon={deel(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam={`Auto, ${autoLang}`} icoon="laden" kleur={AUTO} w={autoW} extra={d.car.soc != null && autoW !== soc ? soc : null} zon={deel(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
             <Punt rechts naam="Terug naar het net" icoon="mast" kleur={NET} w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} leeg={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
         </div>
