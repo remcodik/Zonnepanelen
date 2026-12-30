@@ -7,15 +7,16 @@
 import { nf, time } from "./format.js";
 import { APPARATEN, ongezien, soort } from "./beurten.js";
 import { P } from "./icons.jsx";
+import { roombaStand } from "./roomba.js";
 
 const KIND = {
   vaatwasser: ["vaat", "Vaatwasser"], wasmachine: ["was", "Wasmachine"], droger: ["droger", "Droger"], oven: ["oven", "Oven"], magnetron: ["magnetron", "Magnetron"], kookplaat: ["kook", "Inductie"],
-  tv: ["tv", "Tv"], stofzuiger: ["roomba", "Roomba"],
+  tv: ["tv", "Tv"],
 };
 // Meetstekkers hebben geen soort, alleen een naam.
 const NAAM = [[/vaat|dish/i, "vaatwasser"], [/droog|droger|dryer/i, "droger"], [/magnetron|microwave/i, "magnetron"], [/oven/i, "oven"], [/kook|inductie|hob/i, "kookplaat"], [/\bwas|wasmachine|washer/i, "wasmachine"], [/\btv|televisie/i, "tv"]];
 const ALTIJD = /koel|vries|fridge|freezer|router|ventilatie|bridge/i;
-const KLEUR = { tv: "#9B7BFF", roomba: "var(--good)" };
+const KLEUR = { tv: "#9B7BFF" };
 const ZWAAR = new Set(["vaat", "was", "droger", "oven", "magnetron", "kook"]);
 export const GROOT = 1000; // zoveel W boven normaal is vrijwel zeker iets dat verwarmt
 const NORMAAL = 400; // zolang er vandaag nog te weinig gemeten is
@@ -45,9 +46,15 @@ export function nuAan(d, log, beurten, now) {
   else if (d.car.climate) zet("auto", { naam: "Auto warmt op", icon: P.heat, kleur: "var(--car)", naar: ["laden"] });
   for (const x of (!d.stil && d.verbruikers) || []) {
     const kind = x.kind || (x.how === "gemeten" && !x.lamp && !ALTIJD.test(x.name) ? NAAM.find(([re]) => re.test(x.name))?.[1] : null);
-    if (!KIND[kind] || x.w < (kind === "stofzuiger" ? 10 : 15)) continue;
+    // De Roomba staat erbij zolang hij niet op het dock is, ook als hij stilstaat. Heeft hij je nodig, dan vooraan.
+    if (kind === "stofzuiger") {
+      const s = roombaStand(x);
+      if (s && !s.dock) zet("roomba", { naam: "Roomba", tekst: s.tekst, kort: s.kort, icon: P.roomba, kleur: s.kleur, let: s.let, naar: ["huis", "roomba"] });
+      continue;
+    }
+    if (!KIND[kind] || x.w < 15) continue;
     const [id, naam] = KIND[kind];
-    zet(id, { naam, tekst: x.how === "gemeten" ? watt(x.w) : x.eind ? `tot ${time(x.eind)}` : "", icon: P[id], kleur: APPARATEN[id]?.kleur || KLEUR[id], naar: ["huis", { tv: "tv", roomba: "roomba", vaat: "vaat" }[id] || "meten"] });
+    zet(id, { naam, tekst: x.how === "gemeten" ? watt(x.w) : x.eind ? `tot ${time(x.eind)}` : "", icon: P[id], kleur: APPARATEN[id]?.kleur || KLEUR[id], naar: ["huis", { tv: "tv", vaat: "vaat" }[id] || "meten"] });
   }
   const nu = Math.max(now, Date.now()); // de klok van Dag tikt per minuut, een net genoteerde of beëindigde beurt moet meteen kloppen
   if (!vb) for (const b of beurten || []) {
@@ -66,5 +73,6 @@ export function nuAan(d, log, beurten, now) {
   const zwaar = [...uit.keys()].some((id) => ZWAAR.has(id)) || d.car.climate;
   const o = d.live && !d.stil && !zwaar ? onbekend(e.huis, log, now) : null;
   if (o) zet("onbekend", { naam: "Wat staat er aan?", tekst: `±${watt(o.w)}`, icon: P.info, kleur: "var(--sunf)", vraag: o });
-  return [...klaar.values(), ...uit.values()];
+  const aan = [...uit.values()];
+  return [...aan.filter((x) => x.let), ...klaar.values(), ...aan.filter((x) => !x.let)];
 }

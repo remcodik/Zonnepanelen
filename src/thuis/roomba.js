@@ -26,6 +26,35 @@ export function roombaWeek() {
 }
 export const roombaGestart = () => set([...days.filter((x) => x >= monday()), nlDate()]);
 
+// Wat is hij aan het doen? { tekst, kort, kleur, let } of null als de stand onbekend is; op het dock: { dock: true }.
+// `x` = de stofzuiger uit Home Assistant (discoverDevices). `let` = hij heeft je nodig, `kort` = voor de widget.
+// Zo geeft de iRobot-koppeling het door: paused = gestopt midden in een beurt, idle = beurt voorbij maar niet op het dock.
+// Een fase die de koppeling niet kent wordt "error" zonder foutcode; dan zegt `status` wat er echt is.
+const FOUT = [
+  [[1, 3, 13, 60, 67], "wiel van de vloer"], [[4, 5, 7, 10, 78, 79], "wiel vast"], [[2, 1000, 1001], "borstel vast"], [[8, 11], "probleem met de bak"], [[14], "bak ontbreekt"], [[36], "bak vol"],
+  [[6, 12], "bij een afstapje"], [[9, 16], "bumper vast"], [[17, 33, 48], "weg geblokkeerd"], [[18, 20, 85, 86], "komt niet op het dock"], [[19], "komt niet van het dock"],
+  [[21, 22, 24, 40, 42, 43, 58, 69, 75, 88, 99], "is de weg kwijt"], [[46], "accu leeg"], [[23, 101, 106, 107, 108, 109, 110, 111, 114, 115, 118, 120, 123], "accuprobleem"], [[15, 25, 31, 34, 39, 47], "opnieuw opstarten"],
+];
+const DOCK = { tekst: "op het dock", dock: true };
+const KLAAR = { tekst: "klaar, niet op dock", kort: "niet op dock", kleur: "var(--sunf)", let: true };
+const ZUIGT = { tekst: "zuigt", kleur: "var(--good)" };
+export function roombaStand(x) {
+  const st = x?.stand ?? (x?.w >= 10 ? "cleaning" : x ? "docked" : null);
+  if (st === "docked") return DOCK;
+  if (st === "cleaning") return ZUIGT;
+  if (st === "returning") return { tekst: "rijdt terug", kleur: "var(--good)" };
+  if (!["idle", "paused", "error"].includes(st)) return null;
+  if (st === "error" && !x.fout) {
+    if (x.status === "Mission Complete") return KLAAR;
+    if (x.status === "Spot Cleaning") return ZUIGT;
+  }
+  if (st === "error" || x.fout) {
+    const wat = x.status === "Base Unplugged" ? "dock heeft geen stroom" : FOUT.find(([codes]) => codes.includes(x.fout))?.[1];
+    return { tekst: wat ? `storing, ${wat}` : "storing", kort: "storing", kleur: "var(--bad)", let: true };
+  }
+  return st === "idle" ? KLAAR : { tekst: "staat stil", kleur: "var(--sunf)", let: true };
+}
+
 export function useRoomba(live) {
   const [, force] = useState(0);
   useEffect(() => {

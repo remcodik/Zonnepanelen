@@ -79,7 +79,7 @@ export default function NuAan({ d, log, now, go }) {
     <div className="hz-aan" ref={el}>
       <div className="hz-aan-rij" role="group" aria-label="Nu aan">
         {lijst.map((x) => (
-          <button key={x.id} aria-expanded={x.vraag ? open === "vraag" : x.beurt ? open === x.beurt.app : undefined} className={x.vraag ? "vraag" : x.klaar ? "klaar" : ""} aria-label={x.klaar ? `${x.naam} om ${x.tekst}, tik om weg te halen` : undefined} onClick={() => tik(x)}>
+          <button key={x.id} aria-expanded={x.vraag ? open === "vraag" : x.beurt ? open === x.beurt.app : undefined} className={x.vraag ? "vraag" : x.klaar ? "klaar" : ""} style={x.let ? { boxShadow: `inset 0 0 0 1.5px ${x.kleur}` } : undefined} aria-label={x.klaar ? `${x.naam} om ${x.tekst}, tik om weg te halen` : undefined} onClick={() => tik(x)}>
             <Icon d={x.icon} size={16} style={{ color: x.kleur }} /><b>{x.naam}</b>{x.tekst && <span>{x.tekst}</span>}{x.klaar && <i aria-hidden="true">✕</i>}
           </button>
         ))}
