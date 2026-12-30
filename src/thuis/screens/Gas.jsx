@@ -8,6 +8,8 @@ import { DeltaChip } from "../viz.jsx";
 import { useDoelen } from "../doelen.js";
 import { Lijnen, Staven, Tegen } from "./HuisAuto.jsx";
 import Doelen from "./Doelen.jsx";
+import Notities, { Notitie } from "./Notities.jsx";
+import { useNotities } from "../notities.js";
 import Uitklap from "./Uitklap.jsx";
 
 const SOORT = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"]];
@@ -18,12 +20,12 @@ const graad = (t) => `${nf(t, Math.abs(t) < 10 ? 1 : 0)} °C`;
 
 const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
 
-function PerUur({ g, dag, prijs }) {
+function PerUur({ g, dag, prijs, notities }) {
   const [uur, setUur] = useState(null);
   const vakken = useMemo(() => {
     const by = new Map(g.uren.filter(([t]) => nlDate(t) === dag).map(([t, v]) => [nlHour(t), v]));
-    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, label: i % 6 ? "" : hh(i), huis: by.get(i) ?? 0, auto: 0, norm: g.profiel?.[i], leeg: !by.has(i) })) : null;
-  }, [g, dag]);
+    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, label: i % 6 ? "" : hh(i), huis: by.get(i) ?? 0, auto: 0, norm: g.profiel?.[i], leeg: !by.has(i), merk: notities.some((n) => n.tijd && Number(n.tijd.slice(0, 2)) === i) })) : null;
+  }, [g, dag, notities]);
   if (!vakken) return null;
   const s = vakken[uur] || vakken.reduce((a, b) => (b.huis > a.huis ? b : a));
   const wat = (x) => (x.leeg ? "niet gemeten" : m3(x.huis, 2));
@@ -82,19 +84,30 @@ function Wanneer({ g, demo }) {
   );
 }
 
+const GEEN = [];
 function Overzicht({ g, tariffs, lijn }) {
+  const nt = useNotities(), lijst = nt.lijst || GEEN;
   const [soort, setSoort] = useState("dag");
   const [kies, setKies] = useState(null);
   const { doel, gem: cbs } = useDoelen();
   const vakken = useMemo(() => periodes(g.dagen.map((d) => ({ ...d, huis: d.m3, auto: 0 })), soort)
-    .map((x) => ({ ...x, norm: soort === "dag" && x.list[0]?.vol ? gasBijWeer(lijn, x.list[0]) : null, doel: gasPerVak(x, soort, doel?.gas), gem: gasPerVak(x, soort, cbs?.gas) })), [g, soort, lijn, doel, cbs]);
+    .map((x) => ({ ...x, notities: lijst.filter((n) => n.date >= x.van && n.date <= x.tot) }))
+    .map((x) => ({ ...x, merk: x.notities.length > 0, norm: soort === "dag" && x.list[0]?.vol ? gasBijWeer(lijn, x.list[0]) : null, doel: gasPerVak(x, soort, doel?.gas), gem: gasPerVak(x, soort, cbs?.gas) })), [g, soort, lijn, doel, cbs, lijst]);
   const met = vakken.filter((x) => x.dagen), vandaag = nlDate();
   const sel = met.find((x) => x.k === kies) || (soort === "dag" ? met.findLast((x) => !x.loopt && x.list[0].vol) : null) || met.at(-1);
   const vol = g.dagen.filter((d) => d.vol).slice(-7), n = vol.length, gem = n ? som(vol, (d) => d.m3) / n : null;
   const kost = gasKosten(vol, tariffs), prijs = tariffFor(tariffs, vandaag)?.gas ?? null;
   const nu = g.dagen.find((d) => d.date === vandaag);
   const knop = <div className="seg" role="group" aria-label="Periode" style={{ gridTemplateColumns: "repeat(3,minmax(0,1fr))" }}>{SOORT.map(([k, l]) => <button key={k} aria-pressed={k === soort} onClick={() => { setSoort(k); setKies(null); }}>{l}</button>)}</div>;
-  if (!sel) return <section className="card va">{knop}<p className="note">In deze periode is geen gas gemeten.</p></section>;
+  // Tik op een notitie: de kleinste periode waarin die dag gemeten is.
+  const toon = (n) => {
+    for (const [s] of SOORT) {
+      const x = periodes(g.dagen, s).find((p) => n.date >= p.van && n.date <= p.tot && p.dagen);
+      if (x) { setSoort(s); setKies(x.k); return; }
+    }
+  };
+  const blok = <Notities nt={nt} toon={toon} />;
+  if (!sel) return <><section className="card va">{knop}<p className="note">In deze periode is geen gas gemeten.</p></section>{blok}</>;
 
   // Een dag tegen wat bij dit weer hoort (anders tegen het gemiddelde), een week of maand tegen de vorige. Alleen hele dagen.
   const perDag = (list) => { const l = list.filter((d) => d.vol); return l.length ? som(l, (d) => d.m3) / l.length : null; };
@@ -106,6 +119,7 @@ function Overzicht({ g, tariffs, lijn }) {
   const selKost = gasKosten(sel.list, tariffs);
   const fmt = (x) => (x.dagen ? `${x.naam}: ${m3(x.huis)}` : `${x.naam}: niet gemeten`);
   return (
+    <>
     <section className="card va">
       <div className="va-cijfers">
         {nu && <Cijfer naam="Vandaag" v={nf(nu.m3, 1)} eenheid="m³" sub={prijs == null ? "tarief ontbreekt" : euro(nu.m3 * prijs)} />}
@@ -119,15 +133,19 @@ function Overzicht({ g, tariffs, lijn }) {
         <div className="va-regel"><span className="va-naam">{sel.naam}{stand}</span><b className="num groot">{m3(sel.huis)}</b><small>{selKost == null ? "" : euro(selKost)}</small></div>
         {(pct != null || dag?.temp != null) && <div className="va-verschil">{pct != null && (pct === 0 ? <span>Evenveel {waarmee.replace("dan", "als")}</span> : <><DeltaChip pct={pct} /><span>{waarmee}</span></>)}{dag?.temp != null && <span style={{ marginLeft: "auto" }}>{graad(dag.temp)} buiten</span>}</div>}
         {(!dag || (!sel.loopt && dag.vol)) && <Tegen v={sel.huis} doel={sel.doel} gem={sel.gem} fmt={m3} />}
+        {sel.notities.map((n) => <div className="nt-bij" key={n.id}><Notitie n={n} /></div>)}
       </div>
-      {dag && <PerUur key={sel.k} g={g} dag={sel.k} prijs={tariffFor(tariffs, sel.k)?.gas ?? null} />}
+      {dag && <PerUur key={sel.k} g={g} dag={sel.k} prijs={tariffFor(tariffs, sel.k)?.gas ?? null} notities={sel.notities} />}
       <details className="va-uitleg">
         <summary>Uitleg</summary>
         <p className="note">Per dag is het gemiddelde over de laatste {n === 1 ? "hele dag" : `${n || 7} hele dagen`}. De bedragen zijn m³ keer je gastarief, zonder vaste kosten.</p>
         {cbs && <p className="note">De lijnen gaan mee met het weer: op een koude dag mag er meer gas door dan op een zachte. Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.gas)} m³ per jaar bij normaal weer (CBS, 2025). Je woning kies je bij Doel wijzigen.</p>}
         <p className="note">{doel?.gas ? "" : lijn ? "Het streepje op een dag is wat je bij die buitentemperatuur normaal gebruikt, uit je eigen stookdagen. " : "Na ongeveer 8 koude dagen met verschil in temperatuur komt er een streepje bij: wat je normaal gebruikt bij dat weer. "}Per uur is het streepje je gemiddelde op dat uur.</p>
+        {lijst.length > 0 && <p className="note">Een staande lijn met een bolletje is een notitie: vanaf daar is er iets veranderd. De dag zelf is half oud, half nieuw. Bij twee wijzigingen kort na elkaar zie je alleen wat ze samen doen.</p>}
       </details>
     </section>
+    {blok}
+    </>
   );
 }
 

@@ -15,9 +15,10 @@ const TOEN = { week: "dan de week ervoor", maand: "dan de maand ervoor" };
 
 // Staven huis, met de auto er bovenop als dat aan staat. Een stip onder de staaf = toen laadde de auto.
 // vast = deel dat altijd aan staat (onderin, donker); norm = streepje op wat normaal is.
+// merk = hier is iets veranderd: een streepje aan de linkerkant van het vak, met een bolletje bovenaan.
 // doel en gem = lijn over de staven heen (je doel, en het gemiddelde van een huishouden van één persoon).
 export function Staven({ vakken, metAuto, sel, onKies, hoogte = 150, dicht = false, groep, fmt, eenheid = "kWh", maat = true }) {
-  const max = Math.max(0.1, ...vakken.map((x) => Math.max(x.norm || 0, (x.doel || 0) * 1.04, (x.gem || 0) * 1.04, x.huis + (metAuto ? x.auto : 0))));
+  const max = Math.max(0.1, ...vakken.map((x) => Math.max(x.norm || 0, (x.doel || 0) * 1.04, (x.gem || 0) * 1.04, x.huis + (metAuto ? x.auto : 0)))) * (vakken.some((x) => x.merk) ? 1.12 : 1); // ruimte voor het bolletje
   const h = (v) => `${(v / max) * 100}%`;
   return (
     <div className={`va-staven${dicht ? " dicht" : ""}`} role="group" aria-label={groep} style={{ height: hoogte }}>
@@ -30,6 +31,7 @@ export function Staven({ vakken, metAuto, sel, onKies, hoogte = 150, dicht = fal
               {metAuto && x.auto > 0 && <i className="auto" style={{ height: h(x.auto) }} />}
               {x.huis - vast > 0 && <i className={`huis${x.loopt ? " loopt" : ""}`} style={{ height: h(x.huis - vast) }} />}
               {vast > 0 && <i className="vast" style={{ height: h(vast) }} />}
+              {x.merk && <b className="merk" />}
               {x.norm > 0 && <s style={{ bottom: h(x.norm) }} />}
               {x.gem > 0 && <s className="gem" style={{ bottom: h(x.gem) }} />}
               {x.doel > 0 && <s className="doel" style={{ bottom: h(x.doel) }} />}
