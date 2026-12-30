@@ -310,6 +310,10 @@ Euro = m³ x `gas`-tarief van die dag, zonder vaste kosten. Het streepje "normaa
 de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. Verwarming en warm water zijn niet los te meten.
 Na een storing van de Pi klopt het dagtotaal nog (de teller liep door); de uren zelf staan op "niet gemeten".
 
+Notities ("Wat je hebt veranderd", `/api/thuis/notities`): dag, eventueel een tijd, en een korte tekst. Elke notitie is een staande
+lijn in de gasgrafiek, in het vak van die dag, week of maand. Opgeslagen in Redis (`thuis:notities`), alleen ingelogd te lezen; nooit
+in de code zetten. Een link `#inzicht/gas/<base64url van {"notities":[{"date","tijd","tekst"}]}>` zet ze klaar, opslaan doe je zelf.
+
 ## Herinneringen op Dag (24 dec)
 
 Apple geeft een website geen toegang tot Herinneringen. De Home Assistant-app op de iPhone kan wel één lijst
