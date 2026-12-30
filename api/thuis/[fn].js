@@ -23,6 +23,7 @@
 //   /api/thuis/bereik  gemeten km per % accu bij de buitentemperatuur, plus de temperatuur nu en morgen
 //   /api/thuis/doelen eigen verbruiksdoelen voor huis, altijd aan en gas (opslaan alleen ingelogd)
 //   /api/thuis/notities wat er aan de verwarming veranderd is, voor de gasgrafiek (alleen ingelogd)
+//   /api/thuis/gasperiodes gas over meerdere dagen uit een andere app, voor de vergelijking voor en na (alleen ingelogd)
 //   /api/thuis/roomba  op welke dagen de Roomba deze week al zoog
 //   /api/thuis/herinneringen open herinneringen uit HA, en afvinken (alleen ingelogd)
 //   /api/thuis/recepten eigen recepten, plus wat de iPhone deelt
@@ -55,6 +56,7 @@ import bereik from '../_lib/thuis/bereik.js';
 import laadsnelheid from '../_lib/thuis/laadsnelheid.js';
 import doelen from '../_lib/thuis/doelen.js';
 import notities from '../_lib/thuis/notities.js';
+import gasperiodes from '../_lib/thuis/gasperiodes.js';
 import roomba from '../_lib/thuis/roomba.js';
 import recepten from '../_lib/thuis/recepten.js';
 import boodschappen from '../_lib/thuis/boodschappen.js';
@@ -81,7 +83,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, agenda, knoppen, dag, verbruik, laadsnelheid, bereik, doelen, notities, roomba, recepten, boodschappen, herinneringen, beurten, regels, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, agenda, knoppen, dag, verbruik, laadsnelheid, bereik, doelen, notities, gasperiodes, roomba, recepten, boodschappen, herinneringen, beurten, regels, zon: zonPublic };
 
 // Home Assistant via Funnel kan 25 s nodig hebben om te verbinden.
 export const config = { maxDuration: 60 };
