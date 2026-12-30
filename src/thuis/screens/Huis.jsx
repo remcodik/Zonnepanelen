@@ -3,6 +3,7 @@
 import Afval from "./Afval.jsx";
 import Apparaten from "./Apparaten.jsx";
 import { BeurtRij } from "./Beurten.jsx";
+import { StekkerRij } from "./Stekker.jsx";
 import Deurbel from "./Deurbel.jsx";
 import { EigenKnoppen, useAlles } from "./Acties.jsx";
 import { useRoomba } from "../roomba.js";
@@ -11,7 +12,7 @@ export default function Huis({ d, ctx, auth, go, sub, deel }) {
   const { all } = useAlles(d, ctx);
   useRoomba(d.live);
   if (deel === "knoppen") return <EigenKnoppen all={all} go={go} />;
-  if (deel === "apparaten") return <><Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} /><BeurtRij d={d} go={go} /></>;
+  if (deel === "apparaten") return <><Apparaten d={d} ctx={ctx} all={all} go={go} sub={sub} /><BeurtRij d={d} go={go} /><StekkerRij d={d} go={go} /></>;
   const live = d.live;
   // person.* in HA: "home", "not_home", een zone-naam, of unknown/unavailable als de HA-app niets doorgeeft.
   const pr = d.devices.presence;

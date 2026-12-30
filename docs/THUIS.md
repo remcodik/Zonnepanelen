@@ -348,6 +348,16 @@ minstens een half uur aan de eigen meter laadde, 150 m rondom (Redis `thuis:auto
 Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens toont de regel
 "accu onbekend" in plaats van een voorbeeldpercentage.
 
+## Meetstekker: één stekker die rondgaat (30 dec)
+`#huis/stekker`, te openen vanaf Dag (de knop met het stekkertje), Huis > Apparaten en Inzicht > Stroom.
+- De stekker weet niet wat eraan hangt: Remco kiest het apparaat. "Volgend apparaat" sluit het vorige af met dezelfde tijd en stand.
+- Verbruik = kWh-teller min de stand bij het begin. Per jaar = gemiddelde per dag x 365 x stroomtarief, pas na 1 dag; "voorlopig" tot 7 dagen. Twee keer gemeten telt samen.
+- De lijst staat in `LIJST` (`api/_lib/stekker.js`), iets anders typen kan ook. Ventilatie (Perilex) en inductie passen niet op een gewone stekker.
+- Met Home Assistant (HomeWizard Energy Socket): `vindStekker` koppelt vermogen en teller vanzelf als er precies één stekker is; anders bij Instellingen > Aansluiten. Is de stekker al uit het stopcontact, dan telt de laatste stand van de 6 uur ervoor. HomeWizard geeft bij teller 0 "onbekend" door: dan vraagt de app de stand.
+- Zonder Home Assistant vul je de stand met de hand in. Beide gaan door elkaar, zolang het dezelfde teller is.
+- De app kan de stekker niet uitzetten: er hangt een vriezer aan.
+- Opslag: Redis-hash `thuis:stekker`; de laatst gelezen stand in `thuis:stekker:laatst` (voor als de Pi weg is).
+
 ## Apparaten meten: vaatwasser, wasmachine, droger, oven, inductie en korte proeven (24 dec)
 Huis > "Apparaten meten" (`#huis/beurten`), ook te openen bij Inzicht > Stroom, plus de knoppen "Meet vaatwas", "Meet was" en "Meet oven".
 Remco tikt als hij het apparaat aanzet; de knop zet het apparaat zelf niet aan. Achteraf invullen kan tot 8 dagen terug.

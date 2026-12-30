@@ -10,6 +10,7 @@ import { getJson } from "../api.js";
 import { APPLIANCES, LAMP_W } from "../../../api/_lib/thuis-config.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
+import { useStekker } from "../stekker.js";
 import { sluipNu } from "../verbruik.js";
 import { Q } from "../viz.jsx";
 import Uitklap from "./Uitklap.jsx";
@@ -30,6 +31,7 @@ function useLeren(live) {
 
 export function useBreakdown(d) {
   const leer = useLeren(d.energy.live);
+  const { w: stekkerW, nu: stekkerNu } = useStekker(d), inStekker = stekkerW != null ? stekkerNu?.naam || "Meetstekker" : null;
   return useMemo(() => {
     const e = d.energy;
     const huis = (e.huis ?? 0) + (e.auto ?? 0); // hier tellen we alles achter de meter: woning + auto
@@ -44,13 +46,17 @@ export function useBreakdown(d) {
       : d.lamps.map((l) => ({ id: l.id, name: l.name, w: Math.round(lampW(l)), how: "geschat" }));
     const lw = lampKids.reduce((a, k) => a + k.w, 0);
     parts.push({ id: "lampen", name: `Lampen (${lampKids.length})`, w: lw, c: "#FFB866", how: lampKids.some((k) => k.how === "gemeten") ? "gemeten" : "geschat", kids: lampKids.sort((a, b) => b.w - a.w) });
+    // De meetstekker meet dit apparaat echt: de schatting ervan telt dan niet nog eens mee.
+    if (inStekker) parts.push({ id: "stekker", name: inStekker, w: Math.round(stekkerW), c: "#5FE0A0", how: "gemeten" });
+    const gemeten = (inStekker || "").toLowerCase();
     for (const a of APPLIANCES) {
+      if (a.name.toLowerCase().split(" en ").some((n) => gemeten.startsWith(n)) && !gemeten.includes("garage")) continue;
       const m = d.meters?.[a.id];
       if (m != null) parts.push({ id: a.id, name: a.name, w: m, c: a.c, how: "gemeten" });
       else if (a.est) parts.push({ id: a.id, name: a.name, w: a.est, c: a.c, how: "geschat" });
     }
     const PAL = ["#5E9BFF", "#2DD4BF", "#A98CFF", "#F472B6", "#FACC15", "#34D399", "#FB923C", "#94A3B8"];
-    devs.filter((x) => !x.lamp).forEach((x, i) => {
+    devs.filter((x) => !x.lamp && !(x.kind && gemeten.startsWith(x.kind))).forEach((x, i) => {
       const g = leer?.[x.id];
       const learned = g?.ok && x.w > 0; // aan, en we hebben een betrouwbare sprong geleerd
       parts.push({ id: x.id, name: x.name, w: learned ? g.w : x.w, c: PAL[i % PAL.length], how: learned ? "afgeleid" : x.how, auto: !!x.kind, weg: x.weg, kwh: g?.ok ? g.kwhPerRun : x.demoKwh,
@@ -62,7 +68,7 @@ export function useBreakdown(d) {
     // Zonder Home Assistant is alles een voorbeeld: zeg dat dan ook.
     const out = e.live ? parts : parts.map((p) => ({ ...p, how: "demo" }));
     return { huis: Math.max(huis, known), parts: out, live: e.live };
-  }, [d.energy, d.lamps, d.meters, d.verbruikers, leer]);
+  }, [d.energy, d.lamps, d.meters, d.verbruikers, leer, stekkerW, inStekker]);
 }
 
 export default function Verbruik({ d, sluip }) {
@@ -81,7 +87,7 @@ export default function Verbruik({ d, sluip }) {
   // Tips met jouw tarieven; alleen wat echt iets oplevert.
   const tips = [];
   if (koel?.how === "geschat")
-    tips.push({ t: "Meet je koelkast en vriezer", s: `Nu geschat op ~${koel.w} W gemiddeld (≈ ${euro(perJaar(koel.w) || 0, 0)} per jaar). Een oude vriezer kan het dubbele zijn: een meetstekker (~€35) laat het in een week zien.` });
+    tips.push({ t: "Meet je koelkast en vriezer", s: `Nu geschat op ~${koel.w} W gemiddeld (≈ ${euro(perJaar(koel.w) || 0, 0)} per jaar). Een oude vriezer kan het dubbele zijn: zet de meetstekker er een week tussen.` });
   const t27 = tariffFor(d.settings?.tariffs, nlDate() < SALDERING_END ? SALDERING_END : nlDate()), terug27 = zonWaarde(t27, SALDERING_END);
   if (t27?.stroom != null && terug27 != null)
     tips.push({ t: "Vanaf 2027: verbruik op zonuren", s: `Elke kWh die je zelf gebruikt is dan ${euro(t27.stroom - terug27)} waard. Wasmachine, droger en vaatwasser overdag: ~250 kWh per jaar ≈ ${euro(250 * (t27.stroom - terug27), 0)}.` });

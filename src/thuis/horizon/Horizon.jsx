@@ -22,6 +22,7 @@ import Huis from "../screens/Huis.jsx";
 import Boodschappen from "../screens/Boodschappen.jsx";
 import Recepten from "../screens/Recepten.jsx";
 import Beurten from "../screens/Beurten.jsx";
+import Stekker from "../screens/Stekker.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
 import { aantalOpLijst } from "../boodschappen.js";
 import { useRecepten } from "../recepten.js";
@@ -43,7 +44,7 @@ const APPARAAT = ["apparaten", "auto", "licht", "tv", "roomba", "vaat", "meten"]
 function deelVan(scherm, sub) {
   if (scherm === "laden") return sub === "sessies" ? null : ["week", "opbrengst"].includes(sub) ? sub : "laden";
   if (scherm === "recepten") return receptNaam(sub) === "Recepten" ? "recepten" : null;
-  if (scherm === "huis") return sub === "beurten" ? null : ["rond", "boodschappen"].includes(sub) ? sub : APPARAAT.includes(sub) ? "apparaten" : "knoppen";
+  if (scherm === "huis") return ["beurten", "stekker"].includes(sub) ? null : ["rond", "boodschappen"].includes(sub) ? sub : APPARAAT.includes(sub) ? "apparaten" : "knoppen";
   return null;
 }
 function Delen({ d, van, deel, go }) {
@@ -147,8 +148,8 @@ export default function Horizon({ d, now, route, go, auth, dark, ipad, dwars }) 
   }
 
   const deel = deelVan(scherm, route.sub);
-  const beurt = scherm === "huis" && route.sub === "beurten";
-  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda en taken" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? "Meten" : "Huis", recepten: deel ? "Huis" : receptNaam(route.sub), acties: "Knoppen" }[scherm];
+  const beurt = scherm === "huis" && ["beurten", "stekker"].includes(route.sub);
+  const naam = scherm === "nu" ? (route.sub === "agenda" ? "Agenda en taken" : "Vandaag") : scherm === "lampen" ? "Licht" : scherm === "laden" && route.sub !== "sessies" ? "Auto" : scherm === "instellingen" ? INSTEL[route.sub] || "Instellingen" : { laden: "Laadsessies", inzicht: "Inzicht", huis: beurt ? (route.sub === "stekker" ? "Meetstekker" : "Meten") : "Huis", recepten: deel ? "Huis" : receptNaam(route.sub), acties: "Knoppen" }[scherm];
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
   const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden", "opbrengst") : beurt ? naar("huis", "apparaten") : scherm === "recepten" && !deel ? naar("recepten") : null;
@@ -177,7 +178,7 @@ export default function Horizon({ d, now, route, go, auth, dark, ipad, dwars }) 
           {scherm === "lampen" && <Licht d={d} dark={dark} ipad={ipad || dwars} go={go} ctx={ctx} beheer={route.sub === "scenes"} />}
           {scherm === "laden" && (route.sub === "sessies" ? <Sessies d={d} go={go} /> : deel === "week" ? <Week d={d} go={go} ipad={ipad} /> : deel === "opbrengst" ? <LaadOpbrengst d={d} go={go} ipad={ipad} /> : <><KnopRij d={d} ctx={ctx} go={go} scherm="auto" /><Accu d={d} ctx={ctx} dark={dark} /><Laden d={d} ctx={ctx} /><Bereik d={d} ctx={ctx} /></>)}
           {scherm === "inzicht" && <Inzicht d={d} sub={route.sub} go={go} />}
-          {beurt && <Beurten d={d} />}
+          {beurt && (route.sub === "stekker" ? <Stekker d={d} now={now} /> : <Beurten d={d} />)}
           {deel === "knoppen" && <KnopRij d={d} ctx={ctx} go={go} scherm="huis" alles />}
           {scherm === "recepten" && <Recepten d={d} go={go} sub={route.sub} />}
           {deel === "boodschappen" && <Boodschappen d={d} go={go} />}
