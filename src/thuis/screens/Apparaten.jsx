@@ -47,7 +47,7 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
   const bij = (f) => all.filter((a) => a.group !== "eigen" && f(a.id, a));
   const een = (id) => all.find((a) => a.id === id);
   const snel = (id, k) => { const a = een(id); return a && { k, on: a.on, run: a.run, aria: a.t }; };
-  const car = d.car, tv = d.devices.tv === "on", zuigt = d.devices.roomba === "cleaning";
+  const car = d.car, tv = d.devices.tv === "on", tvW = d.verbruikers?.find((x) => x.kind === "tv")?.w, zuigt = d.devices.roomba === "cleaning";
   const rw = roombaWeek();
   const aan = d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0);
   const vb = d.live ? "" : " · voorbeeld";
@@ -74,7 +74,7 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
       </Rij>
     ),
     tv: (
-      <Rij id="tv" icon={P.tv} kleur="#9B7BFF" naam="Tv" status={`${[null, "unknown", "unavailable"].includes(d.devices.tv) ? "Onbekend" : tv ? "Staat aan" : "Staat uit"}${vb}`} open={sub === "tv"} snel={snel("tv", tv ? "Zet uit" : "Zet aan")}>
+      <Rij id="tv" icon={P.tv} kleur="#9B7BFF" naam="Tv" status={`${[null, "unknown", "unavailable"].includes(d.devices.tv) ? "Geen verbinding, aan of uit onbekend" : tv ? `Staat aan${tvW ? `, ongeveer ${nf(tvW)} W` : ""}` : "Staat uit"}${vb}`} open={sub === "tv"} snel={snel("tv", tv ? "Zet uit" : "Zet aan")}>
         <Tegels list={bij(isTv)} />
       </Rij>
     ),

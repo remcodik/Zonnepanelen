@@ -370,6 +370,9 @@ De Samsung-koppeling kan een tv alleen uitzetten. Aanzetten lukt pas met een aut
 "Apparaat is verzocht om in te schakelen" (`samsungtv.turn_on`) en een actie die de tv wekt, zoals een Wake on LAN-pakket.
 Zonder die automatisering antwoordt HA met status 400. De app zegt dan dat de wek-automatisering ontbreekt; Film en eigen knoppen
 voeren hun andere stappen gewoon uit.
+Aan of uit komt uit Home Assistant (`media_player`, elke 10 seconden). Het verbruik van de tv is een schatting: 80 W als hij aan staat.
+Meldt HA "unavailable", dan toont Inzicht > Verbruik "onbekend" en niet "uit". Let op: kent HA het MAC-adres maar klopt het IP-adres
+niet meer, dan meldt HA gewoon "uit", ook als de tv aan staat. Dat kan de app niet zien; herstel het in HA met Opnieuw configureren.
 
 ## Rustiger schermen (27 dec)
 - Dag toont geen beursprijs en geen zin meer. Bij slepen of "Morgen" staat er alleen iets als er op dat moment iets gebeurt (zon onder, vertrek).

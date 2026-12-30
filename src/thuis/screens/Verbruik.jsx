@@ -53,7 +53,7 @@ export function useBreakdown(d) {
     devs.filter((x) => !x.lamp).forEach((x, i) => {
       const g = leer?.[x.id];
       const learned = g?.ok && x.w > 0; // aan, en we hebben een betrouwbare sprong geleerd
-      parts.push({ id: x.id, name: x.name, w: learned ? g.w : x.w, c: PAL[i % PAL.length], how: learned ? "afgeleid" : x.how, auto: !!x.kind, kwh: g?.ok ? g.kwhPerRun : x.demoKwh,
+      parts.push({ id: x.id, name: x.name, w: learned ? g.w : x.w, c: PAL[i % PAL.length], how: learned ? "afgeleid" : x.how, auto: !!x.kind, weg: x.weg, kwh: g?.ok ? g.kwhPerRun : x.demoKwh,
         sub: g?.ok ? `geleerd uit ${g.runs}× aan · ~${nf(g.w)} W, ${nf(g.kwhPerRun, 1)} kWh per keer` : g?.runs ? `${g.runs}× aan gezien, te klein om uit de meter te halen` : x.demoSub || null });
     });
     const known = parts.reduce((a, p) => a + p.w, 0);
@@ -108,9 +108,10 @@ export default function Verbruik({ d, sluip }) {
                 <span style={{ flex: 1, fontSize: 16, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   <span className={`qd q-${p.how}`} title={p.how} style={{ marginRight: 6, verticalAlign: "middle" }} />{p.name}{p.kids && <span className="mute" style={{ fontSize: 12 }}> {openLamp ? "▴" : "▾"}</span>}
                 </span>
-                <span className="num" style={{ fontSize: 16, width: 64, textAlign: "right" }}>{p.w > 0 || p.id === "overig" ? `${nf(p.w)} W` : "uit"}</span>
+                <span className="num" style={{ fontSize: 16, minWidth: 64, textAlign: "right" }}>{p.w > 0 || p.id === "overig" ? `${nf(p.w)} W` : p.weg ? "onbekend" : "uit"}</span>
                 <span className="num mute" style={{ fontSize: 14, width: 70, textAlign: "right" }}>{p.auto ? (p.kwh != null && t?.stroom != null ? `${euro(p.kwh * t.stroom)}/keer` : "") : p.w > 0 && perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
               </div>
+              {p.weg && <div className="mute" style={{ fontSize: 11.5, margin: "-6px 0 6px 20px" }}>geen verbinding met Home Assistant, dus niet te zien of hij aan staat</div>}
               {p.sub && <div className="mute" style={{ fontSize: 11.5, margin: "-6px 0 6px 20px" }}>{p.sub}</div>}
               {p.kids && openLamp && (
                 <div style={{ display: "flex", flexDirection: "column", padding: "0 0 8px 20px", gap: 2 }}>
