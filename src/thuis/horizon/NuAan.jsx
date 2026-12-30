@@ -3,11 +3,13 @@
 // de eindtijd, om die aan te passen.
 import { useEffect, useRef, useState } from "react";
 import { Icon, P } from "../icons.jsx";
-import { addDays, nlDate, time } from "../format.js";
+import { addDays, nf, nlDate, time } from "../format.js";
 import { nlTs } from "../../../api/_lib/nltime.js";
 import { MAX_DUUR } from "../../../api/_lib/beurten.js";
 import { APPARATEN, bewaar, duurVan, gezien, klaarNu, kortst, lopend, stapVan, useBeurten, verwijder } from "../beurten.js";
-import { nuAan } from "../aan.js";
+import { nuAan, watt, GROOT } from "../aan.js";
+import { useStekker } from "../stekker.js";
+import { WEEK } from "../../../api/_lib/stekker.js";
 
 const NEGEER = "thuis:onbekend"; // "weet ik niet": pas weer vragen als het daarna opnieuw begint
 const MIN = 60000;
@@ -43,8 +45,12 @@ function Eind({ b, say, sluit, klaar, go }) {
   );
 }
 
+// Wat er bij de meetstekker staat: het vermogen van nu, anders het verbruik per dag, en hoe ver de week is.
+const stekkerTekst = (st) => [st.demo && "voorbeeld", st.w != null ? watt(st.w) : st.app?.perDag != null && `${nf(st.app.perDag, 1)} kWh per dag`, st.weekVol ? "klaar, volgende" : `dag ${st.dag} van ${WEEK}`].filter(Boolean).join(", ");
+
 export default function NuAan({ d, log, now, go }) {
   const { beurten } = useBeurten();
+  const st = useStekker(d, now);
   const [open, setOpen] = useState(null); // "vraag" of het apparaat waarvan de eindtijd openstaat
   const [weg, setWeg] = useState(() => Number(sessionStorage.getItem(NEGEER)) || 0);
   const el = useRef();
@@ -58,9 +64,9 @@ export default function NuAan({ d, log, now, go }) {
   }, [open]);
 
   // Laadt de auto, dan staat dat al in de stroomtekening eronder.
-  const lijst = nuAan(d, log, beurten, now).filter((x) => !(x.id === "auto" && x.tekst) && (!x.vraag || x.vraag.sinds > weg));
+  const lijst = nuAan(d, log, beurten, now).filter((x) => !(x.id === "auto" && x.tekst) && (!x.vraag || (x.vraag.sinds > weg && !(st.w > GROOT * 0.6)))); // trekt het apparaat in de meetstekker zoveel, dan is dat het antwoord
   const vraag = lijst.find((x) => x.vraag)?.vraag;
-  if (!lijst.length) return null;
+  if (!lijst.length && !st.nu) return null;
   const gevraagd = () => { sessionStorage.setItem(NEGEER, String(now)); setWeg(now); setOpen(null); };
   const kies = (app) => {
     // De vraag komt pas na minstens 5 minuten: een magnetron draait dan langer dan zijn standaardtijd, en is zo klaar.
@@ -77,12 +83,13 @@ export default function NuAan({ d, log, now, go }) {
   };
   return (
     <div className="hz-aan" ref={el}>
-      <div className="hz-aan-rij" role="group" aria-label="Nu aan">
+      <div className="hz-aan-rij" role="group" aria-label="Nu aan en in de meetstekker">
         {lijst.map((x) => (
           <button key={x.id} aria-expanded={x.vraag ? open === "vraag" : x.beurt ? open === x.beurt.app : undefined} className={x.vraag ? "vraag" : x.klaar ? "klaar" : ""} style={x.let ? { boxShadow: `inset 0 0 0 1.5px ${x.kleur}` } : undefined} aria-label={x.klaar ? `${x.naam} om ${x.tekst}, tik om weg te halen` : undefined} onClick={() => tik(x)}>
             <Icon d={x.icon} size={16} style={{ color: x.kleur }} /><b>{x.naam}</b>{x.tekst && <span>{x.tekst}</span>}{x.klaar && <i aria-hidden="true">✕</i>}
           </button>
         ))}
+        {st.nu && <button className={st.weekVol ? "klaar" : ""} aria-label={`Meetstekker: ${st.nu.naam}, ${stekkerTekst(st)}`} onClick={() => go("huis", "stekker")}><Icon d={P.stekker} size={16} style={{ color: "#5FE0A0" }} /><b>{st.nu.naam}</b><span>{stekkerTekst(st)}</span></button>}
       </div>
       {beurt && <Eind key={beurt.id} b={beurt} say={d.say} go={go} sluit={() => setOpen(null)} klaar={gevraagd} />}
       {open === "vraag" && vraag && (

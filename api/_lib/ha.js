@@ -4,7 +4,7 @@
 //   HA_TOKEN = long-lived access token (HA > profiel > Beveiliging)
 // Zonder deze env vars draait de app in demo-modus.
 import { HttpError } from './enphase.js';
-import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER, DEVICES, vindLaadvermogen, vindDeurbel } from './thuis-config.js';
+import { allEntities, ALLOWED_SERVICES, INVERTER_RE, POWER, DEVICES, vindLaadvermogen, vindDeurbel, vindStekker } from './thuis-config.js';
 import { getMap, setMappings, toActual, reverse } from './entitymap.js';
 import { haBase, haRequest } from './ha-net.js';
 
@@ -32,11 +32,11 @@ export function toWatt(id, s) {
   return { state: String(Math.round(v * 1000)), unit: 'W' };
 }
 
-// Het laadvermogen van de auto en de deurbel koppelen zichzelf: hun namen verschillen per apparaat en per taal.
+// Het laadvermogen van de auto, de deurbel en de meetstekker koppelen zichzelf: hun namen verschillen per apparaat en per taal.
 export async function koppelVanzelf(list, map) {
   const er = new Set(list.map((s) => s.entity_id));
   const bezet = new Set(Object.values(map));
-  const gevonden = { ...vindDeurbel(list), [DEVICES.skoda.power]: vindLaadvermogen(list) };
+  const gevonden = { ...vindDeurbel(list), ...vindStekker(list), [DEVICES.skoda.power]: vindLaadvermogen(list) };
   const nieuw = Object.entries(gevonden).filter(([canon, actual]) => actual && !map[canon] && !er.has(canon) && !bezet.has(actual)).map(([canon, actual]) => ({ canon, actual }));
   if (!nieuw.length) return map;
   return setMappings(nieuw).catch(() => ({ ...map, ...Object.fromEntries(nieuw.map((x) => [x.canon, x.actual])) }));

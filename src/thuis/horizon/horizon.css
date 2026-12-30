@@ -622,6 +622,12 @@ button.bt-kop{padding:12px 0;min-height:60px;cursor:pointer}
 .bt-tijd.een{grid-template-columns:minmax(0,1fr)}
 .bt-links{display:flex;flex-direction:column}
 .bt-form h3{margin:0}
+.st-kies{display:flex;flex-wrap:wrap;gap:8px}
+.st-kies button{min-height:44px;padding:0 14px;border:0;border-radius:14px;background:var(--chip);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.st-kies button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.st-knoppen{display:flex;flex-wrap:wrap;gap:8px}.st-knoppen .pill{flex:1 1 auto;padding:0 12px;white-space:nowrap}
+.st-todo{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-top:1px solid var(--line);font-size:17px}.st-todo .act-link{min-height:44px}
+.bt h2+.st-todo{margin-top:8px}
 .va-rij span small.bt-n{padding-left:0}
 
 /* Per apparaat: één regel met de belangrijkste knop, de rest klapt uit */

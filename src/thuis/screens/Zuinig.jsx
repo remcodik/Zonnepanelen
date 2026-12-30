@@ -7,6 +7,7 @@ import { euro, nf } from "../format.js";
 import { vergelijk, maandenTegenVorigJaar, besparing } from "../verbruik.js";
 import HuisAuto, { Nachten, WaarInHuis } from "./HuisAuto.jsx";
 import { BeurtRij } from "./Beurten.jsx";
+import { StekkerRij } from "./Stekker.jsx";
 import Doelen from "./Doelen.jsx";
 import Verbruik from "./Verbruik.jsx";
 
@@ -61,6 +62,7 @@ export default function Zuinig({ d, vb, go }) {
       {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} /></>}
       <Verbruik d={d} sluip={v && !demo ? v : null} />
       <BeurtRij d={d} go={go} />
+      <StekkerRij d={d} go={go} />
       {v && !leeg && <Eerder v={v} demo={demo} tariffs={tariffs} />}
     </>
   );

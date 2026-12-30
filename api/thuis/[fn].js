@@ -29,6 +29,7 @@
 //   /api/thuis/recepten eigen recepten, plus wat de iPhone deelt
 //   /api/thuis/boodschappen boodschappenlijst uit HA: zien, toevoegen, afvinken, verwijderen (alleen ingelogd)
 //   /api/thuis/beurten verbruik per beurt van vaatwasser en wasmachine (noteren alleen ingelogd)
+//   /api/thuis/stekker welk apparaat in de meetstekker zit en wat het gebruikte (alleen ingelogd)
 //   /api/thuis/regels  een slimme regel vandaag overslaan (alleen ingelogd)
 //   /api/thuis/zon     alleen zonnecijfers, openbaar (Claude-widgets op de iPhone)
 import { sendError, HttpError } from '../_lib/enphase.js';
@@ -61,6 +62,7 @@ import roomba from '../_lib/thuis/roomba.js';
 import recepten from '../_lib/thuis/recepten.js';
 import boodschappen from '../_lib/thuis/boodschappen.js';
 import beurten from '../_lib/thuis/beurten.js';
+import stekker from '../_lib/thuis/stekker.js';
 import regels from '../_lib/thuis/regels.js';
 import herinneringen from '../_lib/thuis/herinneringen.js';
 
@@ -83,7 +85,7 @@ async function auth(req, res) {
   }
 }
 
-const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, agenda, knoppen, dag, verbruik, laadsnelheid, bereik, doelen, notities, gasperiodes, roomba, recepten, boodschappen, herinneringen, beurten, regels, zon: zonPublic };
+const ROUTES = { auth, state, service, travel, places, scenes, check, week, wake, klok, sessions, deurbel, dynamisch, leren, widget, afval, agenda, knoppen, dag, verbruik, laadsnelheid, bereik, doelen, notities, gasperiodes, roomba, recepten, boodschappen, herinneringen, beurten, stekker, regels, zon: zonPublic };
 
 // Home Assistant via Funnel kan 25 s nodig hebben om te verbinden.
 export const config = { maxDuration: 60 };

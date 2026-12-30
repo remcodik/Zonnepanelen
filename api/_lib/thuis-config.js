@@ -167,6 +167,26 @@ export const APPLIANCES = [
   { id: 'vaat', name: 'Vaatwasser', meter: 'sensor.vaatwasser_vermogen', est: null, c: '#5E9BFF' },
   { id: 'tv', name: 'TV-hoek', meter: 'sensor.tv_vermogen', est: null, c: '#A98CFF' },
 ];
+// Eén meetstekker die van apparaat naar apparaat gaat (Huis > Meetstekker). Welk apparaat erin zit, kiest Remco in de app.
+export const STEKKER = { kwh: 'sensor.meetstekker_energie', w: 'sensor.meetstekker_vermogen' };
+// De stekker herkennen, van welk merk ook: een vermogenssensor met een kWh-teller van hetzelfde apparaat. Alleen bij precies één.
+const GEEN_STEKKER = /envoy|inverter|omvormer|p1|zon_|net_|huis_|productie|production|opwek|grid|laadpaal|powercalc/i;
+const GEEN_TELLER = /export|teruglever|today|vandaag|month|maand|week|year|jaar|dag/i;
+export function vindStekker(all) {
+  const auto = carWord(all), eigen = new Set(APPLIANCES.map((a) => a.meter));
+  const mag = (s) => s.entity_id.startsWith('sensor.') && !GEEN_STEKKER.test(s.entity_id) && !s.attributes?.source_entity && !eigen.has(s.entity_id) && firstWord(s) !== auto;
+  const tellers = all.filter((s) => mag(s) && dc(s) === 'energy' && /^total/.test(s.attributes?.state_class || '') && !GEEN_TELLER.test(nm(s)));
+  const uit = [];
+  for (const p of all.filter((s) => mag(s) && dc(s) === 'power')) {
+    const w = p.entity_id.split('_');
+    for (const n of [1, 2]) {
+      const t = w.length > n ? tellers.filter((s) => s.entity_id.startsWith(`${w.slice(0, -n).join('_')}_`)) : [];
+      if (t.length === 1 && !uit.some((x) => x[1] === t[0])) uit.push([p, t[0]]);
+      if (t.length) break;
+    }
+  }
+  return uit.length === 1 ? { [STEKKER.w]: uit[0][0].entity_id, [STEKKER.kwh]: uit[0][1].entity_id } : {};
+}
 // Maximaal vermogen per lamp(type) in W bij 100% helderheid (Hue-specificaties, afgerond).
 export const LAMP_W = { color: 9.5, ct: 8.5, dim: 9, plug: 20, go: 6, spot: 5.5, infuse: 30 };
 // Per-omvormer vermogen uit de lokale Envoy-integratie: sensor.inverter_<serienummer>.
@@ -224,6 +244,7 @@ export function allEntities() {
   out.add(DEVICES.presence);
   for (const k of ['skoda', 'roomba', 'tv', 'vaat', 'deurbel']) Object.values(DEVICES[k]).forEach((e) => typeof e === 'string' && out.add(e));
   for (const a of APPLIANCES) if (a.meter) out.add(a.meter);
+  Object.values(STEKKER).forEach((e) => out.add(e));
   for (const r of RULES) out.add(r.entity);
   Object.values(HELPERS).forEach((e) => out.add(e));
   Object.values(DAILY).forEach((e) => out.add(e));
@@ -250,7 +271,8 @@ export function sourceGroups() {
     { key: 'deurbel', label: 'Ring-deurbel', how: 'In HA: Ring-integratie. De app koppelt de onderdelen daarna zelf.', items: [
       { e: B.ding, t: 'Bel ingedrukt' }, { e: B.beweging, t: 'Beweging' }, { e: B.activiteit, t: 'Laatste activiteit' },
       { e: B.batterij, t: 'Batterij' }, { e: B.gong, t: 'Gong in huis' }, { e: B.detectie, t: 'Bewegingsdetectie' }] },
-    { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: APPLIANCES.map((a) => ({ e: a.meter, t: a.name })) },
+    { key: 'meters', label: 'Meetstekkers (verbruik per apparaat)', how: 'Optioneel: HomeWizard Energy Socket per apparaat, in HA via de HomeWizard-integratie. Zonder meter schat de app.', items: [
+      { e: STEKKER.kwh, t: 'Meetstekker die rondgaat: teller (kWh)' }, { e: STEKKER.w, t: 'Meetstekker die rondgaat: vermogen' }, ...APPLIANCES.map((a) => ({ e: a.meter, t: a.name }))] },
     { key: 'dag', label: 'Agenda, reistijd, afval', how: 'In HA: Google Agenda, Waze Travel Time, Afvalbeheer (Lingewaard).', items: [
       { e: DAILY.agenda, t: 'Agenda' }, { e: DAILY.reistijd, t: 'Reistijd (Waze)' }, { e: DAILY.afval, t: 'Afval' }] },
     { key: 'herinneringen', label: 'Herinneringen (iPhone)', how: 'Stappen staan in Instellingen > Herinneringen.', items: [{ e: TAKEN, t: 'Takenlijst' }] },
