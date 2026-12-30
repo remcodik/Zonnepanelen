@@ -46,7 +46,7 @@ export default function Taken({ d, go }) {
       <div className="hz-sh"><h2>Taken</h2><span className="mute">{h.fout && !h.geladen ? "Niet geladen" : n ? [nu && `${nu} nu`, n > nu && `${n - nu} straks`].filter(Boolean).join(", ") : "Alles gedaan"}</span></div>
       {h.fout && <p className="note">{h.fout}</p>}
       <TaakLijst h={h} taken={h.alles} now={now} />
-      <details className="va-uitleg"><summary>Hoe werkt dit?</summary><p className="note">"Nu doen" is te laat of vandaag, de rest is "Straks". Een notitie bij de herinnering op je iPhone verschijnt hier als uitleg bij die taak. Taken zonder datum staan vanzelf op Dag, taken met een datum vanaf een week van tevoren. Met de knop "Dag" zet je een taak er zelf op of haal je hem weg. Boodschappen zijn een aparte lijst en komen nooit op Dag.</p></details>
+      <details className="va-uitleg"><summary>Hoe werkt dit?</summary><p className="note">"Nu doen" is te laat of vandaag, de rest is "Straks". Een notitie bij de herinnering op je iPhone verschijnt hier als uitleg bij die taak. Taken zonder datum staan vanzelf op Dag, taken met een datum vanaf een week van tevoren. Met de knop "Dag" zet je een taak er zelf op of haal je hem weg. Boodschappen zijn een aparte lijst; op Dag staat alleen het karretje met het aantal.</p></details>
     </section>
   );
 }

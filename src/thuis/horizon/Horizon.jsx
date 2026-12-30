@@ -23,7 +23,7 @@ import Boodschappen from "../screens/Boodschappen.jsx";
 import Recepten from "../screens/Recepten.jsx";
 import Beurten from "../screens/Beurten.jsx";
 import Instellingen from "../screens/Instellingen.jsx";
-import { BOODSCHAPPEN } from "../../../api/_lib/thuis-config.js";
+import { aantalOpLijst } from "../boodschappen.js";
 import { useRecepten } from "../recepten.js";
 import { countOn } from "../screens/Lampen.jsx";
 import { liveStand, stilTekst } from "./stand.js";
@@ -48,7 +48,7 @@ function deelVan(scherm, sub) {
 }
 function Delen({ d, van, deel, go }) {
   const { nieuw } = useRecepten();
-  const lijst = Number(d.live && d.states?.[BOODSCHAPPEN]?.state) || 0; // hoeveel er op de boodschappenlijst staat
+  const lijst = aantalOpLijst(d);
   return (
     <div className={`seg hz-seg hs-seg${van === "huis" ? " vijf" : ""}`} role="group" aria-label={`Onderdeel van ${van === "huis" ? "Huis" : "Auto"}`}>
       {DELEN[van].map(([k, l, adres]) => {
