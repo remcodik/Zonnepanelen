@@ -9,6 +9,7 @@ import { useDoelen } from "../doelen.js";
 import { Lijnen, Staven, Tegen } from "./HuisAuto.jsx";
 import Doelen from "./Doelen.jsx";
 import Notities, { Notitie } from "./Notities.jsx";
+import VoorNa from "./VoorNa.jsx";
 import { useNotities } from "../notities.js";
 import Uitklap from "./Uitklap.jsx";
 
@@ -85,7 +86,7 @@ function Wanneer({ g, demo }) {
 }
 
 const GEEN = [];
-function Overzicht({ g, tariffs, lijn }) {
+function Overzicht({ g, tariffs, lijn, demo }) {
   const nt = useNotities(), lijst = nt.lijst || GEEN;
   const [soort, setSoort] = useState("dag");
   const [kies, setKies] = useState(null);
@@ -106,7 +107,7 @@ function Overzicht({ g, tariffs, lijn }) {
       if (x) { setSoort(s); setKies(x.k); return; }
     }
   };
-  const blok = <Notities nt={nt} toon={toon} />;
+  const blok = <><Notities nt={nt} toon={toon} />{!demo && <VoorNa g={g} notities={lijst} prijs={prijs} />}</>;
   if (!sel) return <><section className="card va">{knop}<p className="note">In deze periode is geen gas gemeten.</p></section>{blok}</>;
 
   // Een dag tegen wat bij dit weer hoort (anders tegen het gemiddelde), een week of maand tegen de vorige. Alleen hele dagen.
@@ -164,7 +165,7 @@ export default function Gas({ d, vb }) {
     <>
       {demo && <div className="banner">Voorbeeld, geen eigen metingen. Het wordt echt zodra Home Assistant meet.</div>}
       {oud && <div className="banner err">Gas is voor het laatst gemeten tot {sinds(g.tot)}.</div>}
-      <Overzicht g={g} tariffs={tariffs} lijn={lijn} />
+      <Overzicht g={g} tariffs={tariffs} lijn={lijn} demo={demo} />
       <Doelen v={v} demo={demo} tariffs={tariffs} velden={["gas"]} />
       <Wanneer g={g} demo={demo} />
       <Weer g={g} lijn={lijn} demo={demo} />

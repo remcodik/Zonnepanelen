@@ -18,13 +18,19 @@ export function useNotities() {
 }
 
 // Klaargezet in een link: #inzicht/gas/<base64url van {notities: [{date, tijd, tekst}]}>. Alleen geldige notities komen
-// erdoor en er wordt niets opgeslagen tot je op Opslaan tikt.
-export function notitiesUitLink() {
+// erdoor en er wordt niets opgeslagen tot je op Opslaan tikt. uitLink geeft de ruwe lijst onder die naam, of [].
+export function uitLink(naam) {
   try {
     const raw = location.hash.split("/")[2];
-    if (!raw) return null;
+    if (!raw) return [];
     const bytes = Uint8Array.from(atob(raw.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const goed = JSON.parse(new TextDecoder().decode(bytes)).notities.slice(0, 20).map((x) => leesNotitie({ ...x, id: null }, nlDate())).filter((r) => r.ok).map((r) => r.v);
-    return goed.length ? goed : null;
-  } catch { return null; }
+    const lijst = JSON.parse(new TextDecoder().decode(bytes))[naam];
+    return Array.isArray(lijst) ? lijst.slice(0, 20) : [];
+  } catch { return []; }
+}
+export const linkWeg = () => history.replaceState(null, "", location.hash.split("/").slice(0, 2).join("/"));
+
+export function notitiesUitLink() {
+  const goed = uitLink("notities").map((x) => leesNotitie({ ...x, id: null }, nlDate())).filter((r) => r.ok).map((r) => r.v);
+  return goed.length ? goed : null;
 }
