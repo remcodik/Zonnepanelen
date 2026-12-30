@@ -314,6 +314,12 @@ Notities ("Wat je hebt veranderd", `/api/thuis/notities`): dag, eventueel een ti
 lijn in de gasgrafiek, in het vak van die dag, week of maand. Opgeslagen in Redis (`thuis:notities`), alleen ingelogd te lezen; nooit
 in de code zetten. Een link `#inzicht/gas/<base64url van {"notities":[{"date","tijd","tekst"}]}>` zet ze klaar, opslaan doe je zelf.
 
+Voor en na (`VoorNa.jsx`, rekenwerk in `api/_lib/voorna.js`): gas per dag voor en na een dag met een notitie, omgerekend naar een dag van
+5 °C met dezelfde graaddagen als het gasdoel. De dag van de wijziging telt niet mee. Pas na 14 hele dagen staat er een verschil, en
+"duidelijk" heet het pas als het groter is dan twee keer de gewone schommeling. Gas van voor Home Assistant mat komt uit
+`/api/thuis/gasperiodes` (Redis `thuis:gasperiodes`, alleen ingelogd); dagen die Home Assistant zelf heeft worden er afgetrokken. Klaarzetten
+kan met `#inzicht/gas/<base64url van {"periodes":[{"van","tot","vanaf","m3"}]}>`.
+
 ## Herinneringen op Dag (24 dec)
 
 Apple geeft een website geen toegang tot Herinneringen. De Home Assistant-app op de iPhone kan wel één lijst

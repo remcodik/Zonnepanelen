@@ -1,7 +1,7 @@
 // Onder de gasgrafiek: wat er aan de verwarming veranderd is. Elke notitie is een streepje in de grafiek.
 import { useState } from "react";
 import { nlDate, dayLabel } from "../format.js";
-import { notitiesUitLink } from "../notities.js";
+import { notitiesUitLink, linkWeg } from "../notities.js";
 import { leesNotitie, MAX_TEKST } from "../../../api/_lib/notities.js";
 import Uitklap from "./Uitklap.jsx";
 
@@ -41,7 +41,8 @@ function Formulier({ begin, bewaar, weg, sluit }) {
   );
 }
 
-function Voorstel({ lijst, bewaar, sluit }) {
+// Uit een link: laten zien wat erin staat en pas bewaren na een tik.
+export function Voorstel({ lijst, bewaar, sluit, rij, uitleg }) {
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState(null);
   const op = async () => {
@@ -51,8 +52,8 @@ function Voorstel({ lijst, bewaar, sluit }) {
   };
   return (
     <div className="bt-form">
-      <p className="note"><b>Voorstel, nog niet opgeslagen.</b> Aanpassen kan daarna.</p>
-      {lijst.map((n) => <div className="nt-rij" key={n.date + n.tekst}><Notitie n={n} /></div>)}
+      <p className="note"><b>Voorstel, nog niet opgeslagen.</b> {uitleg}</p>
+      {lijst.map((x, i) => <div className="nt-rij" key={i}>{rij(x)}</div>)}
       {fout && <p className="dl-fout" role="alert">{fout}</p>}
       <div className="dl-kn"><button className="pill" onClick={sluit}>Annuleer</button><button className="pill on" disabled={bezig} onClick={op}>{bezig ? "Opslaan…" : "Opslaan"}</button></div>
     </div>
@@ -63,12 +64,12 @@ export default function Notities({ nt, toon }) {
   const { lijst, fout, bewaar, weg } = nt;
   const [voorstel, setVoorstel] = useState(notitiesUitLink);
   const [open, setOpen] = useState(null); // id van de notitie die je wijzigt, of "nieuw"
-  const sluitVoorstel = () => { setVoorstel(null); history.replaceState(null, "", location.hash.split("/").slice(0, 2).join("/")); };
+  const sluitVoorstel = () => { setVoorstel(null); linkWeg(); };
   const sluit = () => setOpen(null);
   return (
     <Uitklap titel="Wat je hebt veranderd" open stil={!voorstel} sub={fout ? "Nu niet te laden" : !lijst ? "Laden…" : lijst.length ? "Streepjes in de grafiek" : "Nog geen notities"}>
       {fout && <p className="note">{fout}</p>}
-      {voorstel ? <Voorstel lijst={voorstel} bewaar={bewaar} sluit={sluitVoorstel} /> : lijst && <>
+      {voorstel ? <Voorstel lijst={voorstel} bewaar={bewaar} sluit={sluitVoorstel} uitleg="Aanpassen kan daarna." rij={(n) => <Notitie n={n} />} /> : lijst && <>
         {lijst.map((n) => (open === n.id ? <Formulier key={n.id} begin={n} bewaar={bewaar} weg={weg} sluit={sluit} /> : (
           <div className="nt-rij" key={n.id}>
             <button className="nt-toon" onClick={() => toon(n)}><Notitie n={n} /></button>
