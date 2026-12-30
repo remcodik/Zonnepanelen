@@ -64,7 +64,11 @@
 .hz-kort i,.hz-kort em{font-style:normal;font-weight:500;color:var(--d-soft);white-space:nowrap}
 /* Afspraken en taken: samen in één vlak, het duidelijkste blok boven de horizon */
 .hz-dagvak{grid-column:1/-1;margin:6px -6px 8px;padding:4px 14px;border-radius:18px;background:var(--d-vak);min-width:0}
-.hz-agenda{display:block;width:100%;border:0;background:none;color:var(--d-ink);padding:5px 0;text-align:left;font:inherit;cursor:pointer}
+.hz-agrij{display:flex;align-items:center;gap:10px}
+.hz-bs{flex:none;display:flex;align-items:center;gap:5px;position:relative;align-self:stretch;min-width:44px;margin:4px -14px 4px 0;padding:0 14px 0 12px;border:0;border-left:1px solid var(--d-lijn);background:none;color:var(--d-geel);font:inherit;cursor:pointer}
+.hz-bs::after{content:"";position:absolute;inset:-10px 0 -6px}
+.hz-bs b{font-size:17px;font-weight:700;font-feature-settings:"tnum"}
+.hz-agenda{display:block;flex:1;min-width:0;border:0;background:none;color:var(--d-ink);padding:5px 0;text-align:left;font:inherit;cursor:pointer}
 .hz-agenda span{display:flex;align-items:baseline;gap:10px;font-size:17px;line-height:30px}
 .hz-agenda span:first-child::after{content:"›";flex:none;color:var(--d-mute)}
 .hz-main .stack>.ag-kop{margin-top:20px}
@@ -73,7 +77,7 @@
 .hz-agenda i{flex:none;font-style:normal;font-weight:700;font-feature-settings:"tnum";color:var(--d-geel)}
 .hz-agenda .leeg b{color:var(--d-mute);font-weight:500}
 .hz-agenda small{display:block;font-size:13px;line-height:18px;color:var(--d-mute)}
-.hz-agenda+.hz-her{border-top:1px solid var(--d-lijn)}
+.hz-agrij+.hz-her{border-top:1px solid var(--d-lijn)}
 .hz-hierna b i{font-feature-settings:"tnum";color:var(--d-geel);font-weight:600}
 .hz-flow{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;margin-top:6px;height:104px}
 .hz-kol{display:flex;flex-direction:column;justify-content:space-between}
@@ -479,7 +483,7 @@
 .dwars .her-paneel ul{max-height:52dvh}
 
 /* Ook "nu aan" in beeld op de iPhone: iets compacter, zodat Dag niet hoeft te scrollen */
-@media (orientation:portrait) and (max-height:700px){.hz-dag:has(.hz-aan):has(.hz-agenda+.hz-her) .hz-mid{min-height:66px}}
+@media (orientation:portrait) and (max-height:700px){.hz-dag:has(.hz-aan):has(.hz-agrij+.hz-her) .hz-mid{min-height:66px}}
 .dwars .hz-dag:has(.hz-aan) .hz-kort{display:none}
 
 /* Recepten */
@@ -530,6 +534,12 @@
 .rc-klaar i{font-style:normal;font-size:22px}
 .rc-onder{margin-top:14px}
 .bs-weg{flex:none;width:44px;height:44px;margin-right:-10px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+.bs-rij{gap:0;column-gap:0!important}.bs-rij .bs-weg{margin-right:0}.bs-rij .bs-weg:last-child{margin-right:-10px}
+.bs-weg svg{display:block;margin:auto}
+.bs-wijzig{flex:1;display:flex;gap:8px;padding:8px 0}
+.bs-wijzig input{flex:1}.bs-wijzig .pill{flex:none;height:46px}
+.bs-vaak{display:flex;flex-direction:column;gap:10px}.bs-vaak h4{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--mute)}
+.bs-vaak .rc-chips button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bs-terug{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 16px;border-radius:14px;background:var(--chip);font-size:16px}
 .bs-terug span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc .bs-terug .act-link{flex:none}
 .rc-kop{display:flex;justify-content:space-between;align-items:center;gap:10px}

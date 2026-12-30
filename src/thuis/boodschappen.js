@@ -7,13 +7,17 @@ import { bijTerugkomst } from "./terug.js";
 
 const PAD = "/api/thuis/boodschappen";
 const VERS_MS = 60000; // de iPhone kan ook iets wijzigen terwijl dit scherm open staat
-let cache = null; // laatst geladen lijst, zodat het scherm niet leeg begint
+let cache = null; // laatst geladen { items, eerder }, zodat het scherm niet leeg begint
+
+// Hoeveel er op de lijst staat, uit de gewone stand van Home Assistant (dus zonder extra verzoek).
+export const aantalOpLijst = (d) => Number(d.live && d.states?.[BOODSCHAPPEN]?.state) || 0;
 
 export function useBoodschappen(d) {
   const st = d.live ? d.states?.[BOODSCHAPPEN] : null;
   const er = Boolean(st) && st.state !== "unavailable";
   const stand = er ? `${st.state}|${st.updated}` : null;
-  const [items, setItems] = useState(cache);
+  const [items, setItems] = useState(cache?.items || null);
+  const [eerder, setEerder] = useState(cache?.eerder || []); // eerder afgevinkt, vaakst eerst
   const [fout, setFout] = useState(null);
   const [klaar, setKlaar] = useState({}); // uid -> afgevinkt, blijft doorgestreept staan tot je het scherm verlaat
   const [weg, setWeg] = useState({}); // uid -> net verwijderd
@@ -21,13 +25,13 @@ export function useBoodschappen(d) {
   const rij = useRef(Promise.resolve());
   const bezig = useRef(0), versie = useRef(0);
 
-  const neem = useCallback((l) => { cache = l; setItems(l); setFout(null); }, []);
+  const neem = useCallback((r) => { cache = r; setItems(r.items); setEerder(r.eerder || []); setFout(null); }, []);
   const laad = useCallback(async () => {
     if (document.visibilityState !== "visible" || bezig.current) return; // na de laatste wijziging laden we toch
     const v = versie.current;
     try {
       const r = await getJson(PAD);
-      if (v === versie.current) neem(r.items); // intussen iets gewijzigd: dit antwoord is oud
+      if (v === versie.current) neem(r); // intussen iets gewijzigd: dit antwoord is oud
     } catch (e) { if (v === versie.current) setFout(e.message); }
   }, [neem]);
 
@@ -43,10 +47,10 @@ export function useBoodschappen(d) {
   const stuur = useCallback((werk) => {
     versie.current++;
     bezig.current++;
-    const uit = rij.current.then(werk).then(() => true, (e) => { d.say(e.message); return false; }).finally(() => { bezig.current--; laad(); });
+    const uit = rij.current.then(werk).then(() => true, (e) => { d.say(e.message); return false; }).finally(() => { bezig.current--; if (!bezig.current) { laad(); d.loadHa?.(); } });
     rij.current = uit;
     return uit;
-  }, [d.say, laad]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [d.say, d.loadHa, laad]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const voeg = (titel) => {
     const uid = `nieuw-${Date.now()}-${Math.random()}`;
@@ -54,7 +58,7 @@ export function useBoodschappen(d) {
     return stuur(async () => {
       try {
         const r = await postJson(PAD, { voeg: [titel] });
-        neem(r.items);
+        neem(r);
         if (!r.toegevoegd) d.say(`${titel} stond er al op`);
       } finally { setBij((l) => l.filter((x) => x.uid !== uid)); }
     });
@@ -66,6 +70,13 @@ export function useBoodschappen(d) {
     if (await stuur(() => postJson(PAD, { uid: x.uid, klaar: af }))) return;
     if (af) zonder(setKlaar, x.uid); else setKlaar((k) => ({ ...k, [x.uid]: x }));
   };
+  const hernoem = async (x, titel) => {
+    const noem = (t) => { const f = (y) => (y.uid === x.uid ? { ...y, titel: t } : y); setItems((l) => l && l.map(f)); setKlaar((k) => (k[x.uid] ? { ...k, [x.uid]: f(k[x.uid]) } : k)); };
+    noem(titel);
+    const ok = await stuur(() => postJson(PAD, { uid: x.uid, titel }));
+    if (!ok) noem(x.titel);
+    return ok;
+  };
   const verwijder = async (x) => {
     setWeg((k) => ({ ...k, [x.uid]: true }));
     const ok = await stuur(() => delJson(`${PAD}?uid=${encodeURIComponent(x.uid)}`));
@@ -75,5 +86,7 @@ export function useBoodschappen(d) {
 
   const lijst = er ? items : null;
   const open = (lijst || []).filter((x) => !weg[x.uid] && !klaar[x.uid]);
-  return { er, geladen: Boolean(lijst), fout, open: [...open, ...bij], klaar: Object.values(klaar).filter((x) => !weg[x.uid]), voeg, zet, verwijder };
+  // Wat al op de lijst staat (ook net toegevoegd of net afgevinkt) hoeft niet bij de suggesties.
+  const staat = new Set([...open, ...bij, ...Object.values(klaar)].map((x) => x.titel.trim().toLowerCase()));
+  return { eerder: er ? eerder.filter((t) => !staat.has(t.trim().toLowerCase())) : [], hernoem, er, geladen: Boolean(lijst), fout, open: [...open, ...bij], klaar: Object.values(klaar).filter((x) => !weg[x.uid]), voeg, zet, verwijder };
 }
