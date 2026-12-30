@@ -233,7 +233,7 @@ export function Machines({ h, half, groot }) {
       {kop(h.oud ? `om ${time(h.oud)}` : app.length ? "nu aan" : null)}
       {app.length ? (
         <div className="wg-rows wg-mach">
-          {app.slice(0, zicht).map((x) => <div key={x.id}><span className="wg-app"><i className="wg-dot" style={{ background: x.kleur }} />{x.naam}</span><b className="num">{x.tekst || "aan"}</b></div>)}
+          {app.slice(0, zicht).map((x) => <div key={x.id}><span className="wg-app"><i className="wg-dot" style={{ background: x.kleur }} />{x.naam}</span><b className="num">{x.kort || x.tekst || "aan"}</b></div>)}
           {rest > 0 && <div><span className="wg-app">{app.slice(zicht).map((x) => x.naam).join(", ")}</span></div>}
         </div>
       ) : <div className="wg-note">{h.oud ? "Geen verbinding met de Pi." : "Er staat niets aan."}</div>}

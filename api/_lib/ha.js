@@ -120,6 +120,11 @@ export function discoverDevices(list, wanted = new Set()) {
     const id = s.entity_id, a = s.attributes || {};
     if (INVERTER_RE.test(id) || SKIP_RE.test(id)) continue;
     const name = a.friendly_name || id;
+    // De robotstofzuiger geeft ook zijn stand door: buiten het dock wil je weten of hij zuigt, stilstaat, klaar is of een storing heeft.
+    if (id.startsWith('vacuum.')) {
+      out.push({ id, name, ...estimateFor(s), how: 'geschat', stand: s.state, status: a.status, fout: a.error_code || undefined, sinds: s.last_changed, weg: ['unavailable', 'unknown'].includes(s.state) || undefined, at: s.last_reported || s.last_updated });
+      continue;
+    }
     // Meters die de app al apart kent niet dubbel tellen; tv, Roomba en vaatwasser horen er wel bij.
     if (id.startsWith('sensor.') && a.device_class === 'power' && /^k?W$/.test(a.unit_of_measurement || '')) {
       const v = Number(s.state);

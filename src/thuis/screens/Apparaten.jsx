@@ -4,16 +4,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { laadStatus } from "../laadstatus.js";
-import { nf } from "../format.js";
+import { nf, nlDate, time } from "../format.js";
 import { APPARATEN } from "../beurten.js";
-import { roombaWeek } from "../roomba.js";
+import { roombaStand, roombaWeek } from "../roomba.js";
 import Vaatwasser, { vaatStand } from "./Vaatwasser.jsx";
 import { useBeurtTekst } from "./Beurten.jsx";
 import Tegel from "./Tegel.jsx";
 
-const ROOMBA = { docked: "In het dock", cleaning: "Zuigt", returning: "Rijdt terug", idle: "Staat stil", paused: "Gepauzeerd", error: "Storing" };
 // Kamers uit de iRobot-kaart (i5+). Echte kamer-id's halen we op de Pi op; tot dan voorbeeld.
 const KAMERS = ["Woonkamer", "Keuken", "Eethoek", "Hal en gang"];
+
+// "Staat stil sinds 14:05"; van een eerdere dag alleen de stand.
+const roombaTekst = (d) => {
+  const x = d.verbruikers?.find((v) => v.kind === "stofzuiger"), s = roombaStand(x);
+  if (!s) return "Onbekend";
+  const t = s.let && x.sinds ? Date.parse(x.sinds) : null;
+  return `${s.tekst[0].toUpperCase()}${s.tekst.slice(1)}${t && nlDate(t) === nlDate() ? ` sinds ${time(t)}` : ""}`;
+};
 
 function Rij({ id, icon, kleur, naam, status, snel, open: open0, children }) {
   const [open, setOpen] = useState(Boolean(open0));
@@ -80,7 +87,7 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
     ),
     roomba: (
       <Rij id="roomba" icon={P.roomba} kleur="var(--good)" naam="Roomba" open={sub === "roomba"} snel={snel("roomba", zuigt ? "Naar dock" : "Start")}
-        status={`${ROOMBA[d.devices.roomba] || "Onbekend"}, ${rw.n} van ${rw.max} deze week${vb}`}>
+        status={`${roombaTekst(d)}, ${rw.n} van ${rw.max} deze week${vb}`}>
         <Tegels list={bij(isRoomba)} />
         <span className="ap-tk">Per kamer</span>
         <div className="ap-kamers">{KAMERS.map((k) => <button key={k} className="pill" onClick={() => setKop(k)}>{k}</button>)}</div>
