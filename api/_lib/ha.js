@@ -131,7 +131,7 @@ export function discoverDevices(list, wanted = new Set()) {
       continue;
     }
     const e = estimateFor(s);
-    if (e && !(e.terugval && kookStatus)) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$| +(power|voeding|stroom|vermogen)$/i, ''), w: e.w, how: 'geschat', kind: e.kind, eind: e.w ? eindVan(list, s) : undefined, at: s.last_reported || s.last_updated });
+    if (e && !(e.terugval && kookStatus)) out.push({ id, name: name.replace(/ ?operation ?state| +\S*status$| +(power|voeding|stroom|vermogen)$/i, ''), w: e.w, how: 'geschat', kind: e.kind, weg: ['unavailable', 'unknown'].includes(s.state) || undefined, eind: e.w ? eindVan(list, s) : undefined, at: s.last_reported || s.last_updated });
   }
   return out;
 }
