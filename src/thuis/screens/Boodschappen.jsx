@@ -1,9 +1,10 @@
 // Huis > Boodschappen (#huis/boodschappen): zien, toevoegen, wijzigen, afvinken en verwijderen.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBoodschappen } from "../boodschappen.js";
 import { Icon, P } from "../icons.jsx";
 
 const EERDER = 8; // zoveel eerder gekochte dingen staan er klaar; typen zoekt in alle
+const TERUG = 8000; // zo lang kun je iets terugzetten; daarna verdwijnt de balk
 
 function Rij({ x, af, b, haalWeg }) {
   const [t, setT] = useState(null); // tekst tijdens het wijzigen
@@ -38,6 +39,11 @@ export default function Boodschappen({ d, go }) {
   const [v, setV] = useState("");
   const [net, setNet] = useState(null); // net verwijderd, om terug te zetten
   const vak = useRef(null);
+  useEffect(() => {
+    if (!net) return;
+    const t = setTimeout(() => setNet(null), TERUG);
+    return () => clearTimeout(t);
+  }, [net]);
   if (!b.er) return (
     <div className="rc">
       <p className="rc-zin">{d.weg ? "Home Assistant is nu niet bereikbaar. Je lijst staat ook op je iPhone, in Herinneringen." : d.live ? "Je boodschappenlijst is nog niet gekoppeld." : "Je lijst komt uit Home Assistant. Zodra die verbonden is, staat hij hier."}</p>
