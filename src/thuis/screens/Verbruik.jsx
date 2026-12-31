@@ -79,6 +79,7 @@ export default function Verbruik({ d, sluip }) {
   const auto = b.parts.find((p) => p.id === "auto");
   const thuis = b.parts.filter((p) => p.id !== "auto");
   const total = Math.max(1, thuis.reduce((a, p) => a + p.w, 0));
+  const meter = b.live ? d.energy.huis : total, teveel = Math.round(total - Math.max(1, meter ?? 0)); // de meter is het echte totaal; schattingen kunnen er samen boven uitkomen
   const meest = thuis.filter((p) => p.id !== "overig").reduce((m, p) => (!m || p.w > m.w ? p : m), null);
   const nacht = sluip ? sluipNu(sluip.dagen) : null;
   const lampen = b.parts.find((p) => p.id === "lampen");
@@ -100,7 +101,7 @@ export default function Verbruik({ d, sluip }) {
   if (d.energy.huis == null) return <Uitklap titel="Nu in huis" sub="Geen meting"><p className="note">Zodra de stroommeter weer iets doorgeeft, staat hier wat er nu verbruikt wordt.</p></Uitklap>;
   return (
     <>
-      <Uitklap titel="Nu in huis" sub={`${nf(total)} W${meest?.w > 0 ? `, het meest: ${meest.name.replace(/ \(.*/, "").toLowerCase()}` : ""}${b.live ? "" : " · voorbeeld"}`}>
+      <Uitklap titel="Nu in huis" sub={`${nf(meter)} W${meest?.w > 0 ? `, het meest: ${meest.name.replace(/ \(.*/, "").toLowerCase()}` : ""}${b.live ? "" : " · voorbeeld"}`}>
         <div style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", background: "var(--chip)" }} role="img" aria-label="Verbruik per soort apparaat">
           {thuis.filter((p) => p.w > 0).map((p) => (
             <span key={p.id} title={`${p.name}: ${nf(p.w)} W`} style={{ width: `${(p.w / total) * 100}%`, background: p.c, borderRight: "2px solid var(--card)" }} />
@@ -133,6 +134,7 @@ export default function Verbruik({ d, sluip }) {
             </div>
           ))}
         </div>
+        {teveel >= 5 && <p className="note">De regels zijn samen {nf(teveel)} W meer dan je slimme meter meet. Wat geschat is, gebruikt nu dus minder.</p>}
         {auto && <div className="va-rij"><span><i style={{ background: "var(--car)" }} />Auto laadt<small>telt niet mee, wordt vergoed</small></span><b className="num">{nf(auto.w)} W</b><Q q={b.live ? auto.how : "demo"} /></div>}
         <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", ...(d.live ? [] : ["demo"])].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
         <details className="va-uitleg">

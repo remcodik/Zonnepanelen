@@ -113,12 +113,16 @@ function eindVan(list, s) {
     .map((x) => Date.parse(x.state)).filter((x) => x > Date.now() && x < Date.now() + 864e5);
   return t.length ? Math.min(...t) : undefined;
 }
+// Een HomeWizard-stekker geeft hetzelfde vermogen twee keer door: als totaal en als "fase 1". Naast het totaal telt de fase niet mee.
+const FASE_RE = /_(?:fase|phase)_l?\d(_\d+)?$/i; // HA zet er soms _2 achter
 export function discoverDevices(list, wanted = new Set()) {
   const out = [];
   const kookStatus = list.some((s) => s.entity_id.startsWith('sensor.') && estimateFor(s)?.kind === 'kookplaat' && !['unavailable', 'unknown'].includes(s.state));
+  const vermogens = new Set(list.filter((s) => s.attributes?.device_class === 'power').map((s) => s.entity_id));
   for (const s of list) {
     const id = s.entity_id, a = s.attributes || {};
     if (INVERTER_RE.test(id) || SKIP_RE.test(id)) continue;
+    if (FASE_RE.test(id) && ['', '$1'].some((x) => vermogens.has(id.replace(FASE_RE, x)))) continue;
     const name = a.friendly_name || id;
     // De robotstofzuiger geeft ook zijn stand door: buiten het dock wil je weten of hij zuigt, stilstaat, klaar is of een storing heeft.
     if (id.startsWith('vacuum.')) {
