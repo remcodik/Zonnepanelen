@@ -8,7 +8,7 @@ export const MAX_NAAM = 30, MAX_METINGEN = 300;
 // Ventilatie (Perilex) en inductie passen niet op een gewone stekker en staan er daarom niet bij.
 export const LIJST = [
   { naam: 'Vriezer garage', winter: true }, { naam: 'Koelkast en vriezer keuken' }, { naam: 'Quooker' }, { naam: 'Pompen vloerverwarming' },
-  { naam: 'Wasmachine' }, { naam: 'Vaatwasser' }, { naam: 'Tv-hoek' }, { naam: 'Computer' }, { naam: 'Laptop en 2 schermen' }, { naam: 'Koffiemachine' },
+  { naam: 'Wasmachine' }, { naam: 'Vaatwasser' }, { naam: 'Tv-hoek' }, { naam: 'Laptop en 2 schermen' }, { naam: 'Koffiemachine' },
   { naam: 'Magnetron' }, { naam: 'Droger' }, { naam: 'Koelkast garage', winter: true },
 ];
 export const sleutel = (naam) => String(naam ?? '').trim().toLowerCase();
