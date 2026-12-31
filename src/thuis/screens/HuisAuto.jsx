@@ -4,7 +4,8 @@
 import { useMemo, useState } from "react";
 import { nf, euro, hh, nlDate, nlHour, dayLabel, addDays } from "../format.js";
 import { tariffFor } from "../../calc.js";
-import { periodes, kostenVan, som, sluipNu, perVak } from "../verbruik.js";
+import { periodes, kostenVan, som, sluipNu, perVak, gemPerVak } from "../verbruik.js";
+import { stroomOpDag } from "../../../api/_lib/gemiddelde.js";
 import { DeltaChip, Maatlijn, Q } from "../viz.jsx";
 import { useDoelen } from "../doelen.js";
 import Uitklap from "./Uitklap.jsx";
@@ -46,12 +47,13 @@ export function Staven({ vakken, metAuto, sel, onKies, hoogte = 150, dicht = fal
 }
 
 // Wat de twee lijnen betekenen, met hun getal erbij.
-export function Lijnen({ doel, gem, fmt }) {
+// bij = waarvoor het gemiddelde geldt, als dat per periode verschilt.
+export function Lijnen({ doel, gem, fmt, bij }) {
   if (doel == null && gem == null) return null;
   return (
     <div className="va-lijnen">
       {doel != null && <span><s className="doel" />doel <b className="num">{fmt(doel)}</b></span>}
-      {gem != null && <span><s className="gem" />gemiddeld 1 persoon <b className="num">{fmt(gem)}</b></span>}
+      {gem != null && <span><s className="gem" />gemiddeld 1 persoon{bij && ` ${bij}`} <b className="num">{fmt(gem)}</b></span>}
     </div>
   );
 }
@@ -81,6 +83,7 @@ function PerUur({ v, dag, metAuto, vast }) {
   );
 }
 
+const maandNaam = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", { timeZone: "UTC", month: "long" });
 const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
 
 export default function HuisAuto({ v, demo, tariffs, nuW }) {
@@ -89,7 +92,7 @@ export default function HuisAuto({ v, demo, tariffs, nuW }) {
   const [kies, setKies] = useState(null);
   const { doel, gem: cbs } = useDoelen();
   const sluip = useMemo(() => sluipNu(v.dagen), [v.dagen]);
-  const vakken = useMemo(() => periodes(v.dagen, soort).map((x) => ({ ...x, vast: som(x.list, (d) => ((d.sluip ?? sluip ?? 0) / 1000) * d.uren), doel: perVak(x, soort, doel?.huis), gem: perVak(x, soort, cbs?.huis) })), [v.dagen, soort, sluip, doel, cbs]);
+  const vakken = useMemo(() => periodes(v.dagen, soort).map((x) => ({ ...x, vast: som(x.list, (d) => ((d.sluip ?? sluip ?? 0) / 1000) * d.uren), doel: perVak(x, soort, doel?.huis), gem: gemPerVak(x, soort, cbs?.kwh) })), [v.dagen, soort, sluip, doel, cbs]);
   const met = vakken.filter((x) => x.dagen);
   const sel = met.find((x) => x.k === kies) || (soort === "dag" ? met.findLast((x) => !x.loopt && x.list[0].vol) : null) || met.at(-1);
   if (!sel) return null;
@@ -101,6 +104,11 @@ export default function HuisAuto({ v, demo, tariffs, nuW }) {
   const autoQ = sel.list.some((d) => d.autoQ === "geschat") ? "geschat" : "gemeten";
   const q = demo ? "demo" : sel.auto > 0 && autoQ === "geschat" ? "geschat" : null;
   const fmt = (x) => (x.dagen ? `${x.naam}: huis ${k1(x.huis)} kWh, auto ${k1(x.auto)} kWh` : `${x.naam}: niet gemeten`);
+
+  // Het gemiddelde per dag dat bij de gekozen staaf hoort, en over een heel jaar (15e van elke maand).
+  const opDag = (date) => stroomOpDag(cbs.kwh, date);
+  const gemNu = cbs ? som(sel.list, (d) => opDag(d.date)) / sel.list.length : null;
+  const jaar = cbs ? Array.from({ length: 12 }, (_, i) => opDag(`2025-${String(i + 1).padStart(2, "0")}-15`)) : [];
 
   // Meer of minder dan normaal, per dag en alleen met hele dagen. Een dag tegen het gemiddelde, een week of maand tegen de vorige.
   const perDag = (list) => { const l = list.filter((d) => d.vol); return l.length ? som(l, (d) => d.huis) / l.length : null; };
@@ -120,7 +128,8 @@ export default function HuisAuto({ v, demo, tariffs, nuW }) {
         {SOORT.map(([k, l]) => <button key={k} aria-pressed={k === soort} onClick={() => { setSoort(k); setKies(null); }}>{l}</button>)}
       </div>
       <Staven vakken={vakken} metAuto={metAuto} sel={sel.k} onKies={setKies} hoogte={190} groep={`Verbruik per ${soort}`} fmt={fmt} maat={soort !== "dag" || !cbs} />
-      <Lijnen doel={doel?.huis} gem={cbs?.huis} fmt={(x) => `${k1(x)} per dag`} />
+      <Lijnen doel={doel?.huis} gem={gemNu} fmt={(x) => `${k1(x)} per dag`} bij={soort === "week" ? "die week" : `in ${maandNaam(sel.van)}`} />
+      {cbs && <p className="va-seizoen">Het gemiddelde gaat mee met het seizoen: {k1(Math.min(...jaar))} per dag in augustus, {k1(Math.max(...jaar))} in december.</p>}
       <div className="va-legenda">
         <span><i className="vast" />altijd aan</span>
         <span><i style={{ background: "var(--grid)" }} />de rest</span>
@@ -136,7 +145,7 @@ export default function HuisAuto({ v, demo, tariffs, nuW }) {
       <details className="va-uitleg">
         <summary>Uitleg</summary>
         <p className="note">{n ? <>Huis per dag is het gemiddelde over de laatste {n === 1 ? "hele dag" : `${n} hele dagen`}. {autoWeek > 0 ? `De auto laadde toen ${nf(autoWeek)} kWh en telt niet mee.` : "De auto laadde toen niet."}</> : <>Gemeten sinds {dayLabel(nlDate(v.sinds))}, {hh(nlHour(v.sinds))}:00. Een gemiddelde per dag komt zodra er een hele dag gemeten is.</>}</p>
-        {cbs && <p className="note">Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.kwh)} kWh per jaar (CBS, 2025). Dat is gelijk over het jaar verdeeld; in de winter gebruikt iedereen wat meer. Per week en maand tellen de lijnen alleen de gemeten dagen. Je woning kies je bij Doel wijzigen.</p>}
+        {cbs && <p className="note">Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.kwh)} kWh per jaar (CBS, 2025). Het is over het jaar verdeeld met het standaardprofiel van de netbeheerders voor huishoudens zonder zonnepanelen (2025): in december gaat er 10% van het jaar doorheen, in juni 7,5%. Je doel blijft elke dag gelijk. Per week en maand tellen de lijnen alleen de gemeten dagen. Je woning kies je bij Doel wijzigen.</p>}
         <p className="note">Altijd aan is het laagste uur van de nacht. Een rode stip onder een staaf betekent dat de auto toen laadde. Het streepje per uur is wat je op dat uur gemiddeld gebruikt.</p>
         {!demo && autoQ === "geschat" && sel.auto > 0 && <p className="note">Je laadpaal wordt nog niet apart gemeten. De app gebruikt het laadvermogen dat de auto meldt en controleert dat met de slimme meter. Meldt de auto niets, dan telt het extra verbruik in uren waarin de accu opliep. Lees je je laadsessies in onder Auto, dan tellen de gemeten kWh.</p>}
       </details>

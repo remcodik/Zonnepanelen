@@ -299,6 +299,8 @@ Verloop (29 dec): elk doel heeft een grafiek (`Verloop.jsx`, cijfers uit `verloo
 het cijfer dat toen bovenaan stond, hooguit 60 dagen. In de staven van Stroom en Gas en bij Altijd aan per nacht staat je doel als
 doorgetrokken lijn en het gemiddelde van een huishouden van één persoon als stippellijn (niet bij altijd aan: daar is geen cijfer van).
 Per week en maand tellen alleen gemeten dagen mee; bij gas gaan beide lijnen mee met het weer van die dag.
+Stroom gaat sinds 31 dec mee met het seizoen (`stroomOpDag` in `api/_lib/gemiddelde.js`): het jaarcijfer verdeeld met het
+standaardprofiel E1A zonder teruglevering (AZI) van de netbeheerders, per maand. Over een heel jaar blijft het totaal gelijk. Je doel blijft vlak.
 Het gemiddelde komt uit CBS StatLine 85140NED (2025, cv-ketel, zonder zonnepanelen), tabel in `api/_lib/gemiddelde.js`. Soort woning
 en bouwjaar kies je bij Doel wijzigen en staan bij de doelen in Redis, dus niet in de code.
 

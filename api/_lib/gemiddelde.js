@@ -14,7 +14,19 @@ const CBS = {
   app: [[1470, 660], [1470, 760], [1440, 700], [1600, 730], [1420, 640], [1460, 600], [1480, 560], [1370, 440]],
 };
 
-// { huis: kWh per dag, gas: m³ per jaar, kwh: per jaar, naam }. Zonder keuze: alle woningen.
+// Stroom gaat mee met het seizoen: aandeel van het jaarverbruik per maand, januari tot en met december. Standaardprofiel E1A
+// voor huishoudens zonder teruglevering (AZI) van de netbeheerders, 2025 (MFFBAS), zoals opgeteld per maand op
+// selectra.nl/energie/energieverbruik/gemiddeld-stroomverbruik. Zonder teruglevering, net als de woningen in de tabel van het CBS.
+const MAAND = [9.8, 8.5, 9.0, 8.1, 7.8, 7.5, 7.6, 7.5, 7.4, 8.1, 8.8, 10.0];
+const HEEL = MAAND.reduce((a, b) => a + b, 0); // door het afronden net geen 100
+
+// Stroom (kWh) die bij een dag hoort als je er kwhJaar per jaar gebruikt. Alle dagen van een jaar samen zijn precies kwhJaar.
+export function stroomOpDag(kwhJaar, date) {
+  const [y, m] = date.split('-').map(Number);
+  return (kwhJaar * MAAND[m - 1]) / HEEL / new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+// { huis: kWh per dag over het hele jaar, gas: m³ per jaar, kwh: per jaar, naam }. Zonder keuze: alle woningen.
 export function gemiddelde(woning, bouw) {
   const w = CBS[woning] ? woning : 'alle', i = Math.max(0, VOLGORDE.indexOf(String(bouw ?? 'alle')));
   const [kwh, gas] = CBS[w][i];

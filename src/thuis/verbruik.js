@@ -5,6 +5,7 @@ import { getJson } from "./api.js";
 import { demoHours } from "../../api/_lib/dynamisch.js";
 import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
 import { gasPrognose, jaardeel } from "../../api/_lib/doelen.js";
+import { stroomOpDag } from "../../api/_lib/gemiddelde.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { addDays, nlDate, nlHour } from "./format.js";
 
@@ -179,6 +180,11 @@ export function verloop(v, n = 60) {
 // Een doel of gemiddelde (per dag) voor een staaf: alleen de gemeten tijd telt, anders lijkt een halve week altijd zuinig.
 // Een losse dag krijgt het hele dagbedrag, ook als hij nog loopt.
 export const perVak = (x, soort, dag) => (dag == null ? null : soort === "dag" ? dag : dag * som(x.list, (d) => Math.min(24, d.uren) / 24) || null);
+// Het gemiddelde voor stroom gaat mee met het seizoen, dus elke dag van het vak heeft zijn eigen bedrag.
+export function gemPerVak(x, soort, kwhJaar) {
+  if (kwhJaar == null) return null;
+  return soort === "dag" ? stroomOpDag(kwhJaar, x.k) : som(x.list, (d) => (stroomOpDag(kwhJaar, d.date) * Math.min(24, d.uren)) / 24) || null;
+}
 // Voor gas hangt het dagbedrag aan het weer. Dagen zonder temperatuur tellen als het gemiddelde van de rest van het vak.
 export function gasPerVak(x, soort, jaar) {
   const l = x.list.filter((d) => d.temp != null), tijd = (d) => (soort === "dag" ? 1 : Math.min(24, d.uren) / 24), t = som(l, tijd);

@@ -329,6 +329,7 @@
 .va-lijnen b{color:var(--ink);font-weight:600}
 .va-lijnen s{display:inline-block;width:20px;height:2px;margin-right:6px;vertical-align:middle;background:var(--ink)}
 .va-lijnen s.gem{height:0;background:none;border-top:3px dotted var(--ink)}
+.va-seizoen{font-size:14px;line-height:19px;color:var(--mute);margin-top:-4px}
 .va-tegen{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}
 .va-tegen b{color:var(--ink);font-weight:600}
 .va-staven .merk{position:absolute;left:-4px;top:0;bottom:0;width:0;border-left:2px solid var(--ink);z-index:3;pointer-events:none}
@@ -404,7 +405,7 @@
 .vl .lijn{fill:none;stroke:var(--grid);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .vl .punt{fill:var(--grid);stroke:var(--card);stroke-width:2}
 .vl .doel{stroke:var(--ink);stroke-width:2}
-.vl .gem{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:.1 5.5;stroke-linecap:round}
+.vl .gem{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:.1 5.5;stroke-linecap:round}
 .vl .kies{stroke:var(--mute);stroke-width:1}
 .vl text{font-size:12.5px;fill:var(--mute)}
 .vl text.nm{fill:var(--ink)}
