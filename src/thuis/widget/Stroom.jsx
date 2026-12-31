@@ -82,6 +82,7 @@ export default function Stroom({ data, h }) {
   const w = weerVers(data);
   const e = h.energie, c = h.auto, now = Date.now(), live = Boolean(e) && !h.oud;
   const zon = Math.max(0, e?.zon || 0), net = e?.net ?? null, huis = e?.huis ?? null;
+  const ca = e?.balans?.laag ? "± " : ""; // zon en huis geschat: de zonmeting loopt achter
   const haalt = net > 20 ? net : 0, levert = net < -20 ? -net : 0;
   const st = c?.soc != null ? laadStatus(c) : null, laadt = st?.bezig && c.laadBron !== "elders" && e?.auto > 100 ? e.auto : 0;
 
@@ -110,7 +111,7 @@ export default function Stroom({ data, h }) {
   const v = h.verbruik?.data?.mode === "live" ? h.verbruik.data : null, today = nlDate(), uren = Array(24).fill(null);
   for (const [t, x] of v?.uren || []) if (nlDate(t) === today) uren[nlHour(t)] = x;
   const max = Math.max(0.4, ...uren), som = v?.dagen?.find((d) => d.date === today), doel = h.doelen?.data?.huis;
-  const uitleg = !e ? kop : `${kop}. Zon ${pw(zon)}, ${levert ? `terug naar het net ${pw(levert)}` : `van het net ${pw(haalt)}`}, huis ${huis == null ? "onbekend" : pw(huis)}${laadt ? `, auto ${pw(laadt)}` : ""}.${w ? ` Buiten ${w.temp} graden, ${WOORD[w.soort]}${w.regen ? `, ${w.regen}` : ""}.` : ""}`;
+  const uitleg = !e ? kop : `${kop}. Zon ${ca}${pw(zon)}, ${levert ? `terug naar het net ${pw(levert)}` : `van het net ${pw(haalt)}`}, huis ${huis == null ? "onbekend" : ca + pw(huis)}${laadt ? `, auto ${pw(laadt)}` : ""}.${w ? ` Buiten ${w.temp} graden, ${WOORD[w.soort]}${w.regen ? `, ${w.regen}` : ""}.` : ""}`;
 
   return (
     <div className={`st${dag ? "" : " nacht"}`} ref={doos} role="img" aria-label={uitleg}>
@@ -153,10 +154,10 @@ export default function Stroom({ data, h }) {
         </g>
 
         <g fontFamily="Geist, system-ui, sans-serif">
-          {live && zon > 20 && <g textAnchor={onder ? "middle" : "start"}><text x={lx} y={ly} fontSize="13" fill={pal.ink}>Zon</text><text x={lx} y={ly + 23} fontSize="23" fontWeight="600" fill={pal.ink}>{pw(zon)}</text></g>}
+          {live && zon > 20 && <g textAnchor={onder ? "middle" : "start"}><text x={lx} y={ly} fontSize="13" fill={pal.ink}>Zon</text><text x={lx} y={ly + 23} fontSize="23" fontWeight="600" fill={pal.ink}>{ca}{pw(zon)}</text></g>}
           {e && <>
             <Tekst pal={pal} x={34} anker="start" naam={levert ? "Terug naar net" : "Van het net"} waarde={net == null ? "–" : pw(levert || haalt)} kleur={levert ? pal.terug : pal.net} />
-            <Tekst pal={pal} x={265} naam="Huis" waarde={huis == null ? "–" : pw(huis)} />
+            <Tekst pal={pal} x={265} naam="Huis" waarde={huis == null ? "–" : ca + pw(huis)} />
             <Tekst pal={pal} x={486} anker="end" naam={!c || c.soc == null ? "Auto" : c.home === false ? "Auto, weg" : laadt ? `Auto laadt, ${nf(c.soc)}%` : `Auto, ${st.kort}`} waarde={laadt ? pw(laadt) : c?.soc != null ? `${nf(c.soc)}%` : "–"} kleur={laadt ? pal.auto : null} />
           </>}
           {uren.some((x) => x != null) && <>

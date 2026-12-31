@@ -96,16 +96,20 @@ export function tekenDag(g, L, D, t, f, ts, donker) {
 
   // Het huis reist mee met de tijd. Ramen: rond nu (±30 min) de echte lampen uit Home Assistant
   // (brandt er één, dan geel); verder op de tijdlijn een gok op tijd van de dag.
-  // Ernaast de Škoda (groen, SUV-silhouet). Vandaag altijd in beeld: thuis naast het huis, weg of
-  // onbekend verder ervandaan en vaag, met het woord erboven. Morgen alleen als er laden gepland is;
+  // Ernaast de Škoda (groen, SUV-silhouet). Vandaag altijd in beeld: thuis naast het huis, onbekend
+  // iets verder en vaag, weg helemaal aan de rand van het scherm en vaag, met het woord erboven. Morgen alleen als er laden gepland is;
   // het roze bliksembolletje erboven betekent dat hij laadt.
   const b = L.huis, rondNu = D.offset === 0 && D.nu != null && Math.abs(t - D.nu) < 0.5 && D.lampenAan != null;
   const lit = rondNu ? D.lampenAan > 0 : alt < 0 && (t > 16 || t < 0.5 || (t > 6 && t < 9));
   const laadt = f.car > 0.05, auto = laadt || D.offset === 0;
-  const vaag = auto && !laadt && D.autoPlek !== "thuis" ? D.autoPlek : null, gat = b * (vaag ? 2.4 : 1); // afstand huis tot auto
+  const vaag = auto && !laadt && D.autoPlek !== "thuis" ? D.autoPlek : null;
   const w = b * 2, h = b * 0.82; // auto
   g.save(); const links = auto && x > W / 2; // auto aan de kant waar ruimte is, weg van de nu-lijn
-  g.translate(clamp(x, links ? gat + b * 2.3 : b * 1.1, W - (auto && !links ? gat + b * 2.3 : b * 2.2)), hy);
+  const min = b * (vaag ? 2.4 : 1), ruim = min + b * 2.3; // kleinste afstand huis tot auto, en de ruimte die dat vraagt
+  const plek = clamp(x, links ? ruim : b * 1.1, W - (auto && !links ? ruim : b * 2.2)); // waar het huis staat
+  const rand = pad + 25; // naast het zon- en stekkersymbool aan de rand
+  const gat = vaag === "weg" ? Math.max(min, (links ? plek : W - plek) - rand - w) : min;
+  g.translate(plek, hy);
   g.fillStyle = "#0b1022"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1; g.beginPath();
   [[-0.72, 0], [-0.72, -0.62], [-0.9, -0.62], [0, -1.25], [0.9, -0.62], [0.72, -0.62], [0.72, 0]].forEach(([p, q], i) => (i ? g.lineTo(b * p, b * q) : g.moveTo(b * p, b * q)));
   g.closePath(); g.fill(); g.stroke();

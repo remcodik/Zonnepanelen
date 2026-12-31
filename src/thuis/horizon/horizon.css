@@ -233,6 +233,7 @@
 .ipad-hz .hz-punt i svg{width:16px;height:16px}
 .ipad-hz .hz-punt b{font-size:25px;line-height:29px}
 .ipad-hz .hz-punt i{font-size:16px}
+@media (orientation:portrait){.ipad-hz .hz-onder{column-gap:28px;padding-inline:28px}.ipad-hz .hz-flow{grid-template-columns:auto minmax(36px,1fr) auto}.ipad-hz .hz-punt{gap:8px}.ipad-hz .hz-punt>svg{width:28px;height:28px}.ipad-hz .hz-punt b{font-size:21px}.ipad-hz .hz-punt i{font-size:14px}}
 
 /* iPhone dwars: zelfde Dag, menu als kolom rechts */
 .dwars.hz-app{flex-direction:row;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}

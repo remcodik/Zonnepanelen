@@ -84,7 +84,7 @@ export function Huis({ data, h }) {
   return (
     <>
       <Head ico={<Ico d={I.huis} />} color="var(--grid)" right={h.oud ? `om ${time(h.oud)}` : w && <><WeerIco soort={w.soort} />{w.temp}° buiten</>}>Huis nu</Head>
-      <div className="wg-big num">{watt(e?.huis)}</div>
+      <div className="wg-big num">{e?.balans?.laag && <small className="wg-circa">±</small>}{watt(e?.huis)}</div>
       <div className="wg-sub">{h.wacht ? "Laden…" : e ? uit : PI}</div>
       {uren.some((x) => x != null) ? (
         <>
@@ -127,11 +127,11 @@ export function Weer({ data, half }) {
 
 // ---- Zon: vijf dagen terug, vandaag (met wat er nog komt) en morgen ----
 export function ZonWeek({ data, h, half }) {
-  const z = data.zon || {}, m = data.morgen || {}, w = h.energie && !h.oud ? h.energie.zon : z.w;
+  const z = data.zon || {}, m = data.morgen || {}, w = h.energie && !h.oud ? h.energie.zon : z.w, ca = h.energie && !h.oud && h.energie.balans?.laag ? "± " : "";
   const rest = z.rest_kwh > 0.05 ? z.rest_kwh : 0;
   if (half) return (
     <>
-      <Head ico={<SunIco />} color="var(--sun)" right={w == null ? null : `nu ${pw(w)}`}>Zon</Head>
+      <Head ico={<SunIco />} color="var(--sun)" right={w == null ? null : `nu ${ca}${pw(w)}`}>Zon</Head>
       <div className="wg-rows">
         <div><span>Vandaag</span><b>{nf(z.today_kwh, 1)}<small>{rest ? ` van ${nf((z.today_kwh || 0) + rest, 1)}` : ""} kWh</small></b></div>
         <div><span>Morgen</span><b>{nf(m.kwh, 1)}<small> kWh</small></b></div>
@@ -143,7 +143,7 @@ export function ZonWeek({ data, h, half }) {
   const diff = m.kwh != null && m.today_kwh ? Math.round((m.kwh / m.today_kwh - 1) * 100) : null;
   return (
     <>
-      <Head ico={<SunIco />} color="var(--sun)" right={w == null ? null : `nu ${pw(w)}`}>Zon</Head>
+      <Head ico={<SunIco />} color="var(--sun)" right={w == null ? null : `nu ${ca}${pw(w)}`}>Zon</Head>
       <div className="wg-big num klein">{nf(z.today_kwh, 1)}<small>kWh vandaag</small></div>
       <div className="wg-sub">{rest ? `nog ${nf(rest, 1)} kWh verwacht` : m.kwh != null ? `morgen ${diff == null || Math.abs(diff) > 300 ? `${nf(m.kwh, 1)} kWh` : Math.abs(diff) < 10 ? "ongeveer hetzelfde" : `${Math.abs(diff)}% ${diff > 0 ? "meer" : "minder"}`}` : ""}</div>
       <div className="wg-bars zon">

@@ -241,12 +241,12 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
         </div>
         <div className="hz-flow" ref={flow}>
           <div className="hz-kol">
-            <Punt naam="Zon" icoon="zon" kleur={pal.zon} w={meet(e.zon, kw(f.pv))} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
+            <Punt naam="Zon" icoon="zon" kleur={pal.zon} w={meet(e.zon, `${f.circa ? "± " : ""}${kw(f.pv)}`)} uit={f.pv < 0.005} onClick={() => go("inzicht", "zon")} />
             <Punt naam="Van het net" icoon="mast" kleur={pal.net} w={meet(e.net, kw(vanNet))} uit={vanNet < 0.005} leeg={v.zn >= 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
           <div className="hz-lint" />
           <div className="hz-kol">
-            <Punt rechts naam="Huis" icoon="huis" kleur="currentColor" w={meet(e.huis, `${f.net != null ? "± " : ""}${kw(f.hu)}`)} zon={deel(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
+            <Punt rechts naam="Huis" icoon="huis" kleur="currentColor" w={meet(e.huis, `${f.circa ? "± " : ""}${kw(f.hu)}`)} zon={deel(v.zh, f.hu)} onClick={() => go("inzicht", "zuinig")} />
             <Punt rechts naam={`Auto, ${autoLang}`} icoon="laden" kleur={pal.auto} w={autoW} extra={d.car.soc != null && autoW !== soc ? soc : null} zon={deel(v.za, f.car)} uit={f.car < 0.05} onClick={() => go("laden")} />
             <Punt rechts naam="Terug naar het net" icoon="mast" kleur={pal.net} w={meet(e.net, kw(v.zn))} uit={v.zn < 0.005} leeg={v.zn < 0.005} onClick={() => go("inzicht", "prijzen")} />
           </div>
