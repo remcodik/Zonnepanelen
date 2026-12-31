@@ -280,7 +280,8 @@ Alle schermen tonen de laadstatus via `laadStatus` (`src/thuis/laadstatus.js`), 
 tot 5 minuten achter. Meldt de auto laden terwijl de meter niets ziet, dan staat er "laadt niet" met die uitleg op Auto.
 Tot 2% onder de limiet geeft het laadadvies niets meer te doen.
 Komt het huis lager uit dan 60% van wat vannacht altijd aanstond (`nachtBasis`), dan loopt de zonmeting achter op de meter.
-De app toont dan het nachtverbruik als schatting ("±"); wat teruggaat blijft wat de meter zegt.
+De app toont dan het nachtverbruik als schatting ("±"), en rekent de zon van dit moment daaruit terug (huis + auto − net, ook "±"), zodat alles optelt.
+Wat teruggaat blijft wat de meter zegt; de dagopbrengst en het verloop blijven gemeten. Geldt voor Dag, Alles van vandaag en de widgets.
 Doel, vergelijking en besparing gaan alleen over het huis. De uren staan per maand in Redis (`uren:v1:JJJJ-MM`)
 en blijven bewaard als Home Assistant opnieuw begint.
 

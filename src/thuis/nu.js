@@ -38,7 +38,7 @@ export function energieLive(states, summary) {
   const at = (e) => (states?.[e]?.updated ? Date.parse(states[e].updated) : null);
   const q = {};
   const zonHa = num(states, POWER.zon);
-  const zon = zonHa ?? enphaseW;
+  let zon = zonHa ?? enphaseW;
   q.zon = zonHa != null ? { q: "gemeten", src: "Envoy, lokaal", at: at(POWER.zon) }
     : enphaseW != null ? { q: "gemeten", src: "Enphase-cloud, tot 15 min oud", at: enphaseAt } : { q: "ontbreekt", src: "geen zonmeting" };
   const net = num(states, POWER.net);
@@ -62,15 +62,18 @@ export function energieLive(states, summary) {
     const raw = zon + net - auto;
     huis = Math.max(0, Math.round(raw));
     // De Envoy geeft de zon trager door dan de meter het net. Trekt de zon ineens aan, dan lijkt het huis
-    // minder te vragen dan wat altijd aanstaat. Dat kan niet: dan geldt het verbruik van vannacht.
+    // minder te vragen dan wat altijd aanstaat. Dat kan niet: dan geldt het verbruik van vannacht,
+    // en de zon wordt wat daar volgens de meter bij hoort, zodat zon + net = huis + auto. Beide zijn dan een schatting.
     const basis = zon > 20 && auto < 50 ? leesBasis() : null;
     const laag = basis != null && raw < basis * 0.6;
-    if (laag) huis = basis;
+    const zonGemeten = zon;
+    if (laag) { huis = basis; zon = huis + auto - net; }
     const exact = q.zon.q === "gemeten" && q.auto.q !== "geschat";
     q.huis = laag ? { q: "geschat", src: "verbruik van vannacht; de zonmeting loopt achter op de meter" } : { q: exact ? "berekend" : "geschat", src: "zon + net − auto" };
     const skew = q.zon.at && q.net.at ? Math.abs(q.zon.at - q.net.at) / 60000 : 0;
+    if (laag) q.zon = { ...q.zon, q: "geschat", src: `berekend uit de meter; gemeten was ${Math.round(zonGemeten)} W, die meting loopt achter` };
     balans = { zon, net, auto, huis, raw, ok: raw >= -150, skew, laag };
-    if (laag) balans.msg = `Zon + net komt uit op ${Math.round(raw)} W voor je woning, minder dan wat altijd aanstaat. De zonmeting loopt dan achter op de meter; de app toont het verbruik van vannacht (${basis} W).`;
+    if (laag) balans.msg = `Zon + net komt uit op ${Math.round(raw)} W voor je woning, minder dan wat altijd aanstaat. De zonmeting loopt dan achter op de meter; de app rekent met het verbruik van vannacht (${basis} W) en schat de zon op ${Math.round(zon)} W (gemeten: ${Math.round(zonGemeten)} W).`;
     else if (raw < -150) balans.msg = `Balans klopt niet: zon + net is ${Math.round(-raw)} W minder dan de auto. ${skew > 5 ? `Zon en net zijn ${Math.round(skew)} min uit elkaar gemeten.` : "Waarschijnlijk is de laadschatting te hoog."}`;
     else if (skew > 10) balans.msg = `Zon en net zijn ${Math.round(skew)} min uit elkaar gemeten; het woningverbruik is dan minder precies.`;
   } else q.huis = { q: "ontbreekt", src: "zon of net ontbreekt" };
