@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../api.js";
 import { nf, nlDate, addDays, time } from "../format.js";
 import { bereikLijn, T_MIN, T_MAX } from "../bereik.js";
+import { Gloei, Verloop } from "../grafiek.jsx";
 import Uitklap from "./Uitklap.jsx";
 
 const B = 335, H = 214, L = 34, R = 325, O = 184, TOP = 14;
@@ -42,12 +43,14 @@ export default function Bereik({ d, ctx }) {
       <div className="va-regel"><span>{kies == null && nu != null ? `Nu, ${graad(t)}` : `Bij ${graad(t)}`}{kies != null && nu != null && <button className="br-nu" onClick={() => setKies(null)}>Terug naar nu</button>}</span><b className="num groot">{tien(vol)} km</b><small>volle accu</small></div>
       <svg ref={vak} className="br-svg" width="100%" viewBox={`0 0 ${B} ${H}`} role="slider" tabIndex={0} aria-label="Buitentemperatuur" aria-valuemin={T_MIN} aria-valuemax={T_MAX} aria-valuenow={Math.round(t)} aria-valuetext={`${graad(t)}, ongeveer ${tien(vol)} km met een volle accu`}
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); zet(e); }} onPointerMove={(e) => e.buttons && zet(e)} onKeyDown={toets}>
-        {streep.map((k) => <g key={k}><path d={`M${L} ${Y(k)} H${R}`} style={{ stroke: "var(--line)" }} /><text x={L - 6} y={Y(k) + 4} textAnchor="end">{k}</text></g>)}
+        <Verloop id="br" w={B} h={O} top={TOP} />
+        {streep.map((k) => <g key={k}><path d={`M${L} ${Y(k)} H${R}`} style={{ stroke: "color-mix(in srgb,var(--ink) 11%,transparent)" }} /><text x={L - 6} y={Y(k) + 4} textAnchor="end">{k}</text></g>)}
         {[-10, 0, 10, 20].map((q) => <text key={q} x={X(q)} y={O + 20} textAnchor="middle">{q}°</text>)}
         {punten.map((p) => <circle key={p.start} cx={X(p.temp)} cy={Y(p.vol)} r="4" style={{ fill: "var(--grid)", stroke: "var(--bg)" }} strokeWidth="1.5"><title>{`${graad(p.temp)}: ${p.km} km op ${nf(p.pct)}%`}</title></circle>)}
-        <path d={pad} fill="none" style={{ stroke: "var(--car)" }} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={ritten.length ? null : "6 6"} />
-        <path d={`M${X(t)} ${TOP} V${O}`} style={{ stroke: "var(--ink)" }} opacity=".45" />
-        <circle cx={X(t)} cy={Y(vol)} r="7" style={{ fill: "var(--car)", stroke: "var(--bg)" }} strokeWidth="2.5" />
+        <path d={`${pad}V${O}H${X(T_MIN)}Z`} fill="url(#br-v)" opacity=".7" />
+        <g opacity={ritten.length ? 1 : 0.65}><Gloei id="br" d={pad} /></g>
+        <circle className="halo" cx={X(t)} cy={Y(vol)} r="14" />
+        <circle className="punt" cx={X(t)} cy={Y(vol)} r="7" />
       </svg>
       <p className="note br-legenda"><span><i className="lijn" />{ritten.length ? "Schatting en metingen samen" : "Schatting"}</span>{ritten.length > 0 && <span><i className="stip" />Zelf gereden</span>}</p>
       <p className="note">{minder > 0 ? `Bij ${graad(t)} kom je ${minder}% minder ver dan bij 20 °C. ` : ""}Met de accu op {limiet}%, je laadlimiet:</p>

@@ -38,7 +38,7 @@ export function Jaren({ s }) {
           return (
             <div key={x.year} className="zj-rij">
               <b>{x.year}</b>
-              <span className="zj-balk"><i style={{ width: `${(x.wh / max) * 100}%`, background: x === nu ? "var(--sunf)" : "var(--bar)" }} /></span>
+              <span className="zj-balk"><i className={x === nu ? undefined : "oud"} style={{ width: `${(x.wh / max) * 100}%` }} /></span>
               <b className="num">{kwh(x.wh, 0)} kWh</b>
               <span className="mute">{x === nu ? "tot nu" : x.vanaf ? `gemeten vanaf ${kort(x.vanaf)}` : `${heel ? "heel jaar" : "hele maand"} ${kwh(x.totaal, 0)}`}</span>
               {p != null && <span className="zj-pct" style={{ color: p < 0 ? "var(--bad)" : "var(--good)" }}>{p === 0 ? "gelijk" : `nu ${Math.abs(p)}% ${p < 0 ? "minder" : "meer"}`}</span>}
@@ -62,7 +62,7 @@ export function Maanden({ s, tariffs }) {
         {r.map((x) => (
           <div key={x.ym} className="zj-rij mnd">
             <span>{maand(x.ym)} <span className="mute">{x.ym.slice(0, 4)}</span></span>
-            <span className="zj-balk"><i style={{ width: `${(x.wh / max) * 100}%`, background: "var(--sunf)", opacity: x.ym === s.today.slice(0, 7) ? 0.6 : 1 }} /></span>
+            <span className="zj-balk"><i style={{ width: `${(x.wh / max) * 100}%`, opacity: x.ym === s.today.slice(0, 7) ? 0.6 : 1 }} /></span>
             <span className="num">{kwh(x.wh, 0)} kWh</span>
             <b className="num">{x.eur == null ? "–" : `${euro(x.eur, 0)}${x.deels ? "*" : ""}`}</b>
           </div>

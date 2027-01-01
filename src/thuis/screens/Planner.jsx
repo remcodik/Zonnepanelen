@@ -298,29 +298,29 @@ function Plan({ d, ctx }) {
   return (
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-        <span className="mute" style={{ fontSize: 12 }}>Laadadvies · vertrek {ctx.depLabel}{ctx.source === "week" && ctx.readyBy < ctx.departure ? ` · klaar vóór ${time(ctx.readyBy)}` : ""}</span>
+        <span className="mute" style={{ fontSize: 15 }}>Laadadvies · vertrek {ctx.depLabel}{ctx.source === "week" && ctx.readyBy < ctx.departure ? ` · klaar vóór ${time(ctx.readyBy)}` : ""}</span>
         {!d.live && <span className="mute" style={{ fontSize: 11 }}>accu voorbeeld</span>}
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-.03em", lineHeight: 1.05 }}>{h.big}</span>
+        <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-.035em", lineHeight: 1.05 }}>{h.big}</span>
         {h.sub && <span className="num" style={{ fontSize: 15, color: plan.sunShare > 0 ? "var(--sun)" : "var(--mute)" }}>{h.sub}</span>}
       </div>
       <p className="note">{h.small}{plan.need >= 0.5 && !ctx.nuVol.aan ? " De app start het laden niet zelf." : ""}</p>
 
       {slots.length > 0 && (
         <div>
-          <div style={{ display: "flex", gap: 1.5, alignItems: "flex-end", height: 96, position: "relative" }} role="img" aria-label="Laadplan per uur: zon en net">
-            <Maatlijn max={max} eenheid="kWh" />
+          <div className={`lp${slots.length > 24 ? " dicht" : ""}`} role="img" aria-label="Laadplan per uur: zon en net">
+            <Maatlijn max={max} eenheid="kWh" boven={20} />
             {slots.map((s) => (
-              <div key={s.ts} style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", position: "relative" }} title={`${hh(s.hour)}u · zon ~${nf(s.pv, 1)} kWh${s.price != null ? ` · ${euro(s.price)}` : ""}`}>
-                {s.pv > 0.05 && <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${(s.pv / max) * 100}%`, borderRadius: 2, background: "var(--sunf)", opacity: 0.16 }} />}
-                {s.grid > 0 && <span style={{ height: `${(s.grid / max) * 100}%`, background: "var(--car)", borderRadius: s.sun > 0 ? 0 : "2px 2px 0 0", position: "relative" }} />}
-                {s.sun > 0 && <span style={{ height: `${(s.sun / max) * 100}%`, background: "var(--sunf)", borderRadius: "2px 2px 0 0", position: "relative", order: -1 }} />}
-                {s.sun + s.grid === 0 && <span style={{ height: 2, background: "var(--chip)", position: "relative" }} />}
+              <div key={s.ts} title={`${hh(s.hour)}u · zon ~${nf(s.pv, 1)} kWh${s.price != null ? ` · ${euro(s.price)}` : ""}`}>
+                {s.sun > 0 && <i className="g-zon" style={{ height: `${(s.sun / max) * 100}%` }} />}
+                {s.grid > 0 && <i className="g-auto" style={{ height: `${(s.grid / max) * 100}%` }} />}
+                {s.sun + s.grid === 0 && <i className="niet" />}
+                {s.pv > 0.05 && <s className="g-zon" style={{ bottom: `${(s.pv / max) * 100}%` }} />}
               </div>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 1.5, marginTop: 6 }}>
+          <div style={{ display: "flex", gap: slots.length > 24 ? 1.5 : 3, marginTop: 8 }}>
             {slots.map((s, i) => (
               <span key={s.ts} className="num mute" style={{ flex: 1, fontSize: 12, textAlign: "left", whiteSpace: "nowrap", overflow: "visible", width: 0 }}>
                 {(i % every === 0 && !slots.slice(Math.max(0, i - 2), i + 3).some((x) => x.hour === 0)) || s.hour === 0 ? (s.hour === 0 ? "0u" : hh(s.hour)) : ""}
@@ -328,9 +328,9 @@ function Plan({ d, ctx }) {
             ))}
           </div>
           <div className="legend" style={{ marginTop: 8 }}>
-            <span><i style={{ background: "var(--sunf)" }} />laden op zon</span>
-            <span><i style={{ background: "var(--car)" }} />laden uit net</span>
-            <span><i style={{ background: "var(--sunf)", opacity: 0.25 }} />zonverwachting</span>
+            <span><i className="gf-k g-zon" />laden op zon</span>
+            <span><i className="gf-k g-auto" />laden uit net</span>
+            <span><i className="g-zon" style={{ height: 3, background: "var(--b)", opacity: 0.55 }} />zonverwachting</span>
           </div>
         </div>
       )}

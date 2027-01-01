@@ -172,8 +172,6 @@
 
 /* Auto */
 .hz-accu{padding:4px 0 16px}
-.hz-accu-nu{position:absolute;left:16px;top:52px;color:#fff;font-size:15px;line-height:18px;font-weight:600;pointer-events:none}
-.hz-accu-nu b{display:block;font-size:23px;line-height:26px;font-weight:700}
 .hz-drie{display:grid;grid-template-columns:auto auto auto;justify-content:space-between;gap:12px;margin:12px 0 14px}
 .hz-drie div{display:flex;flex-direction:column;gap:1px}
 .hz-drie span{font-size:14px;color:var(--mute)}
@@ -312,29 +310,11 @@
 /* Verbruik: huis en auto apart */
 .va{display:flex;flex-direction:column;gap:14px}
 .va .seg button{min-width:0}
-.va-staven{display:flex;gap:5px}
-.va-staven.dicht{gap:2px}
-.va-staven button{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:none;color:var(--mute);padding:0;cursor:pointer}
-.va-staven button>span{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;border-bottom:1px solid var(--line)}
-.va-staven i{display:block;width:100%;max-width:18px;flex:none;border-radius:4px 4px 0 0}
-.va-staven i.huis{background:linear-gradient(color-mix(in srgb,var(--grid) 72%,var(--ink)),var(--grid) 70%);opacity:.6}
-.va-staven i.auto{background:var(--car);opacity:.55}
-.va-staven i.auto+i,.va-staven i.huis+i.vast{border-radius:0}
-.gas-staven{--grid:var(--gas)}
-.gas-staven .va-staven i.huis{background:linear-gradient(var(--grid),color-mix(in srgb,var(--grid) 45%,var(--bg)));opacity:.75}
-.va-staven i.vast{background:var(--vast);opacity:.7}
-.va-staven button>span{position:relative}
-.va-staven s{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;border-radius:1px;background:var(--ink);opacity:.75}
-.va-staven s.doel{left:-3px;right:-3px;z-index:2;opacity:1;border-radius:0;pointer-events:none}
-.va-staven.dicht s.doel{left:-1px;right:-1px}
 .va-lijnen{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin-top:-4px}
 .va-lijnen b{color:var(--ink);font-weight:600}
-.va-lijnen s{display:inline-block;width:20px;height:0;margin-right:6px;vertical-align:middle;border-top:2px dashed var(--ink)}
+.va-lijnen s{display:inline-block;width:20px;height:2px;margin-right:6px;vertical-align:middle;border-radius:1px;background:var(--ink);opacity:.45}
 .va-tegen{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}
 .va-tegen b{color:var(--ink);font-weight:600}
-.va-staven .merk{position:absolute;left:-4px;top:0;bottom:0;width:0;border-left:2px solid var(--ink);z-index:3;pointer-events:none}
-.va-staven .merk::before{content:"";position:absolute;left:-6px;top:0;width:10px;height:10px;border-radius:50%;background:var(--ink)}
-.va-staven.dicht .merk{left:-2px}
 .nt-tekst{display:flex;flex-direction:column;min-width:0;font-size:16px;line-height:21px;overflow-wrap:anywhere}
 .nt-tekst b{font-weight:600}
 .nt-tekst small{font-size:14px;line-height:19px;color:var(--mute);font-weight:500}
@@ -344,17 +324,11 @@
 .nt-toon,.nt-wijzig{border:0;background:none;color:inherit;font:inherit;padding:6px 0;min-height:44px;text-align:left;cursor:pointer}
 .nt-toon{flex:1;min-width:0}
 .nt-wijzig{flex:none;color:var(--grid);font-size:15px;font-weight:600}
-.gw circle{fill:var(--gas);opacity:.8}.gw circle.oud{fill:var(--mute);opacity:.55}.gw circle.blok{fill:none;stroke:var(--mute);stroke-width:2}
-.gw path.alles,.gw path.voor,.gw path.na{fill:none;stroke-width:2.5;stroke-linecap:round}
-.gw path.alles{stroke:var(--ink);stroke-dasharray:5 5}.gw path.voor{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 5}.gw path.vlak{fill:var(--gas);opacity:.14}.gw .nm{font-size:12px;fill:var(--ink)}.gw path.na{stroke:var(--gas)}
-.va-lijnen s.gas{border-top:2.5px solid var(--gas)}
-.gw-stip{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--gas)}.gw-stip.oud{background:var(--mute)}
-.va-staven button[aria-pressed=true] i{opacity:1}
-.va-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
-.va-staven i.loopt{background:repeating-linear-gradient(135deg,var(--grid) 0 4px,transparent 4px 7px);box-shadow:inset 0 0 0 1px var(--grid)}
-.va-staven u{align-self:center;width:6px;height:6px;border-radius:3px;margin-top:5px;flex:none}
-.va-staven u.aan{background:var(--car)}
-.va-staven em{font-style:normal;font-size:14px;line-height:20px;height:20px;white-space:nowrap}
+.gw circle{fill:var(--b)}.dark .gw circle:not(.oud,.blok){filter:drop-shadow(0 0 5px var(--a))}.gw circle.oud{fill:var(--mute);opacity:.5}.gw circle.blok{fill:none;stroke:var(--mute);stroke-width:2}
+.gw path.voor{fill:none;stroke:var(--ink);stroke-width:1.5;opacity:.5}
+.gw .nm{font-size:12px;fill:var(--ink)}
+.va-lijnen s.gas{height:3px;background:linear-gradient(90deg,var(--a),var(--b));opacity:1}
+.gw-stip{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--b)}.gw-stip.oud{background:var(--mute)}
 .va-legenda{display:flex;align-items:center;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
 .va-legenda i,.va-groot i,.va-rij i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;flex:none}
 .va-legenda i.vast,.va-delen .baan i.vast{background:var(--vast)}
@@ -376,41 +350,14 @@
 .va-naast small{font-size:14px;text-align:right}
 /* Staven met het doel als één lijn en het kopje voor en na */
 .va-blok{display:flex;flex-direction:column;gap:12px}
-.va-staven.naam,.va-vn.naam{padding-right:66px}
-@media(max-width:699px){.va-staven.krap{gap:3px}.va-staven.krap em{font-size:12px}}
-.va-doel{position:absolute;left:0;right:62px;z-index:2;height:0;margin-bottom:-1px;border-top:2px dashed color-mix(in srgb,var(--ink) 80%,transparent);pointer-events:none}
-.va-doel em{position:absolute;left:100%;top:-11px;padding-left:6px;font-style:normal;font-size:14px;line-height:20px;font-weight:600;color:var(--ink);white-space:nowrap}
 .va-vn{display:flex;gap:8px}
 .va-vn span{flex:1 1 0;padding-bottom:5px;border-bottom:2px solid var(--vast);font-size:14px;color:var(--mute);white-space:nowrap}
 .va-vn b{color:var(--ink);font-weight:600}
 .va-vn.los span{flex:0 1 auto;border:0;padding:0}.va-vn.los{gap:18px}
-/* Bergen per uur */
-.bg{display:block;width:100%;cursor:pointer;touch-action:pan-y;border-radius:6px}
-.bg text{font-size:12.5px;fill:var(--mute)}
-.bg text.nm{fill:var(--ink);font-size:12px}
-.bg .top{stop-color:var(--grid);stop-opacity:.7}.bg .voet{stop-color:var(--grid);stop-opacity:.18}
-.bg .leeg{fill:var(--bg)}.bg .auto{fill:var(--car);opacity:.5}.bg .bodem{fill:var(--vast)}
-.bg .lijn{fill:none;stroke:var(--grid);stroke-width:2;stroke-linejoin:round}
-.bg .norm{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 4;opacity:.65}
-.bg .maat,.bg .grond{stroke:var(--line);fill:none}
-.bg .merk{stroke:var(--ink);stroke-width:2;fill:none}
-.bg .kies{stroke:var(--ink);stroke-width:1;opacity:.6;fill:none}
-.bg circle{fill:var(--ink);stroke:var(--bg);stroke-width:2}
-.va-legenda s.norm{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:2px dashed var(--ink);opacity:.65}
 /* Waar het in zit: één balk en een regel per deel */
-.wz-balk{display:flex;gap:2px;height:28px}
-.wz-balk i{flex:1 1 0;min-width:4px;border-radius:3px}
-.wz-balk i:first-child{border-radius:7px 3px 3px 7px}.wz-balk i:last-child{border-radius:3px 7px 7px 3px}
-.wz-balk i:only-child{border-radius:7px}
-.wz-balk .altijd,.wz .altijd{background:color-mix(in srgb,var(--grid) 72%,var(--bg))}
-.wz-balk .altijd.n1,.wz .altijd.n1{background:color-mix(in srgb,var(--grid) 58%,var(--bg))}
-.wz-balk .onbekend,.wz .onbekend{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--grid) 46%,var(--bg)) 0 6px,color-mix(in srgb,var(--grid) 24%,var(--bg)) 6px 12px)}
-.wz .onbekend{background-size:auto;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--grid) 46%,var(--bg)) 0 3px,color-mix(in srgb,var(--grid) 24%,var(--bg)) 3px 6px)}
-.wz-balk .soms,.wz .soms{background:color-mix(in srgb,var(--grid) 85%,var(--ink))}
-.wz-balk .rest,.wz .rest{background:var(--grid)}
 .wz>div{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;font-size:16px;line-height:21px}
 .wz>div+div{border-top:1px solid var(--line)}
-.wz>div>i{width:12px;height:12px;border-radius:4px;margin-top:5px}
+.wz>div>i{width:12px;height:12px;border-radius:5px;margin-top:5px}
 .wz b{font-weight:600;text-align:right;white-space:nowrap}
 .wz small{display:block;font-size:14px;line-height:19px;font-weight:500;color:var(--mute)}
 .va,.uk{--vast:color-mix(in srgb,var(--grid) 48%,var(--bg))}
@@ -700,8 +647,7 @@ button.ap-kop{cursor:pointer}
 /* Maatlijn in staafgrafieken en de beursprijs per uur */
 .mt-lijn{position:absolute;left:0;right:0;z-index:1;border-top:1px dashed color-mix(in srgb,var(--ink) 38%,transparent);pointer-events:none}
 .mt-lijn em{position:absolute;left:0;bottom:1px;font-style:normal;font-size:12px;line-height:15px;font-weight:500;color:var(--ink);background:color-mix(in srgb,var(--bg) 72%,transparent);padding:0 4px 0 0;border-radius:4px;white-space:nowrap}
-.va-staven,.ob-staven{position:relative}
-.va-staven .mt-lijn{z-index:3}
+.ob-staven{position:relative}
 .pb-kop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;font-size:15px}
 .pb-kop b{font-size:24px;font-weight:600}
 .pb{position:relative;display:flex;gap:2px;border-bottom:1px solid var(--line)}
@@ -764,13 +710,13 @@ button.ap-kop{cursor:pointer}
 .rg-nieuw{align-self:flex-start;min-height:44px;padding:0 0 0 22px;background:transparent;border:0;color:var(--grid);font:inherit;font-size:14px;cursor:pointer}
 
 /* Auto > Bereik en temperatuur */
-.br-svg{display:block;touch-action:pan-y;cursor:ew-resize;border-radius:10px;-webkit-user-select:none;user-select:none}
+.br-svg{display:block;max-width:640px;margin:0 auto;touch-action:pan-y;cursor:ew-resize;border-radius:10px;-webkit-user-select:none;user-select:none}
 .br-svg text{font-size:13px;fill:var(--mute);font-feature-settings:"tnum"}
 .br-svg:focus{outline:none}.br-svg:focus-visible>circle:last-child{stroke:var(--sunf)!important}
 .br-nu{margin-left:10px;border:0;background:none;color:var(--grid);font:inherit;font-size:14px;font-weight:600;padding:10px 0;cursor:pointer}
 .br-legenda{display:flex;flex-wrap:wrap;gap:4px 18px}
 .br-legenda i{display:inline-block;vertical-align:middle;margin-right:7px}
-.br-legenda .lijn{width:18px;height:3px;border-radius:2px;background:var(--car)}
+.br-legenda .lijn{width:18px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--a),var(--b))}
 .br-legenda .stip{width:9px;height:9px;border-radius:5px;background:var(--grid)}
 
 /* Automatisch, licht of donker (ThemaKeuze.jsx) */

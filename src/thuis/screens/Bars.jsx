@@ -1,56 +1,30 @@
-// Eenvoudige staafgrafiek in de stijl van het ontwerp. Tik op een staaf voor
-// de waarde. bars: [{ key, label, value, prev?, dim?, title }]
+// Staafgrafiek van de zonopbrengst, met vorig jaar er doffer naast. Tik op een staaf voor
+// de waarde; zonder keuze staat het labeltje bij de laatste. bars: [{ key, label, value, prev?, dim?, title }]
 import { useState } from "react";
 import { Maatlijn } from "../viz.jsx";
+import { Bel } from "../grafiek.jsx";
 
-export default function Bars({ bars, height = 150, fmt = (v) => v, maat, color = "var(--sunf)", showEvery = 1 }) {
+const ONDER = 22, BOVEN = 36;
+
+export default function Bars({ bars, height = 200, fmt = (v) => v, maat }) {
   const [sel, setSel] = useState(null);
-  const max = Math.max(1, ...bars.flatMap((b) => [b.value || 0, b.prev || 0]));
-  const hasPrev = bars.some((b) => b.prev != null);
-  const s = bars.find((b) => b.key === sel);
+  const max = Math.max(1, ...bars.flatMap((b) => [b.value || 0, b.prev || 0])), h = (v) => `${((v || 0) / max) * 100}%`;
+  const s = bars.find((b) => b.key === sel) || bars.findLast((b) => b.value != null), i = bars.indexOf(s), duo = bars.some((b) => b.prev != null);
   return (
     <div>
-      <div className="mute" style={{ fontSize: 12, minHeight: 18 }}>
-        {s ? (
-          <span>
-            <b style={{ color: "var(--ink)", fontWeight: 500 }}>{s.title || s.label}:</b> {fmt(s.value)}
-            {s.prev != null ? ` (vorig jaar ${fmt(s.prev)})` : ""}
-          </span>
-        ) : (
-          "Tik op een staaf voor het getal"
-        )}
-      </div>
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${bars.length},minmax(0,1fr))`, gap: bars.length > 20 ? 2 : 4, alignItems: "end", height, marginTop: 8, borderBottom: "1px solid var(--line)" }}>
-        {maat && <Maatlijn max={max * (height / (height - 6))} fmt={maat} />}
+      {s && <div className="va-regel"><span>{s.title || s.label}</span>{s.prev != null && <small>vorig jaar {fmt(s.prev)}</small>}</div>}
+      <div className={`gf-staven${bars.length > 20 ? " dicht" : bars.length > 10 ? " krap" : ""}`} style={{ height, paddingTop: BOVEN }}>
+        {maat && <Maatlijn max={max} fmt={maat} onder={ONDER} boven={BOVEN} />}
         {bars.map((b) => (
-          <button
-            key={b.key}
-            onClick={() => setSel(sel === b.key ? null : b.key)}
-            aria-label={`${b.title || b.label}: ${fmt(b.value)}`}
-            style={{ display: "flex", gap: 2, alignItems: "flex-end", justifyContent: "center", height: "100%", border: 0, padding: 0, background: "transparent", cursor: "pointer" }}
-          >
-            {hasPrev && <span style={{ flex: 1, maxWidth: 9, borderRadius: "3px 3px 1px 1px", height: Math.max(2, Math.round(((b.prev || 0) / max) * (height - 6))), background: "var(--bar)" }} />}
-            <span
-              style={{
-                flex: 1,
-                maxWidth: hasPrev ? 9 : 22,
-                borderRadius: "3px 3px 1px 1px",
-                height: b.value == null ? 0 : Math.max(2, Math.round((b.value / max) * (height - 6))),
-                background: color,
-                opacity: b.dim ? 0.55 : 1,
-                outline: sel === b.key ? "2px solid var(--ink)" : "none",
-                outlineOffset: 1,
-              }}
-            />
+          <button key={b.key} onClick={() => setSel(b.key)} aria-pressed={b === s} aria-label={`${b.title || b.label}: ${fmt(b.value)}`}>
+            <span className={duo ? "duo" : undefined}>
+              {b.prev != null && <i className="vorig" style={{ height: h(b.prev) }} />}
+              {b.value != null && <i className={b.dim ? "loopt" : undefined} style={{ height: h(b.value) }} />}
+            </span>
+            <em>{b.label}</em>
           </button>
         ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${bars.length},minmax(0,1fr))`, gap: bars.length > 20 ? 2 : 4, marginTop: 6 }}>
-        {bars.map((b, i) => (
-          <span key={b.key} className="mute" style={{ fontSize: 10, textAlign: "center", whiteSpace: "nowrap", overflow: "visible" }}>
-            {i % showEvery === 0 ? b.label : ""}
-          </span>
-        ))}
+        {s?.value != null && <Bel x={(i + 0.5) / bars.length} bottom={`calc(${ONDER + 9}px + (100% - ${ONDER + BOVEN}px) * ${(Math.max(s.value, s.prev || 0) / max).toFixed(4)})`}>{fmt(s.value)}</Bel>}
       </div>
     </div>
   );

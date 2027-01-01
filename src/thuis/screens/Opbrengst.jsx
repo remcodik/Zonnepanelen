@@ -20,13 +20,13 @@ export function Verdeling({ list, go }) {
   const tarief = <button className="act-link" onClick={() => go("instellingen", "tarieven")}>Tarieven invullen ›</button>;
   if (!o) return <p className="note">Voor deze periode staan er nog geen tarieven in de app. {tarief}</p>;
   const rij = (l, c, kwh, verg, kost, over) => (
-    <div className="ob-rij"><span><i style={{ background: c }} />{l}<small>{nf(kwh, 0)} kWh</small></span><span className="num">{euro(verg)}</span><span className="num">{kost}</span><b className="num">{min(over)}</b></div>
+    <div className="ob-rij"><span><i className={`gf-k ${c}`} />{l}<small>{nf(kwh, 0)} kWh</small></span><span className="num">{euro(verg)}</span><span className="num">{kost}</span><b className="num">{min(over)}</b></div>
   );
   return (
     <div className="ob">
       <div className="ob-rij kop"><span /><span>vergoed</span><span>kost</span><span>over</span></div>
-      {rij("Zon", "var(--sunf)", o.zon, o.zonVergoed, "gratis", o.zonVergoed)}
-      {rij("Net", "var(--car)", o.net, o.netVergoed, euro(o.netKost), o.netVergoed - o.netKost)}
+      {rij("Zon", "g-zon", o.zon, o.zonVergoed, "gratis", o.zonVergoed)}
+      {rij("Net", "g-auto", o.net, o.netVergoed, euro(o.netKost), o.netVergoed - o.netKost)}
       <div className="ob-som"><span>Over, met zon als gratis</span><b className="num" style={kleur(o.over)}>{min(o.over)}</b></div>
       <div className="ob-som licht"><span>{na && voor ? "Had je zon anders opgebracht" : na ? "Had je zon bij terugleveren opgebracht" : "Had je zon met salderen opgebracht"}</span><span className="num">{af(o.gemist)}</span></div>
       <div className="ob-som"><span>Netto verdiend</span><b className="num" style={o.netto == null ? null : kleur(o.netto)}>{o.netto == null ? "onbekend" : min(o.netto)}</b></div>
@@ -75,12 +75,12 @@ export default function Opbrengst({ d, list, demo, go }) {
         <Maatlijn max={max} eenheid="kWh" onder={25} />
         {groep.map((g) => (
           <button key={g.k} aria-pressed={g === sel} aria-label={`${naam(g.k)}: ${nf(g.kwh, 0)} kWh, waarvan ${nf(g.sun, 0)} zon`} onClick={() => setGekozen(g.k)}>
-            <span><i style={{ height: `${((g.kwh - g.sun) / max) * 100}%`, background: "var(--car)" }} /><i style={{ height: `${(g.sun / max) * 100}%`, background: "var(--sunf)" }} /></span>
+            <span><i className="g-auto" style={{ height: `${((g.kwh - g.sun) / max) * 100}%` }} /><i className="g-zon" style={{ height: `${(g.sun / max) * 100}%` }} /></span>
             <em>{jaar ? g.k : MAAND[+g.k.slice(5) - 1][0]}</em>
           </button>
         ))}
       </div>
-      <div className="legend"><span><i style={{ background: "var(--sunf)" }} />kWh zon</span><span><i style={{ background: "var(--car)" }} />kWh net</span></div>
+      <div className="legend"><span><i className="gf-k g-zon" />kWh zon</span><span><i className="gf-k g-auto" />kWh net</span></div>
       <Verdeling list={sel.items} go={go} />
       <Straks tariffs={tariffs} go={go} />
       <Herkomst list={sel.items} demo={demo} />

@@ -4,7 +4,7 @@
 // zonverwachting (Open-Meteo, geijkt op jouw opbrengst) en EPEX-prijzen.
 import { useMemo, useState } from "react";
 import Uitklap from "./Uitklap.jsx";
-import { Maatlijn } from "../viz.jsx";
+import { Uren } from "../grafiek.jsx";
 import { expectation, prices } from "../derive.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, hh, nlDate, addDays } from "../format.js";
@@ -34,18 +34,13 @@ function PerPaneel({ d }) {
   return (
     <Uitklap titel="Per paneel" sub={<>{low.length ? <em className="let">{headline}</em> : headline}{live ? "" : " · voorbeeld"}</>}>
       <p className="note">{list.length} omvormers, samen {nf(total)} W.{low.length ? " Rood levert meer dan 15% minder dan de rest: kijk naar schaduw, vuil of een storing." : ""}</p>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(8, list.length)},minmax(0,1fr))`, gap: 6 }} role="img" aria-label="Vermogen per paneel">
-        {list.map((x, i) => {
-          const isLow = low.includes(x);
-          return (
-            <div key={x.id} title={`Omvormer ${x.id}: ${nf(x.w)} W`} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              <div style={{ width: "100%", height: 56, borderRadius: 8, background: "var(--chip)", position: "relative", overflow: "hidden", border: isLow ? "2px solid var(--bad)" : "1px solid var(--line)" }}>
-                <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: `${(x.w / max) * 100}%`, background: isLow ? "var(--bad)" : "var(--sunf)", opacity: isLow ? 0.8 : 0.85, transition: "height .5s" }} />
-              </div>
-              <span className="num mute" style={{ fontSize: 10 }}>{i + 1}</span>
-            </div>
-          );
-        })}
+      <div className="zp" style={{ gridTemplateColumns: `repeat(${Math.min(8, list.length)},minmax(0,1fr))` }} role="img" aria-label="Vermogen per paneel">
+        {list.map((x, i) => (
+          <div key={x.id} className={low.includes(x) ? "laag" : undefined} title={`Omvormer ${x.id}: ${nf(x.w)} W`}>
+            <span><i style={{ height: `${(x.w / max) * 100}%` }} /></span>
+            <b className="num">{i + 1}</b>
+          </div>
+        ))}
       </div>
       <p className="note">
         {live ? "Live uit je Envoy." : "Je eigen panelen zie je zodra de Envoy in Home Assistant gekoppeld is."} Het nummer is de volgorde in de Envoy, niet de plek op het dak.
@@ -77,7 +72,8 @@ export function ZonWaarde({ d }) {
   const total = hrs.reduce((a, h) => a + h.kwh, 0);
   const peak = hrs.reduce((m, h) => (!m || h.kwh > m.kwh ? h : m), null);
   const strong = hrs.filter((h) => peak && h.kwh >= peak.kwh * 0.6);
-  const maxK = Math.max(0.1, ...hrs.map((h) => h.kwh));
+  const [uur, setUur] = useState(null);
+  const vakken = Array.from({ length: 24 }, (_, i) => { const h = hrs.find((x) => x.hour === i); return { k: i, v: h?.kwh ?? 0, price: h?.price ?? null }; }), k = vakken[uur ?? peak?.hour ?? 12];
   const terug = zonWaarde(t, afterSaldering ? nu : SALDERING_END), nuTerug = zonWaarde(t0, nu);
   const zelf = t?.stroom != null && terug != null ? t.stroom - terug : null; // zelf gebruiken i.p.v. terugleveren
 
@@ -89,18 +85,9 @@ export function ZonWaarde({ d }) {
       </div>
       {hrs.length > 0 && (
         <>
-          <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: 3, height: 110, borderBottom: "1px solid var(--line)" }} role="img" aria-label="Verwachte zon per uur">
-            <Maatlijn max={maxK / 0.92} eenheid="kWh" />
-            {hrs.map((h) => (
-              <div key={h.hour} title={`${hh(h.hour)}:00 · ${nf(h.kwh, 2)} kWh${h.price != null ? ` · EPEX ${euro(h.price)}` : ""}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, height: "100%", justifyContent: "flex-end" }}>
-                <div style={{ width: "100%", borderRadius: "4px 4px 1px 1px", background: "var(--sunf)", opacity: strong.includes(h) ? 1 : 0.45, height: `${Math.max(3, (h.kwh / maxK) * 92)}%` }} />
-              </div>
-            ))}
-          </div>
-          <div style={{ display: "flex", gap: 3 }}>
-            {hrs.map((h) => <span key={h.hour} className="num mute" style={{ flex: 1, textAlign: "center", fontSize: 12 }}>{h.hour % 2 === 0 ? hh(h.hour) : ""}</span>)}
-          </div>
-          <p className="note">Fel zijn de beste uren: plan wasmachine en vaatwasser dan. Piek ~{nf(peak.kwh, 1)} kWh om {hh(peak.hour)}:00.</p>
+          <div className="va-regel"><span>{uur == null ? "Piek, " : ""}{hh(k.k)} tot {hh(k.k + 1)} uur</span>{k.price != null && <small>beursprijs {euro(k.price)}</small>}</div>
+          <Uren label="Verwachte zon per uur" vakken={vakken} sel={k} onKies={setUur} dec={1} bel={(x) => `${nf(x.v, 1)} kWh`} fmt={(x) => `${hh(x.k)} tot ${hh(x.k + 1)} uur: ${nf(x.v, 2)} kWh${x.price != null ? `, beursprijs ${euro(x.price)}` : ""}`} />
+          <p className="note">Plan wasmachine en vaatwasser tussen {hh(strong[0].hour)} en {hh(strong.at(-1).hour + 1)} uur.</p>
         </>
       )}
       <details className="va-uitleg"><summary>Wat is zelf gebruiken waard?</summary><p className="note">

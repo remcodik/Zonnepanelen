@@ -15,9 +15,9 @@ function MonthBars({ rows, height = 130 }) {
   const y = (v) => ((hi - v) / span) * height; // px vanaf boven
   const zero = y(0);
   const s = rows.find((r) => r.month === sel);
-  const bar = (v, col) => {
+  const bar = (v, oud) => {
     const top = Math.min(y(v), zero), h = Math.max(2, Math.abs(y(v) - zero));
-    return <span style={{ position: "absolute", left: 0, right: 0, top, height: h, borderRadius: 3, background: col }} />;
+    return <i className={oud ? "gf-vorig" : undefined} style={{ top, height: h }} />;
   };
   return (
     <div>
@@ -29,13 +29,13 @@ function MonthBars({ rows, height = 130 }) {
           </span>
         ) : "Tik op een maand voor details"}
       </div>
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${rows.length},minmax(0,1fr))`, gap: 4, height, marginTop: 8 }}>
+      <div className="vd" style={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${rows.length},minmax(0,1fr))`, gap: 4, height, marginTop: 8 }}>
         <span style={{ position: "absolute", left: 0, right: 0, top: zero, borderTop: "1px solid var(--line)" }} />
         {rows.map((r) => (
           <button key={r.month} onClick={() => setSel(sel === r.month ? null : r.month)} aria-label={`${r.title}: vast ${euro(r.fixed, 0)}, dynamisch ${euro(r.dyn, 0)}`}
             style={{ display: "flex", gap: 2, justifyContent: "center", border: 0, padding: 0, background: "transparent", cursor: "pointer", outline: sel === r.month ? "2px solid var(--ink)" : "none", outlineOffset: 1, borderRadius: 4, opacity: r.partial ? 0.6 : 1 }}>
-            <span style={{ position: "relative", flex: 1, maxWidth: 9 }}>{r.fixed != null && bar(r.fixed, "var(--bar)")}</span>
-            <span style={{ position: "relative", flex: 1, maxWidth: 9 }}>{bar(r.dyn, "var(--grid)")}</span>
+            <span style={{ position: "relative", flex: 1, maxWidth: 9 }}>{r.fixed != null && bar(r.fixed, true)}</span>
+            <span style={{ position: "relative", flex: 1, maxWidth: 9 }}>{bar(r.dyn)}</span>
           </button>
         ))}
       </div>
@@ -73,8 +73,8 @@ export default function Dynamisch({ data, err }) {
 
       <MonthBars rows={c.rows} />
       <div className="legend">
-        <span><i style={{ background: "var(--bar)" }} />vast (jouw tarief)</span>
-        <span><i style={{ background: "var(--grid)" }} />dynamisch</span>
+        <span><i className="gf-vorig" />vast (jouw tarief)</span>
+        <span><i className="gf-k" />dynamisch</span>
       </div>
 
       {c.slim > 0.5 && (

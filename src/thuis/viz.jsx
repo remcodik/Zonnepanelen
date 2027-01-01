@@ -16,7 +16,7 @@ export function DeltaChip({ pct, better = "lower", size = 13 }) {
   );
 }
 
-// Schuif rond een nullijn (= vergelijking). Vulling vanaf het midden naar de waarde; doel als stippellijn.
+// Schuif rond een nullijn (= vergelijking). Vulling vanaf het midden naar de waarde; doel als streepje.
 export function DeltaBar({ pct, better = "lower", goal = null, range = 30, base = "vorig jaar", label, demo, big = false }) {
   const c = tone(pct, better);
   const pos = (v) => 50 + (Math.max(-range, Math.min(range, v)) / range) * 50;
@@ -36,7 +36,7 @@ export function DeltaBar({ pct, better = "lower", goal = null, range = 30, base 
         <div style={{ position: "absolute", inset: 0, borderRadius: 999, background: `linear-gradient(90deg, color-mix(in srgb, ${better === "lower" ? "var(--good)" : "var(--bad)"} 22%, transparent), transparent 45%, transparent 55%, color-mix(in srgb, ${better === "lower" ? "var(--bad)" : "var(--good)"} 22%, transparent))` }} />
         <div style={{ position: "absolute", top: 0, bottom: 0, left: `${left}%`, width: `${width}%`, background: c, borderRadius: 999, transition: "all .6s cubic-bezier(.2,.8,.2,1)", boxShadow: `0 0 12px color-mix(in srgb, ${c} 55%, transparent)` }} />
         <div style={{ position: "absolute", left: "50%", top: -4, bottom: -4, width: 2, marginLeft: -1, background: "var(--ink)", borderRadius: 1, opacity: 0.55 }} />
-        {goal != null && <div title={`doel ${sign(goal)}${Math.abs(goal)}%`} style={{ position: "absolute", left: `${pos(goal)}%`, top: -5, bottom: -5, width: 0, borderLeft: "2px dashed var(--ink)", opacity: 0.8 }} />}
+        {goal != null && <div title={`doel ${sign(goal)}${Math.abs(goal)}%`} style={{ position: "absolute", left: `${pos(goal)}%`, top: -5, bottom: -5, width: 2, borderRadius: 1, background: "var(--ink)", opacity: 0.8 }} />}
         {pct != null && <div style={{ position: "absolute", left: `${p}%`, top: "50%", width: big ? 22 : 16, height: big ? 22 : 16, marginLeft: big ? -11 : -8, marginTop: big ? -11 : -8, borderRadius: "50%", background: "var(--card)", border: `3px solid ${c}`, transition: "left .6s cubic-bezier(.2,.8,.2,1)" }} />}
       </div>
       <div className="mute" style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
@@ -49,33 +49,31 @@ export function DeltaBar({ pct, better = "lower", goal = null, range = 30, base 
 }
 
 // Twee balken onder elkaar: zonder → met (bv. eigen verbruik zonder en met laden op zon).
-export function BeforeAfter({ a, b, la, lb, color = "var(--sunf)" }) {
+export function BeforeAfter({ a, b, la, lb }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      {[[a, la, 0.35], [b, lb, 1]].map(([v, l, o], i) => (
+      {[[a, la, 0.45], [b, lb, 1]].map(([v, l, o], i) => (
         <div key={i} style={{ display: "grid", gridTemplateColumns: "78px 1fr 44px", alignItems: "center", gap: 10 }}>
           <span className="mute" style={{ fontSize: 12 }}>{l}</span>
-          <div style={{ height: 12, borderRadius: 6, background: "var(--chip)", overflow: "hidden" }}>
-            <div style={{ width: `${v}%`, height: "100%", borderRadius: 6, background: color, opacity: o, transition: "width .8s cubic-bezier(.2,.8,.2,1)" }} />
-          </div>
-          <span className="num" style={{ fontSize: 15, fontWeight: 600, textAlign: "right", color: i ? color : "var(--mute)" }}>{v}%</span>
+          <div className="gf-baan g-zon"><i style={{ width: `${v}%`, opacity: o, transition: "width .8s cubic-bezier(.2,.8,.2,1)" }} /></div>
+          <span className="num" style={{ fontSize: 15, fontWeight: 600, textAlign: "right", color: i ? "var(--ink)" : "var(--mute)" }}>{v}%</span>
         </div>
       ))}
     </div>
   );
 }
 
-// Maatlijn over een staafgrafiek: één stippellijn op een rond getal, zodat de hoogte iets zegt.
-// max = waarde bovenaan de grafiek; onder = pixels onder de nullijn (uurlabels e.d.).
+// Maatlijn over een staafgrafiek: één dunne lijn op een rond getal, zodat de hoogte iets zegt.
+// max = waarde bovenaan de grafiek; onder = pixels onder de nullijn (uurlabels e.d.), boven = vrije ruimte boven de hoogste staaf.
 export function mooi(max) {
   const p = 10 ** Math.floor(Math.log10(max * 0.92));
   return [5, 2, 1].map((x) => x * p).find((x) => x <= max * 0.92) ?? p;
 }
-export function Maatlijn({ max, eenheid, onder = 0, fmt }) {
+export function Maatlijn({ max, eenheid, onder = 0, boven = 0, fmt }) {
   if (!(max > 0)) return null;
   const v = mooi(max), f = v / max;
   const tekst = fmt ? fmt(v) : `${v.toLocaleString("nl-NL")} ${eenheid}`;
-  return <span className="mt-lijn" aria-hidden="true" style={{ bottom: `calc(${onder}px + (100% - ${onder}px) * ${f.toFixed(4)})` }}><em>{tekst}</em></span>;
+  return <span className="mt-lijn" aria-hidden="true" style={{ bottom: `calc(${onder}px + (100% - ${onder + boven}px) * ${f.toFixed(4)})` }}><em>{tekst}</em></span>;
 }
 
 // Deel van de stroom in je huis die van de zon komt, als gestapelde balk.

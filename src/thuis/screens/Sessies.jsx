@@ -37,9 +37,9 @@ function Bars({ list, from, to }) {
   if (!all.length) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: all.length > 20 ? 2 : 4, height: 72 }} aria-label="kWh per periode">
+      <div className="ls g-auto" style={{ gap: all.length > 20 ? 2 : 4 }} role="img" aria-label="kWh per periode">
         {all.map(([k, v]) => (
-          <div key={k} title={`${k}: ${nf(v, 1)} kWh`} style={{ flex: 1, height: `${Math.max(v ? 6 : 2, (v / max) * 100)}%`, borderRadius: 3, background: v ? "var(--car)" : "var(--chip)" }} />
+          <i key={k} className={v ? undefined : "niet"} title={`${k}: ${nf(v, 1)} kWh`} style={{ height: `${Math.max(v ? 8 : 5, (v / max) * 100)}%` }} />
         ))}
       </div>
       <div className="mute" style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
