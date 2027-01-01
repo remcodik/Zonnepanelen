@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getJson } from "./api.js";
 import { demoHours } from "../../api/_lib/dynamisch.js";
 import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
-import { gasPrognose, jaardeel } from "../../api/_lib/doelen.js";
+import { gasPrognose, jaardeel, warmDeel } from "../../api/_lib/doelen.js";
 import { stroomOpDag } from "../../api/_lib/gemiddelde.js";
 import { afEnToe, staatAltijdAan } from "../../api/_lib/stekker.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
@@ -199,9 +199,9 @@ export const gasKosten = (list, tariffs) => {
 
 // ---- Doelen (Inzicht en de widget) ----
 // Per doel: hoe sta je ervoor. nu = null zolang er te weinig gemeten is, dan zegt `wacht` wat er nog nodig is.
-export function standen(v, tariffs) {
+export function standen(v, tariffs, zomer) {
   const vol = laatste(v.dagen.filter((d) => d.vol), 7, v.vanaf), stroom = besparing(tariffs), gasPrijs = tariffFor(tariffs, nlDate())?.gas;
-  const g = gasPrognose(v.gas?.dagen || []);
+  const gd = v.gas?.dagen || [], g = gasPrognose(gd, warmDeel(gd, zomer));
   const dagen = (n) => `${n} ${n === 1 ? "dag" : "dagen"}`;
   return {
     huis: { nu: vol.length ? som(vol, (d) => d.huis) / vol.length : null, dec: 1, eenheid: "kWh per dag", wacht: "Er is nog geen hele dag gemeten", hoe: vol.length === 1 ? "laatste hele dag" : `over ${vol.length} hele dagen`, jaar: stroom && 365 * stroom },
@@ -211,12 +211,13 @@ export function standen(v, tariffs) {
 }
 
 // Het cijfer per doel zoals het op elke dag bovenaan stond. Het laatste punt is dus het cijfer van nu.
-export function verloop(v, n = 60) {
+export function verloop(v, zomer, n = 60) {
+  const ww = warmDeel(v.gas?.dagen || [], zomer);
   const reeks = (l, lijn) => l.map((d, i) => (i < l.length - n ? null : { date: d.date, lijn: lijn(l.slice(0, i + 1)) })).filter(Boolean);
   return {
     huis: reeks(v.dagen.filter((d) => d.vol), (l) => { const w = laatste(l, 7, v.vanaf); return som(w, (d) => d.huis) / w.length; }),
     sluip: reeks(v.dagen.filter((d) => d.sluip != null), (l) => sluipNu(l, v.vanaf)),
-    gas: reeks((v.gas?.dagen || []).filter((d) => d.vol && d.temp != null), (l) => gasPrognose(l).jaar ?? null),
+    gas: reeks((v.gas?.dagen || []).filter((d) => d.vol && d.temp != null), (l) => gasPrognose(l, ww).jaar ?? null),
   };
 }
 
@@ -229,9 +230,9 @@ export function gemPerVak(x, soort, kwhJaar) {
   return soort === "dag" ? stroomOpDag(kwhJaar, x.k) : som(x.list, (d) => (stroomOpDag(kwhJaar, d.date) * Math.min(24, d.uren)) / 24) || null;
 }
 // Voor gas hangt het dagbedrag aan het weer. Dagen zonder temperatuur tellen als het gemiddelde van de rest van het vak.
-export function gasPerVak(x, soort, jaar) {
+export function gasPerVak(x, soort, jaar, ww) {
   const l = x.list.filter((d) => d.temp != null), tijd = (d) => (soort === "dag" ? 1 : Math.min(24, d.uren) / 24), t = som(l, tijd);
-  return jaar == null || !t ? null : (jaar * som(l, (d) => jaardeel(d.date, d.temp) * tijd(d)) * som(x.list, tijd)) / t;
+  return jaar == null || !t ? null : (jaar * som(l, (d) => jaardeel(d.date, d.temp, ww) * tijd(d)) * som(x.list, tijd)) / t;
 }
 
 // ---- Wat deze maand ongeveer kost (widgets) ----
