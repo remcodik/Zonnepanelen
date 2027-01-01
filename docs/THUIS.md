@@ -327,6 +327,9 @@ Voor en na (`VoorNa.jsx`, rekenwerk in `api/_lib/voorna.js`): gas per dag voor e
 `/api/thuis/gasperiodes` (Redis `thuis:gasperiodes`, alleen ingelogd); dagen die Home Assistant zelf heeft worden er afgetrokken. Klaarzetten
 kan met `#inzicht/gas/<base64url van {"periodes":[{"van","tot","vanaf","m3"}]}>`.
 
+Gas en buitentemperatuur tekent met dezelfde uitkomst (`useVoorNa`, `lijnBij`) de lijn van voor de gekozen notitie, en na 14 hele dagen die
+van erna. Zonder notitie of met te weinig dagen ervoor staat er één lijn door alle stookdagen (`stooklijn`).
+
 ## Herinneringen op Dag (24 dec)
 
 Apple geeft een website geen toegang tot Herinneringen. De Home Assistant-app op de iPhone kan wel één lijst
