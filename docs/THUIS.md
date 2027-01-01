@@ -304,6 +304,10 @@ standaardprofiel E1A zonder teruglevering (AZI) van de netbeheerders, per maand.
 Het gemiddelde komt uit CBS StatLine 85140NED (2025, cv-ketel, zonder zonnepanelen), tabel in `api/_lib/gemiddelde.js`. Soort woning
 en bouwjaar kies je bij Doel wijzigen en staan bij de doelen in Redis, dus niet in de code.
 
+Voor en na de pomp (1 jan): staat er een notitie met "pomp" erin, dan rekent `voorNaStroom` (`verbruik.js`) uit de eigen metingen
+het gemiddelde van voor die dag: huis per dag (hele dagen) en altijd aan (nachten), hooguit 28. Dat is de streepjeslijn in de staven van
+Stroom en bij Altijd aan per nacht, daar ook met het verschil in W en euro. De dag zelf telt niet mee. Niet in het voorbeeld.
+
 ## Gas (27 dec)
 
 Inzicht > Gas (`#inzicht/gas`). De gasmeter hangt achter de slimme meter en komt via HomeWizard in Home Assistant als apparaat

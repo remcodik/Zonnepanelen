@@ -128,6 +128,19 @@ export function maandenTegenVorigJaar(dagen, f, jaar = nlDate().slice(0, 4)) {
 // Wat altijd aan staat: mediaan van het laagste nachtuur, laatste 14 nachten (W).
 export const sluipNu = (dagen) => mediaan(dagen.filter((d) => d.sluip != null).slice(-14).map((d) => d.sluip));
 
+// Stroom van voor en na de dag dat er iets aan de pomp veranderde. Die dag komt uit je eigen notities (achter de inlog), het
+// gemiddelde uit de hele gemeten dagen. De dag zelf telt niet mee: half oud, half nieuw. De nacht ervoor wel, als het overdag was.
+export const pompNotitie = (notities) => (notities || []).filter((n) => /pomp/i.test(n.tekst)).sort((a, b) => (a.date < b.date ? 1 : -1))[0] ?? null;
+export function voorNaStroom(dagen, notitie) {
+  if (!notitie) return null;
+  const op = notitie.date, nachtOud = (notitie.tijd || "") >= "06:00"; // die nacht was voorbij voor de wijziging
+  const gem = (l, f) => (l.length ? { v: som(l, f) / l.length, n: l.length } : null);
+  const vol = dagen.filter((d) => d.vol && d.date !== op), nacht = dagen.filter((d) => d.sluip != null && (d.date !== op || nachtOud));
+  const deel = (l, f, na) => { const voor = gem(l.filter((d) => !na(d)).slice(-28), f); return voor && { voor, na: gem(l.filter(na).slice(-28), f) }; };
+  const huis = deel(vol, (d) => d.huis, (d) => d.date > op), sluip = deel(nacht, (d) => d.sluip, (d) => d.date > op);
+  return huis || sluip ? { op, kort: kort(op, { day: "numeric", month: "short" }).replace(".", ""), nachtNa: nachtOud ? addDays(op, 1) : op, huis, sluip } : null;
+}
+
 // Waarde van een kWh die je straks minder gebruikt: na het salderen telt het volle stroomtarief.
 export function besparing(tariffs) {
   const v = nlDate(), t = tariffFor(tariffs, v < SALDERING_END ? SALDERING_END : v);

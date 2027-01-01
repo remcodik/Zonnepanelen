@@ -325,10 +325,12 @@
 .va-staven s.doel,.va-staven s.gem{left:-3px;right:-3px;z-index:2;opacity:1;border-radius:0;pointer-events:none}
 .va-staven.dicht s.doel,.va-staven.dicht s.gem{left:-1px;right:-1px}
 .va-staven s.gem{height:0;margin-bottom:-1.5px;background:none;border-top:3px dotted var(--ink)}
+.va-staven s.voor{left:-3px;right:-3px;height:0;margin-bottom:-1.5px;z-index:2;opacity:1;border-radius:0;background:none;border-top:3px dashed var(--sun);pointer-events:none}
 .va-lijnen{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin-top:-4px}
 .va-lijnen b{color:var(--ink);font-weight:600}
 .va-lijnen s{display:inline-block;width:20px;height:2px;margin-right:6px;vertical-align:middle;background:var(--ink)}
 .va-lijnen s.gem{height:0;background:none;border-top:3px dotted var(--ink)}
+.va-lijnen s.voor{height:0;background:none;border-top:3px dashed var(--sun)}
 .va-seizoen{font-size:14px;line-height:19px;color:var(--mute);margin-top:-4px}
 .va-tegen{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;color:var(--mute)}
 .va-tegen b{color:var(--ink);font-weight:600}

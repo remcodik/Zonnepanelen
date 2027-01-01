@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import Uitklap from "./Uitklap.jsx";
 import { DeltaBar, tone } from "../viz.jsx";
 import { euro, nf } from "../format.js";
-import { vergelijk, maandenTegenVorigJaar, besparing } from "../verbruik.js";
+import { vergelijk, maandenTegenVorigJaar, besparing, pompNotitie, voorNaStroom } from "../verbruik.js";
+import { useNotities } from "../notities.js";
 import HuisAuto, { Nachten, WaarInHuis } from "./HuisAuto.jsx";
 import { BeurtRij } from "./Beurten.jsx";
 import { StekkerRij } from "./Stekker.jsx";
@@ -52,6 +53,8 @@ function Eerder({ v, demo, tariffs }) {
 
 export default function Zuinig({ d, vb, go }) {
   const { v, demo, fout } = vb, tariffs = d.settings?.tariffs;
+  const { lijst } = useNotities();
+  const pomp = useMemo(() => (v && !demo ? voorNaStroom(v.dagen, pompNotitie(lijst)) : null), [v, demo, lijst]);
   const leeg = v && !v.dagen.length;
   return (
     <>
@@ -59,7 +62,7 @@ export default function Zuinig({ d, vb, go }) {
       {fout && !v && <div className="banner err">Verbruik per dag komt nu niet binnen: {fout}</div>}
       {!v && !fout && <div className="banner">Verbruik laden…</div>}
       {leeg && <div className="banner">Home Assistant geeft nog geen uurcijfers van de meter en de zonnepanelen door. Kijk bij Instellingen, Aansluiten, of Energie gekoppeld is.</div>}
-      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} /></>}
+      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} pomp={pomp} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} pomp={pomp} /></>}
       <Verbruik d={d} sluip={v && !demo ? v : null} />
       <BeurtRij d={d} go={go} />
       <StekkerRij d={d} go={go} />
