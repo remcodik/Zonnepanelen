@@ -5,14 +5,19 @@
 //   POST { uid, klaar }    afvinken of weer openzetten
 //   POST { uid, titel }    andere tekst
 //   DELETE ?uid=           van de lijst halen
-// Privé: alleen ingelogd. De app bewaart of logt niets, de lijst staat alleen in Home Assistant en op de iPhone.
-import { sendError, HttpError } from '../enphase.js';
-import { requireRead, requireControl, loginRequired } from '../auth.js';
+//   POST ?t=<lijstsleutel> { open, klaar } van de automatisering op de iPhone: zet beide lijsten gelijk en geeft
+//                          { erbij: [titel], af: [titel] } terug, wat de iPhone zelf nog moet doen
+// Privé: alleen ingelogd of met die sleutel. De app bewaart of logt de lijst niet, alleen onleesbare vingerafdrukken
+// van wat op beide plekken stond (nodig om afgevinkt van nieuw te onderscheiden).
+import { sendError, HttpError, redis } from '../enphase.js';
+import { requireRead, requireControl, loginRequired, lijstToken, lijstTokenValid, afdruk } from '../auth.js';
 import { haConfigured, haFetch } from '../ha.js';
 import { BOODSCHAPPEN } from '../thuis-config.js';
 import { getMap, toActual } from '../entitymap.js';
+import { regels, vergelijk } from './lijst-gelijk.js';
 
 const MAX = 200, MAX_TITEL = 200, MAX_EERDER = 60;
+const SAMEN = 'thuis:boodschappen:samen', LAATST = 'thuis:boodschappen:iphone', SLOT = 'thuis:boodschappen:slot';
 const dienst = (naam, data, antwoord) => haFetch(`/api/services/todo/${naam}${antwoord ? '?return_response' : ''}`, { method: 'POST', body: JSON.stringify(data) });
 const sleutel = (t) => t.trim().toLowerCase();
 
@@ -86,14 +91,52 @@ async function tenzijWeg(id, uid, werk) {
   }
 }
 
+const leesJson = async (k, anders) => { try { return JSON.parse(await redis(['GET', k])) ?? anders; } catch { return anders; } };
+
+async function gelijk(body) {
+  // Openen en sluiten kort na elkaar: één tegelijk, anders komt iets er dubbel op.
+  if (!(await redis(['SET', SLOT, '1', 'NX', 'EX', '20']))) return { erbij: [], af: [], melding: 'Er loopt al een ronde.' };
+  try {
+    const id = await lijstId();
+    const u = vergelijk({ iphone: regels(body.open), klaar: regels(body.klaar), ha: await open(id), samen: new Set(await leesJson(SAMEN, [])), id: afdruk });
+    if (u.leeg) throw new HttpError(422, 'Je iPhone stuurde een lege lijst. Kijk in Opdrachten of hij in Herinneringen mag en of de lijst Boodschappenlijst gekozen is.');
+    for (const item of u.haErbij) await dienst('add_item', { entity_id: id, item });
+    for (const uid of u.haKlaar) await tenzijWeg(id, uid, () => dienst('update_item', { entity_id: id, item: uid, status: 'completed' }));
+    for (const uid of u.haWeg) await tenzijWeg(id, uid, () => dienst('remove_item', { entity_id: id, item: [uid] }));
+    await redis(['SET', SAMEN, JSON.stringify([...u.samen])]);
+    return { erbij: u.erbij, af: u.af, melding: 'Gelijk met je iPhone.' };
+  } finally { await redis(['DEL', SLOT]).catch(() => {}); }
+}
+
+async function vanIphone(req, res) {
+  let uit, code = 200;
+  const klopt = lijstTokenValid(req.query.t);
+  try {
+    if (!klopt) throw new HttpError(401, 'De sleutel klopt niet. Kopieer de prompt opnieuw uit de Thuis-app.');
+    if (req.method !== 'POST') throw new HttpError(405, 'Zet in de opdracht de methode op POST.');
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
+    if (!body || typeof body !== 'object') throw new HttpError(400, 'Zet in de opdracht de hoofdtekst op JSON.');
+    uit = await gelijk(body);
+  } catch (e) {
+    code = e.status || (e instanceof SyntaxError ? 400 : 502);
+    // Lege lijsten erbij: dan doet de opdracht bij een storing gewoon niets.
+    uit = { erbij: [], af: [], melding: e instanceof SyntaxError ? 'Zet in de opdracht de hoofdtekst op JSON.' : e.message };
+  }
+  if (klopt) await redis(['SET', LAATST, JSON.stringify({ at: Date.now(), ok: code === 200, melding: uit.melding })]).catch(() => {});
+  return res.status(code).json(uit);
+}
+
 export default async function boodschappen(req, res) {
   try {
     res.setHeader('Cache-Control', 'no-store');
+    if (req.query?.t !== undefined) return await vanIphone(req, res);
     // Zonder inlog zou de lijst openbaar zijn: dan liever niets.
     if (!loginRequired()) throw new HttpError(403, 'Boodschappen werken alleen met inlog (APP_PASSWORD)');
     if (req.method === 'GET') {
       if (!requireRead(req, res)) return;
-      return res.status(200).json(await lijst(await lijstId()));
+      const [l, laatst] = await Promise.all([lijstId().then(lijst), leesJson(LAATST, null)]);
+      const host = req.headers?.['x-forwarded-host'] || req.headers?.host;
+      return res.status(200).json({ ...l, iphone: { url: `https://${host}/api/thuis/boodschappen?t=${lijstToken()}`, laatst } });
     }
     if (!['POST', 'DELETE'].includes(req.method)) throw new HttpError(405, 'Alleen GET, POST of DELETE');
     requireControl(req);

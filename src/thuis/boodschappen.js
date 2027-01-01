@@ -7,7 +7,7 @@ import { bijTerugkomst } from "./terug.js";
 
 const PAD = "/api/thuis/boodschappen";
 const VERS_MS = 60000; // de iPhone kan ook iets wijzigen terwijl dit scherm open staat
-let cache = null; // laatst geladen { items, eerder }, zodat het scherm niet leeg begint
+let cache = null; // laatst geladen { items, eerder, iphone }, zodat het scherm niet leeg begint
 
 // Hoeveel er op de lijst staat, uit de gewone stand van Home Assistant (dus zonder extra verzoek).
 export const aantalOpLijst = (d) => Number(d.live && d.states?.[BOODSCHAPPEN]?.state) || 0;
@@ -18,6 +18,7 @@ export function useBoodschappen(d) {
   const stand = er ? `${st.state}|${st.updated}` : null;
   const [items, setItems] = useState(cache?.items || null);
   const [eerder, setEerder] = useState(cache?.eerder || []); // eerder afgevinkt, vaakst eerst
+  const [iphone, setIphone] = useState(cache?.iphone || null); // adres en laatste ronde van de automatisering
   const [fout, setFout] = useState(null);
   const [klaar, setKlaar] = useState({}); // uid -> afgevinkt, blijft doorgestreept staan tot je het scherm verlaat
   const [weg, setWeg] = useState({}); // uid -> net verwijderd
@@ -25,7 +26,7 @@ export function useBoodschappen(d) {
   const rij = useRef(Promise.resolve());
   const bezig = useRef(0), versie = useRef(0);
 
-  const neem = useCallback((r) => { cache = r; setItems(r.items); setEerder(r.eerder || []); setFout(null); }, []);
+  const neem = useCallback((r) => { cache = { ...r, iphone: r.iphone || cache?.iphone }; setIphone(cache.iphone); setItems(r.items); setEerder(r.eerder || []); setFout(null); }, []);
   const laad = useCallback(async () => {
     if (document.visibilityState !== "visible" || bezig.current) return; // na de laatste wijziging laden we toch
     const v = versie.current;
@@ -88,5 +89,5 @@ export function useBoodschappen(d) {
   const open = (lijst || []).filter((x) => !weg[x.uid] && !klaar[x.uid]);
   // Wat al op de lijst staat (ook net toegevoegd of net afgevinkt) hoeft niet bij de suggesties.
   const staat = new Set([...open, ...bij, ...Object.values(klaar)].map((x) => x.titel.trim().toLowerCase()));
-  return { eerder: er ? eerder.filter((t) => !staat.has(t.trim().toLowerCase())) : [], hernoem, er, geladen: Boolean(lijst), fout, open: [...open, ...bij], klaar: Object.values(klaar).filter((x) => !weg[x.uid]), voeg, zet, verwijder };
+  return { iphone, eerder: er ? eerder.filter((t) => !staat.has(t.trim().toLowerCase())) : [], hernoem, er, geladen: Boolean(lijst), fout, open: [...open, ...bij], klaar: Object.values(klaar).filter((x) => !weg[x.uid]), voeg, zet, verwijder };
 }
