@@ -81,7 +81,7 @@ export default function Verbruik({ d, sluip }) {
   const total = Math.max(1, thuis.reduce((a, p) => a + p.w, 0));
   const meter = b.live ? d.energy.huis : total, teveel = Math.round(total - Math.max(1, meter ?? 0)); // de meter is het echte totaal; schattingen kunnen er samen boven uitkomen
   const meest = thuis.filter((p) => p.id !== "overig").reduce((m, p) => (!m || p.w > m.w ? p : m), null);
-  const nacht = sluip ? sluipNu(sluip.dagen) : null;
+  const nacht = sluip ? sluipNu(sluip.dagen, sluip.vanaf) : null;
   const lampen = b.parts.find((p) => p.id === "lampen");
   const koel = b.parts.find((p) => p.id === "koel");
 

@@ -307,6 +307,9 @@ en bouwjaar kies je bij Doel wijzigen en staan bij de doelen in Redis, dus niet 
 Voor en na de pomp (1 jan): staat er een notitie met "pomp" erin, dan rekent `voorNaStroom` (`verbruik.js`) uit de eigen metingen
 het gemiddelde van voor die dag: huis per dag (hele dagen) en altijd aan (nachten), hooguit 28. Dat is de streepjeslijn in de staven van
 Stroom en bij Altijd aan per nacht, daar ook met het verschil in W en euro. De dag zelf telt niet mee. Niet in het voorbeeld.
+Vanaf 3 hele dagen erna komt er een dichte lijn bij: het gemiddelde erna (`trapje`). Die begint bij de wijziging, de lijn van ervoor stopt daar.
+Zijn de dagen van ervoor uit beeld, dan loopt die lijn over alles door. De cijfers bovenaan, bij Mijn doelen en bij Waar het in zit tellen dan
+ook alleen dagen van erna (`v.vanaf`). De widget kent de notities niet en rekent nog over de laatste 7 dagen en 14 nachten.
 
 ## Gas (27 dec)
 
