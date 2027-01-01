@@ -294,6 +294,9 @@ Een voorstel kan via een link: `#inzicht/zuinig/<base64url van {"huis":..,"sluip
 Huis = gemiddelde van de laatste 7 hele dagen, altijd aan = mediaan van 14 nachten: dezelfde cijfers als bovenaan Stroom.
 Gas hangt aan het weer, dus `gasPrognose` (`api/_lib/doelen.js`) deelt het gemeten gas door het deel van een normaal jaar dat bij die
 dagen hoort (gewogen graaddagen, 2.847 in een normaal jaar, 20% warm water als aanname). Vanaf 7 hele dagen met temperatuur.
+Vul je bij Doel wijzigen je gas in juli in (`warm`, in Redis, niet in de code), dan komt het deel warm water daaruit (`warmDeel`): juli keer twaalf is
+warm water, de rest verwarming. Dat deel geldt dan overal: de prognose, het doel per dag, Voor en na, de lijn tegen de temperatuur en de widget.
+Het CBS-gemiddelde houdt de 20%. De verdeling staat als één regel bij Wanneer je gas gebruikt.
 
 Elk doel is een balk met een streepje op je doel (1 jan; daarvoor een grafiek). Eronder staat bij Stroom wat het was voor de wijziging aan
 de pomp, anders het verschil met een week eerder (`verloop` in `verbruik.js`). In de staven per dag en bij Altijd aan per nacht is je doel
@@ -325,7 +328,7 @@ Inzicht > Gas (`#inzicht/gas`). De gasmeter hangt achter de slimme meter en komt
 "Gas meter" (totale stand in m³, nooit het verbruik van vandaag). Een koppeling bij Aansluiten gaat voor; anders zoekt `vindGas` (`api/_lib/uren.js`) zelf de m³-teller; geeft die geen uurcijfers, dan zoekt hij de volgende keer opnieuw.
 `gasOverzicht` (`api/_lib/verbruik.js`) telt per dag, los van zon en net: valt de Envoy weg, dan telt gas gewoon door.
 Euro = m³ x `gas`-tarief van die dag, zonder vaste kosten. Het streepje "normaal bij dit weer" komt uit een rechte lijn door
-de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. Verwarming en warm water zijn niet los te meten.
+de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. De meter ziet verwarming en warm water niet los; zie Verbruiksdoelen voor de verdeling met een zomermaand.
 Na een storing van de Pi klopt het dagtotaal nog (de teller liep door); de uren zelf staan op "niet gemeten".
 
 Notities ("Wat je hebt veranderd", `/api/thuis/notities`): dag, eventueel een tijd, een korte tekst en `bij`: stroom, gas of beide

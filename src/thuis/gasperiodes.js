@@ -19,10 +19,10 @@ export function useGasPeriodes() {
 }
 
 // De vergelijking rond een dag met een notitie, voor het blok Voor en na en de lijnen tegen de temperatuur. Zelf gekozen, anders de laatste.
-export function useVoorNa(g, notities) {
+export function useVoorNa(g, notities, ww) {
   const gp = useGasPeriodes(), [kies, setKies] = useState(null);
   const data = [...new Set((notities || []).map((n) => n.date))].sort(), op = data.includes(kies) ? kies : data.at(-1);
-  const r = useMemo(() => (op && g ? voorNa(g.dagen, gp.lijst, op) : null), [g, gp.lijst, op]);
+  const r = useMemo(() => (op && g ? voorNa(g.dagen, gp.lijst, op, ww) : null), [g, gp.lijst, op, ww]);
   return { gp, data, op, setKies, r };
 }
 

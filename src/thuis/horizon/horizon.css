@@ -420,6 +420,7 @@
 .va-regel>span{flex:1;min-width:0}
 .va-regel b{font-weight:600;white-space:nowrap}.va-regel b.groot{font-size:24px;letter-spacing:-.02em}
 .va-regel small{font-size:14px;color:var(--mute);white-space:nowrap}
+.va-split{flex-wrap:wrap;gap:4px 16px;border-top:1px solid var(--line);padding-top:12px}.va-split>span{flex:none}
 .va-regel .va-naam{font-weight:600;font-size:17px}
 .va-keus{display:flex;flex-direction:column;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .va-verschil{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}

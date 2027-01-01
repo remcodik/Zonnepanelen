@@ -168,7 +168,7 @@ export function Doelen({ h, half, groot }) {
   const mnd = v && h.instellingen?.data && (half || groot) ? maandKosten(v, h.instellingen.data.tariffs || []) : null, geld = mnd?.totaal != null;
   const kop = <Head ico={<Ico d={I.doel} />} color="var(--good)" right={half && geld ? <>{mnd.kort} <b className="wg-mnd num">±{bedrag(mnd.totaal)}</b></> : null}>{groot && geld ? "Kosten en besparen" : "Besparen"}</Head>;
   if (!v) return <>{kop}<div className="wg-note">{h.verbruik ? "Verbruik is nu niet te laden." : "Laden…"}</div></>;
-  const s = standen(v, h.instellingen?.data?.tariffs || []);
+  const s = standen(v, h.instellingen?.data?.tariffs || [], doel?.warm);
   const rijen = DOEL.map(([k, naam, eenheid]) => {
     const { nu, dec, jaar } = s[k], rond = nu == null ? null : Math.round(nu * 10 ** dec) / 10 ** dec, d = doel?.[k] ?? null;
     return { k, naam, eenheid, dec, rond, d, boven: rond != null && d != null ? rond - d : null, geld: rond != null && d != null && jaar && rond > d ? (rond - d) * jaar : 0, wacht: s[k].wacht };

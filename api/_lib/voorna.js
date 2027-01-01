@@ -6,7 +6,7 @@ export const VOOR_MIN = 7;
 const VENSTER = 60; // hooguit zoveel dagen aan elke kant
 const STOOK = 15; // warmer dan dit zegt een dag niets over de verwarming
 export const IJK_GRAAD = 5; // alles wordt omgerekend naar een winterdag van 5 °C
-const IJK = jaardeel('2026-01-01', IJK_GRAAD);
+const ijk = (ww) => jaardeel('2026-01-01', IJK_GRAAD, ww);
 
 const dagNr = (iso) => Math.floor(Date.parse(`${iso}T12:00:00Z`) / 86400000);
 const isoVan = (nr) => new Date(nr * 86400000).toISOString().slice(0, 10);
@@ -28,20 +28,20 @@ export function leesPeriode(x, vandaag) {
 export const raakt = (a, b) => a.van <= b.tot && b.van <= a.tot;
 
 // Wat er in een periode overblijft als je de dagen aftrekt die Home Assistant al heel gemeten heeft. Zo telt niets dubbel.
-function rest(p, vol) {
+function rest(p, vol, ww) {
   const open = dagenVan(p).filter((d) => !vol.has(d)), m3 = p.m3 - som(dagenVan(p), (d) => vol.get(d) ?? 0);
   if (!open.length || m3 <= 0 || open.some((d) => p.temps?.[d] == null)) return null;
   const tijd = (d) => { if (d !== p.van || !p.vanaf) return 1; const [u, m] = p.vanaf.split(':').map(Number); return 1 - (u + m / 60) / 24; };
-  return { van: open[0], tot: open.at(-1), m3, temp: som(open, (d) => p.temps[d] * tijd(d)) / som(open, tijd), deel: som(open, (d) => jaardeel(d, p.temps[d]) * tijd(d)), n: som(open, tijd) };
+  return { van: open[0], tot: open.at(-1), m3, temp: som(open, (d) => p.temps[d] * tijd(d)) / som(open, tijd), deel: som(open, (d) => jaardeel(d, p.temps[d], ww) * tijd(d)), n: som(open, tijd) };
 }
 
-// dagen: [{ date, m3, temp, vol }], eerder: periodes met temps, op: dag van de wijziging (telt zelf niet mee).
+// dagen: [{ date, m3, temp, vol }], eerder: periodes met temps, op: dag van de wijziging (telt zelf niet mee), ww: deel warm water.
 // Geeft { voor, na, punten, nodig, pct, zeker }. voor en na: { m3 per dag bij IJK_GRAAD, n dagen } of null.
-export function voorNa(dagen, eerder, op) {
-  const o = dagNr(op), vol = new Map(dagen.filter((d) => d.vol).map((d) => [d.date, d.m3]));
+export function voorNa(dagen, eerder, op, ww) {
+  const IJK = ijk(ww), o = dagNr(op), vol = new Map(dagen.filter((d) => d.vol).map((d) => [d.date, d.m3]));
   const stuk = [
-    ...dagen.filter((d) => d.vol && d.temp != null && d.temp < STOOK).map((d) => ({ van: d.date, tot: d.date, m3: d.m3, deel: jaardeel(d.date, d.temp), n: 1, dag: true })),
-    ...(eerder || []).map((p) => rest(p, vol)).filter(Boolean),
+    ...dagen.filter((d) => d.vol && d.temp != null && d.temp < STOOK).map((d) => ({ van: d.date, tot: d.date, m3: d.m3, deel: jaardeel(d.date, d.temp, ww), n: 1, dag: true })),
+    ...(eerder || []).map((p) => rest(p, vol, ww)).filter(Boolean),
   ].map((x) => ({ ...x, v: (x.m3 / x.deel) * IJK })).sort((a, b) => (a.van < b.van ? -1 : 1));
   const kant = (l) => (l.length ? { l, m3: (som(l, (x) => x.m3) / som(l, (x) => x.deel)) * IJK, n: som(l, (x) => x.n) } : null);
   const voor = kant(stuk.filter((x) => dagNr(x.tot) < o && dagNr(x.van) >= o - VENSTER));
@@ -57,4 +57,4 @@ export function voorNa(dagen, eerder, op) {
 }
 
 // Hetzelfde gemiddelde als lijn tegen de buitentemperatuur: zoveel gas hoort er per dag bij t graden. perDag = m³ bij IJK_GRAAD.
-export const lijnBij = (perDag) => (t) => (perDag / IJK) * jaardeel('2026-01-01', t);
+export const lijnBij = (perDag, ww) => (t) => (perDag / ijk(ww)) * jaardeel('2026-01-01', t, ww);

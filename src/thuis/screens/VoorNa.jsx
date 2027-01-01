@@ -14,7 +14,7 @@ const Periode = ({ p }) => <span className="nt-tekst"><b>{m3(p.m3)}</b><small>{d
 
 const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
 
-export default function VoorNa({ vn, notities, prijs }) {
+export default function VoorNa({ vn, notities, prijs, eigen }) {
   const { gp, data, op, setKies, r } = vn, [voorstel, setVoorstel] = useState(periodesUitLink), [weg, setWeg] = useState(null), [fout, setFout] = useState(null);
   if (!op && !voorstel) return null;
   const klaar = r?.pct != null, pct = klaar ? Math.round(r.pct) : null;
@@ -39,7 +39,7 @@ export default function VoorNa({ vn, notities, prijs }) {
         {klaar && r.zeker && prijs != null && <p>{r.perJaar < 0 ? "Scheelt" : "Kost extra"} ongeveer <b>{euro(Math.abs(r.perJaar) * prijs, 0)}</b> per jaar bij normaal weer.</p>}
         <details className="va-uitleg"><summary>Uitleg</summary>
           <p className="note">Alles is omgerekend naar een dag van {IJK_GRAAD} °C, want op een koude dag stook je altijd meer. Daarom wijken deze cijfers af van je meter. De losse dagen zie je bij Gas en buitentemperatuur.</p>
-          <p className="note">De dag van de wijziging telt niet mee. Pas na {NA_MIN} hele dagen staat er een verschil. "Kan toeval zijn" betekent dat het verschil niet groter is dan hoe je verbruik van dag tot dag al schommelt. Alles wat je in dezelfde weken veranderde telt samen, en een deel van het gas is warm water; dat aandeel is een aanname.</p>
+          <p className="note">De dag van de wijziging telt niet mee. Pas na {NA_MIN} hele dagen staat er een verschil. "Kan toeval zijn" betekent dat het verschil niet groter is dan hoe je verbruik van dag tot dag al schommelt. Alles wat je in dezelfde weken veranderde telt samen, en een deel van het gas is warm water; {eigen ? "dat komt uit je gas in juli." : "dat aandeel is een aanname."}</p>
           {gp.fout && <p className="note">Eerdere metingen laden lukt nu niet: {gp.fout}</p>}
           {fout && <p className="dl-fout" role="alert">{fout}</p>}
           {gp.lijst?.length > 0 && <><p className="note"><b>Overgenomen metingen</b></p>{gp.lijst.map((p) => <div className="nt-rij" key={p.van}><span className="nt-toon"><Periode p={p} /></span><button className="nt-wijzig" onClick={() => verwijder(p.van)}>{weg === p.van ? "Echt weg?" : "Verwijder"}</button></div>)}</>}

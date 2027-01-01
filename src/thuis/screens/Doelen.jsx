@@ -8,7 +8,7 @@ import { DOELEN, leesDoel } from "../../../api/_lib/doelen.js";
 import { BOUW, WONING } from "../../../api/_lib/gemiddelde.js";
 import Uitklap from "./Uitklap.jsx";
 
-const VELDEN = [["huis", "Huis, zonder auto", "kWh per dag"], ["sluip", "Altijd aan", "watt"], ["gas", "Gas", "m³ per jaar"]];
+const VELDEN = [["huis", "Huis, zonder auto", "kWh per dag"], ["sluip", "Altijd aan", "watt"], ["gas", "Gas", "m³ per jaar"], ["warm", "Gas in juli", "m³, dan gaat bijna alles naar warm water"]];
 
 // Voorstel uit een link: #inzicht/zuinig/<base64url van {huis, sluip, gas, woning, bouw}>. Alleen geldige getallen komen erdoor
 // en er wordt niets opgeslagen tot je op Opslaan tikt.
@@ -83,7 +83,7 @@ function Formulier({ begin, voorstel, opslaan, sluit }) {
 
 export default function Doelen({ v, demo, tariffs, velden, pomp }) {
   const { doel, fout, opslaan } = useDoelen();
-  const lijn = useMemo(() => verloop(v), [v]);
+  const lijn = useMemo(() => verloop(v, doel?.warm), [v, doel?.warm]);
   const [voorstel, setVoorstel] = useState(leesVoorstel);
   const [bewerk, setBewerk] = useState(Boolean(voorstel));
   const rijen = VELDEN.filter(([k]) => velden.includes(k) && doel?.[k] != null);
@@ -91,7 +91,7 @@ export default function Doelen({ v, demo, tariffs, velden, pomp }) {
     if (voorstel) { setVoorstel(null); history.replaceState(null, "", location.hash.split("/").slice(0, 2).join("/")); }
     setBewerk(false);
   };
-  const s = standen(v, tariffs);
+  const s = standen(v, tariffs, doel?.warm);
   const sub = fout && !doel ? "Nu niet te laden" : !doel ? "Laden…" : rijen.length ? (demo ? "Tegen voorbeeldcijfers" : null) : "Nog geen doel ingesteld";
   return (
     <Uitklap titel={velden.length > 1 ? "Mijn doelen" : "Mijn doel"} open stil={!voorstel} sub={sub}>
@@ -102,7 +102,7 @@ export default function Doelen({ v, demo, tariffs, velden, pomp }) {
         {rijen.length > 0 && (
           <details className="va-uitleg"><summary>Uitleg</summary>
             {velden.includes("huis") && <p className="note">De balk is je gemiddelde van nu, het streepje je doel. Het verloop per dag zie je in de staven bovenaan en bij Altijd aan, per nacht. Altijd aan zit ook in het huis: die twee bedragen tel je niet op. Ze gelden als je alles van het net haalt; met eigen zon scheelt het minder.</p>}
-            {velden.includes("gas") && <p className="note">De balk is wat je per jaar lijkt te gebruiken, het streepje je doel. De app telt je gas op en kijkt hoe koud het die dagen was. Zo rekent hij uit wat je in een heel jaar met normaal weer gebruikt. Een koude week telt dus niet tegen je. Ongeveer een vijfde rekent hij als warm water, dat is een aanname. Hoe meer dagen gemeten, hoe beter het klopt.</p>}
+            {velden.includes("gas") && <p className="note">De balk is wat je per jaar lijkt te gebruiken, het streepje je doel. De app telt je gas op en kijkt hoe koud het die dagen was. Zo rekent hij uit wat je in een heel jaar met normaal weer gebruikt. Een koude week telt dus niet tegen je. {doel?.warm != null ? "Het deel warm water komt uit je gas in juli." : "Ongeveer een vijfde rekent hij als warm water, dat is een aanname. Vul bij Doel wijzigen je gas in juli in, dan rekent hij met jouw cijfer."} Hoe meer dagen gemeten, hoe beter het klopt.</p>}
           </details>
         )}
       </>}
