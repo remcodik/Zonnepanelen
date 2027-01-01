@@ -8,6 +8,8 @@ import { periodes, kostenVan, som, sluipNu, perVak, gemPerVak } from "../verbrui
 import { stroomOpDag } from "../../../api/_lib/gemiddelde.js";
 import { DeltaChip, Maatlijn, Q } from "../viz.jsx";
 import { useDoelen } from "../doelen.js";
+import { hoortBij } from "../../../api/_lib/notities.js";
+import Notities, { Notitie } from "./Notities.jsx";
 import Uitklap from "./Uitklap.jsx";
 
 const k1 = (v) => nf(v, 1);
@@ -67,12 +69,15 @@ export function Tegen({ v, doel, gem, fmt, voor, sinds }) {
   return <div className="va-tegen">{doel > 0 && deel("je doel", doel)}{gem > 0 && deel("gem. 1 persoon", gem)}{voor > 0 && deel(`jouw gemiddelde vóór ${sinds}`, voor)}</div>;
 }
 
-function PerUur({ v, dag, metAuto, vast }) {
+const GEEN = [];
+const bijStroom = (lijst) => (lijst || GEEN).filter((n) => hoortBij(n, "stroom"));
+
+function PerUur({ v, dag, metAuto, vast, notities }) {
   const [uur, setUur] = useState(null);
   const vakken = useMemo(() => {
     const by = new Map(v.uren.filter(([t]) => nlDate(t) === dag).map(([t, huis, auto]) => [nlHour(t), { huis, auto }]));
-    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, label: i % 6 ? "" : hh(i), huis: 0, auto: 0, vast, norm: v.profiel?.[i]?.huis, leeg: !by.has(i), ...by.get(i) })) : null;
-  }, [v.uren, v.profiel, dag, vast]);
+    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, label: i % 6 ? "" : hh(i), huis: 0, auto: 0, vast, norm: v.profiel?.[i]?.huis, leeg: !by.has(i), merk: notities.some((n) => n.tijd && Number(n.tijd.slice(0, 2)) === i), ...by.get(i) })) : null;
+  }, [v.uren, v.profiel, dag, vast, notities]);
   if (!vakken) return null;
   const top = vakken.reduce((a, b) => (b.huis > a.huis ? b : a)), s = vakken[uur] || top;
   const wat = (x) => (x.leeg ? "niet gemeten" : `${nf(x.huis, 2)} kWh`);
@@ -89,13 +94,14 @@ const dagenTekst = (n, een, meer) => `${n} ${n === 1 ? een : meer}`;
 const maandNaam = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", { timeZone: "UTC", month: "long" });
 const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
 
-export default function HuisAuto({ v, demo, tariffs, nuW, pomp }) {
+export default function HuisAuto({ v, demo, tariffs, nuW, pomp, nt }) {
+  const lijst = useMemo(() => bijStroom(nt.lijst), [nt.lijst]);
   const [soort, setSoort] = useState("dag");
   const [metAuto, setMetAuto] = useState(false);
   const [kies, setKies] = useState(null);
   const { doel, gem: cbs } = useDoelen();
   const sluip = useMemo(() => sluipNu(v.dagen), [v.dagen]);
-  const vakken = useMemo(() => periodes(v.dagen, soort).map((x) => ({ ...x, vast: som(x.list, (d) => ((d.sluip ?? sluip ?? 0) / 1000) * d.uren), doel: perVak(x, soort, doel?.huis), gem: gemPerVak(x, soort, cbs?.kwh), voor: perVak(x, soort, pomp?.huis?.voor.v), merk: !!pomp?.huis && pomp.op >= x.van && pomp.op <= x.tot })), [v.dagen, soort, sluip, doel, cbs, pomp]);
+  const vakken = useMemo(() => periodes(v.dagen, soort).map((x) => ({ ...x, notities: lijst.filter((n) => n.date >= x.van && n.date <= x.tot) })).map((x) => ({ ...x, merk: x.notities.length > 0, vast: som(x.list, (d) => ((d.sluip ?? sluip ?? 0) / 1000) * d.uren), doel: perVak(x, soort, doel?.huis), gem: gemPerVak(x, soort, cbs?.kwh), voor: perVak(x, soort, pomp?.huis?.voor.v) })), [v.dagen, soort, sluip, doel, cbs, pomp, lijst]);
   const met = vakken.filter((x) => x.dagen);
   const sel = met.find((x) => x.k === kies) || (soort === "dag" ? met.findLast((x) => !x.loopt && x.list[0].vol) : null) || met.at(-1);
   if (!sel) return null;
@@ -119,7 +125,16 @@ export default function HuisAuto({ v, demo, tariffs, nuW, pomp }) {
   const pct = nu != null && toen ? Math.round(((nu - toen) / toen) * 100) : null;
   const stand = soort !== "dag" && sel.loopt ? ", tot nu" : soort === "dag" && !sel.loopt && !sel.list[0].vol ? `, ${sel.list[0].uren} uur gemeten` : "";
 
+  // Tik op een notitie: de kleinste periode waarin die dag gemeten is.
+  const toon = (x) => {
+    for (const [s] of SOORT) {
+      const p = periodes(v.dagen, s).find((q) => x.date >= q.van && x.date <= q.tot && q.dagen);
+      if (p) { setSoort(s); setKies(p.k); return; }
+    }
+  };
+
   return (
+    <>
     <section className="card va">
       <div className="va-cijfers">
         {n ? <Cijfer naam="Huis per dag" v={k1(gem)} eenheid="kWh" sub={kost == null ? "tarief ontbreekt" : euro(kost / n)} />
@@ -143,17 +158,21 @@ export default function HuisAuto({ v, demo, tariffs, nuW, pomp }) {
         {(pct != null || q) && <div className="va-verschil">{pct != null && (pct === 0 ? <span>Evenveel {TOEN[soort]?.replace("dan", "als") || "als je eigen gemiddelde"}</span> : <><DeltaChip pct={pct} /><span>{soort === "dag" ? "dan je eigen gemiddelde" : `per dag ${TOEN[soort]}`}</span></>)}{q && <Q q={q} />}</div>}
         {(soort !== "dag" || (!sel.loopt && sel.list[0].vol)) && <Tegen v={sel.huis} doel={sel.doel} gem={sel.gem} voor={sel.van > pomp?.op ? sel.voor : null} sinds={pomp?.kort} fmt={(x) => `${k1(x)} kWh`} />}
         {sel.auto > 0 && <div className="va-regel auto"><span>Auto</span><b className="num">{k1(sel.auto)} kWh</b><small>{vergoed ? `${euro(vergoed)} vergoed` : "vergoed"}</small></div>}
+        {sel.notities.map((x) => <div className="nt-bij" key={x.id}><Notitie n={x} /></div>)}
       </div>
-      {soort === "dag" && <PerUur key={sel.k} v={v} dag={sel.k} metAuto={metAuto} vast={(sel.list[0].sluip ?? sluip ?? 0) / 1000} />}
+      {soort === "dag" && <PerUur key={sel.k} v={v} dag={sel.k} metAuto={metAuto} vast={(sel.list[0].sluip ?? sluip ?? 0) / 1000} notities={sel.notities} />}
       <details className="va-uitleg">
         <summary>Uitleg</summary>
         <p className="note">{n ? <>Huis per dag is het gemiddelde over de laatste {n === 1 ? "hele dag" : `${n} hele dagen`}. {autoWeek > 0 ? `De auto laadde toen ${nf(autoWeek)} kWh en telt niet mee.` : "De auto laadde toen niet."}</> : <>Gemeten sinds {dayLabel(nlDate(v.sinds))}, {hh(nlHour(v.sinds))}:00. Een gemiddelde per dag komt zodra er een hele dag gemeten is.</>}</p>
         {cbs && <p className="note">Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.kwh)} kWh per jaar (CBS, 2025). Het is over het jaar verdeeld met het standaardprofiel van de netbeheerders voor huishoudens zonder zonnepanelen (2025): in december gaat er 10% van het jaar doorheen, in juni 7,5%. Je doel blijft elke dag gelijk. Per week en maand tellen de lijnen alleen de gemeten dagen. Je woning kies je bij Doel wijzigen.</p>}
-        {pomp?.huis && <p className="note">De streepjeslijn is wat je huis zelf gebruikte vóór de wijziging aan de pomp op {pomp.kort}: gemiddeld over {dagenTekst(pomp.huis.voor.n, "hele dag", "hele dagen")}. De dag zelf telt niet mee. De staande lijn met het bolletje is die dag.</p>}
+        {pomp?.huis && <p className="note">De streepjeslijn is wat je huis zelf gebruikte vóór de wijziging aan de pomp op {pomp.kort}: gemiddeld over {dagenTekst(pomp.huis.voor.n, "hele dag", "hele dagen")}. De dag zelf telt niet mee.</p>}
+        {lijst.length > 0 && <p className="note">Een staande lijn met een bolletje is een notitie: vanaf daar is er iets veranderd. Bij twee wijzigingen kort na elkaar zie je alleen wat ze samen doen.</p>}
         <p className="note">Altijd aan is het laagste uur van de nacht. Een rode stip onder een staaf betekent dat de auto toen laadde. Het streepje per uur is wat je op dat uur gemiddeld gebruikt.</p>
         {!demo && autoQ === "geschat" && sel.auto > 0 && <p className="note">Je laadpaal wordt nog niet apart gemeten. De app gebruikt het laadvermogen dat de auto meldt en controleert dat met de slimme meter. Meldt de auto niets, dan telt het extra verbruik in uren waarin de accu opliep. Lees je je laadsessies in onder Auto, dan tellen de gemeten kWh.</p>}
       </details>
     </section>
+    <Notities nt={nt} toon={toon} soort="stroom" />
+    </>
   );
 }
 
@@ -189,7 +208,8 @@ export function WaarInHuis({ v, demo, tariffs }) {
 }
 
 // Altijd aan, nacht voor nacht: zo zie je meteen of iets uitzetten echt helpt.
-export function Nachten({ v, demo, tariffs, pomp }) {
+export function Nachten({ v, demo, tariffs, pomp, nt }) {
+  const lijst = bijStroom(nt.lijst).map((n) => ({ ...n, nacht: (n.tijd || "") >= "06:00" ? addDays(n.date, 1) : n.date })); // de eerste nacht die het merkt
   const [kies, setKies] = useState(null);
   const { doel } = useDoelen();
   const vandaag = nlDate(), stroom = tariffFor(tariffs, vandaag)?.stroom;
@@ -198,7 +218,7 @@ export function Nachten({ v, demo, tariffs, pomp }) {
   const by = new Map(met.map((d) => [d.date, d.sluip]));
   const vakken = Array.from({ length: 14 }, (_, i) => {
     const k = addDays(vandaag, i - 13), dag = new Date(`${k}T12:00:00Z`);
-    return { k, huis: by.get(k) ?? 0, auto: 0, vast: by.get(k) ?? 0, doel: doel?.sluip, voor: pomp?.sluip?.voor.v, merk: !!pomp?.sluip && k === pomp.nachtNa, label: dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "short" }).slice(0, 2), naam: k === vandaag ? "Vannacht" : `Nacht naar ${dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })}` };
+    return { k, huis: by.get(k) ?? 0, auto: 0, vast: by.get(k) ?? 0, doel: doel?.sluip, voor: pomp?.sluip?.voor.v, notities: lijst.filter((n) => n.nacht === k), merk: lijst.some((n) => n.nacht === k), label: dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "short" }).slice(0, 2), naam: k === vandaag ? "Vannacht" : `Nacht naar ${dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })}` };
   });
   const sel = vakken.find((x) => x.k === kies) || vakken.find((x) => x.k === laatst.date) || vakken.at(-1);
   const eerder = met.filter((d) => d.date < laatst.date), normaal = eerder.length >= 3 ? sluipNu(eerder) : null;
@@ -217,7 +237,8 @@ export function Nachten({ v, demo, tariffs, pomp }) {
       <div className="va-regel"><span>{sel.naam}</span><b className="num">{sel.huis ? `${nf(sel.huis)} W` : "niet gemeten"}</b>{stroom != null && sel.huis > 0 && <small>{euro(sel.huis * 8.76 * stroom, 0)}/jr</small>}</div>
       <Staven vakken={vakken} sel={sel.k} onKies={setKies} hoogte={130} groep="Altijd aan per nacht" fmt={fmt} eenheid="W" maat={doel?.sluip == null} />
       <Lijnen doel={doel?.sluip} voor={p?.voor.v} sinds={pomp?.kort} fmt={(x) => `${nf(x)} W`} />
-      <details className="va-uitleg"><summary>Uitleg</summary><p className="note">Het laagste uur tussen 0 en 6 uur: koelkast, vriezer, wifi, pompen en alles op stand-by. {stroom != null && `Elke 10 W die je blijvend uitzet, scheelt ${euro(0.01 * 8760 * stroom, 0)} per jaar. `}Nachten waarin de auto lang laadde, ontbreken. Van altijd aan bestaat geen betrouwbaar gemiddelde per huishouden, dus hier staat alleen je doel.</p>{p && <p className="note">De streepjeslijn is het gemiddelde van de nachten vóór de wijziging aan de pomp, de staande lijn met het bolletje is waar die begon. Alles wat je sindsdien nog meer uitzette of aanzette, zit ook in het verschil. De dag komt uit je notities bij Gas.</p>}</details>
+      {sel.notities.map((n) => <div className="nt-bij" key={n.id}><Notitie n={n} /></div>)}
+      <details className="va-uitleg"><summary>Uitleg</summary><p className="note">Het laagste uur tussen 0 en 6 uur: koelkast, vriezer, wifi, pompen en alles op stand-by. {stroom != null && `Elke 10 W die je blijvend uitzet, scheelt ${euro(0.01 * 8760 * stroom, 0)} per jaar. `}Nachten waarin de auto lang laadde, ontbreken. Van altijd aan bestaat geen betrouwbaar gemiddelde per huishouden, dus hier staat alleen je doel.</p>{p && <p className="note">De streepjeslijn is het gemiddelde van de nachten vóór de wijziging aan de pomp. Alles wat je sindsdien nog meer uitzette of aanzette, zit ook in het verschil.</p>}{lijst.length > 0 && <p className="note">Een staande lijn met een bolletje staat bij de eerste nacht na iets dat je veranderde.</p>}</details>
     </Uitklap>
   );
 }

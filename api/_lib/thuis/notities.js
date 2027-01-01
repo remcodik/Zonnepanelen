@@ -1,6 +1,6 @@
-// /api/thuis/notities — wat er aan de verwarming veranderd is, voor de streepjes in de gasgrafiek. Alleen ingelogd.
-//   GET                                      { notities: [{ id, date, tijd, tekst }] }, nieuwste eerst
-//   POST { notities: [{ id?, date, tijd?, tekst }] }   toevoegen of (met id) wijzigen; wat er al staat komt er niet dubbel in
+// /api/thuis/notities — wat er in huis veranderd is, voor de streepjes in de grafieken van stroom en gas. Alleen ingelogd.
+//   GET                                      { notities: [{ id, date, tijd, tekst, bij? }] }, nieuwste eerst
+//   POST { notities: [{ id?, date, tijd?, tekst, bij? }] }   toevoegen of (met id) wijzigen; wat er al staat komt er niet dubbel in
 //   DELETE ?id=                              verwijderen
 // Opslag: Redis-hash per notitie. De teksten zelf staan nooit in de code: de repo is openbaar.
 import crypto from 'node:crypto';
