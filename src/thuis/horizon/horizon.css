@@ -3,7 +3,7 @@
 :root.hz.dark{--bg:#080C1E;--card:#2B3563;--ink:#FFFFFF;--mute:#B4BDDC;--line:#28315C;--chip:#1A2246;--bar:#4A568C;--sun:#FFC75A;--sunf:#FFB627;--grid:#9DB0F5;--car:#F2718B;--good:#5FE0A0;--bad:#FF9F8C}
 /* Dag: eigen tinten, want de grond onder de horizon ligt net anders dan de andere schermen. --d-ink = tekst, vak = agenda, pop = pilletjes en vensters. */
 :root.hz{--d-ink:#0F1430;--d-mute:#4F5672;--d-soft:#3A4160;--d-vak:#FBFAF6;--d-lijn:#D9D6CC;--d-geel:#8A5200;--d-tegel:#E1DDD0;--d-pop:#FBFAF6;--d-popz:#4F5672;--d-knop:#E5E2D8;--d-blauw:#3F55B8;--d-groen:#0F7147}
-:root.hz.dark{--d-ink:#fff;--d-mute:#B4BDDC;--d-soft:#D5DBF0;--d-vak:#1C2550;--d-lijn:#33407A;--d-geel:#FFC75A;--d-tegel:#222A50;--d-pop:#10173A;--d-popz:#C6CDE8;--d-knop:#222B5C;--d-blauw:#9FB0FF;--d-groen:#5FE0A0}
+:root.hz.dark{--d-ink:#fff;--d-mute:#B4BDDC;--d-soft:#D5DBF0;--d-vak:rgba(34,43,92,.55);--d-lijn:#2A3360;--d-geel:#FFC75A;--d-tegel:#10162F;--d-pop:#10162F;--d-popz:#C6CDE8;--d-knop:#222B5C;--d-blauw:#9FB0FF;--d-groen:#5FE0A0}
 :root.hz body,:root.hz.dark body{background:var(--bg);font-family:"Familjen Grotesk",Geist,system-ui,sans-serif}
 /* iOS kleurt de waas achter de statusbalk en een lege strook onder de app met de pagina zelf. Op Dag volgt de pagina daarom de lucht (Dag.jsx zet --lucht en --schema), niet het lichte of donkere thema. */
 :root.hz.dark{color-scheme:dark}
@@ -92,6 +92,9 @@
 .hz-pins{margin-top:8px}
 .hz-pins .act-strip{gap:6px;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(46px,.6fr)}
 .hz-pins .act-tile{background:var(--d-tegel);border:2px solid transparent;color:var(--d-ink);border-radius:15px;font-size:12px;line-height:13px;padding:3px 2px;gap:1px;height:52px;justify-content:center}
+/* Lichtgevend: een donkere knop met een zweem van zijn eigen kleur; wat aan staat straalt. */
+.dark .hz-pins .act-tile:not(.on,.more){background:radial-gradient(90% 90% at 50% 0,color-mix(in srgb,var(--ac,#7C7BFF) 24%,transparent),transparent 75%) border-box,var(--d-tegel)}
+.dark .hz-pins .act-tile.on{box-shadow:0 0 18px color-mix(in srgb,var(--ac) 55%,transparent)}
 .hz-pins .act-tile .act-ic{background:none;width:20px;height:18px}
 .hz-pins .act-tile.on{background:var(--ac);color:#0B1224}
 .hz-pins .act-tile.on .act-ic{color:#0B1224}

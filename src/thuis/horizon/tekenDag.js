@@ -1,7 +1,7 @@
 // De horizon: boven de lijn wat het dak levert, eronder wat huis en auto vragen.
 import { clamp, STAP, N, verdeling } from "./model.js";
 import { P } from "../icons.jsx";
-import { hx, mix, rgb, lucht, inkt, ZON, HUIS, AUTO, NET, PALET, FONT } from "./kleur.js";
+import { hx, mix, rgb, lucht, inkt, AUTO, PALET, FONT } from "./kleur.js";
 
 const ICO = { zon: P.zon, stekker: P.stekker };
 
@@ -52,18 +52,35 @@ export function tekenDag(g, L, D, t, f, ts, donker) {
     if (v?.[2] === m) v[1] = tot; else delen.push([van, tot, m]);
   }
   delen.push([split, 24, 0.45]);
-  const vlak = (top, bot, c, o) => delen.forEach(([q0, q1, m]) => {
+  // Lichtgevend: een lijn met gloed en een verloop dat naar de horizon toe uitdooft. De gloed is een paar lijnen
+  // over elkaar in plaats van een echte vervaging, want dit wordt 30 keer per seconde getekend.
+  const gloed = (pad, c, m) => { g.lineJoin = g.lineCap = "round"; [[20, 0.04], [15, 0.05], [10, 0.07], [6, 0.12], [3, 1]].forEach(([w, o]) => { g.strokeStyle = !Array.isArray(c) ? c : rgb(c, o * (w === 3 ? Math.min(1, m + 0.25) : m)); g.globalAlpha = !Array.isArray(c) ? o * m : 1; g.lineWidth = w; g.beginPath(); pad(); g.stroke(); g.globalAlpha = 1; }); };
+  const berg = (rand, c, diep, toon) => delen.forEach(([q0, q1, m]) => {
     if (q1 - q0 < 0.01 || !m) return;
-    const i0 = Math.floor(q0 / STAP), i1 = Math.min(N, Math.ceil(q1 / STAP));
-    g.save(); g.beginPath(); g.rect(X(q0), 0, X(q1) - X(q0), H); g.clip();
-    g.beginPath();
-    for (let i = i0; i <= i1; i++) g.lineTo(X(i * STAP), top(i));
-    for (let i = i1; i >= i0; i--) g.lineTo(X(i * STAP), bot(i));
-    g.closePath(); g.fillStyle = rgb(hx(c), o * m); g.fill(); g.restore();
+    const i0 = Math.floor(q0 / STAP), i1 = Math.min(N, Math.ceil(q1 / STAP)), kl = hx(c);
+    g.save(); g.beginPath(); g.rect(X(q0), diep > hy ? hy : 0, X(q1) - X(q0), H); g.clip();
+    const v = g.createLinearGradient(0, diep, 0, hy); v.addColorStop(0, rgb(kl, 0.62 * m)); v.addColorStop(1, rgb(kl, 0.06 * m));
+    g.fillStyle = v; g.beginPath(); g.moveTo(X(i0 * STAP), hy);
+    for (let i = i0; i <= i1; i++) g.lineTo(X(i * STAP), rand(i));
+    g.lineTo(X(i1 * STAP), hy); g.closePath(); g.fill();
+    let los = true;
+    gloed(() => { los = true; for (let i = i0; i <= i1; i++) { if (!toon(i)) { los = true; continue; } const px = X(i * STAP), py = rand(i), eind = i === i1 || !toon(i + 1); if (los) g.moveTo(px, py); else if (eind) g.lineTo(px, py); else g.quadraticCurveTo(px, py, (px + X((i + 1) * STAP)) / 2, (py + rand(i + 1)) / 2); los = false; } }, kl, m);
+    g.restore();
   });
-  vlak((i) => hy - u(D.pv[i]), () => hy, ZON, 0.92);
-  vlak(() => hy, (i) => hy + u(D.hu[i]), HUIS, 0.9);
-  if (D.car.some((v) => v > 0.05)) vlak((i) => hy + u(D.hu[i]), (i) => hy + u(D.hu[i] + D.car[i]), AUTO, 0.95);
+  const piek = (l) => { let m = 0.05; for (let i = 0; i <= N; i++) m = Math.max(m, l(i) || 0); return u(m); };
+  berg((i) => hy - u(D.pv[i]), pal.zon, hy - piek((i) => D.pv[i]), (i) => D.pv[i] > 0.01);
+  berg((i) => hy + u(D.hu[i]), pal.huis, hy + piek((i) => D.hu[i]), (i) => D.hu[i] > 0.01);
+  // Laden: per laadbeurt één vlak onder het huis, met ronde hoeken en licht aan de onderkant.
+  for (let i = 0; i <= N; i++) {
+    if (!(D.car[i] > 0.05)) continue;
+    const van = i; while (i < N && D.car[i + 1] > 0.05) i++;
+    const m = van * STAP < split ? 1 : 0.5, kl = hx(pal.auto), x0 = X(van * STAP), x1 = Math.max(x0 + 8, X((i + 1) * STAP));
+    let top = 0, bot = 0; for (let j = van; j <= i; j++) { top = Math.max(top, u(D.hu[j])); bot = Math.max(bot, u(D.hu[j] + D.car[j])); }
+    const y0 = hy + top + 5, y1 = Math.max(y0 + 12, hy + bot), ro = Math.min(12, (x1 - x0) / 2, (y1 - y0) / 2);
+    const verloop = (a, z) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, rgb(kl, a)); q.addColorStop(1, rgb(kl, z)); return q; };
+    g.fillStyle = verloop(0.05 * m, 0.6 * m); g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, ro); g.fill();
+    gloed(() => { g.moveTo(x0, y0 + ro); g.lineTo(x0, y1 - ro); g.arcTo(x0, y1, x0 + ro, y1, ro); g.lineTo(x1 - ro, y1); g.arcTo(x1, y1, x1, y1 - ro, ro); g.lineTo(x1, y0 + ro); }, verloop(0, 1), m);
+  }
 
   // Niet gemeten overdag of 's avonds: een gat, met erbij waarom
   g.font = `500 12px ${FONT}`; g.textAlign = "center";
@@ -159,25 +176,24 @@ export function tekenDag(g, L, D, t, f, ts, donker) {
   g.fillStyle = rgb(pal.zacht, 0.82); teken(ICO.stekker, Math.min(hy + 7 + top((i) => D.hu[i] + D.car[i]), as - 24));
   g.strokeStyle = rgb(pal.ink, 0.75); g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, hy + 3); g.lineTo(x, as - 2); g.stroke();
 
-  linten(g, L.flow, f, ts);
+  linten(g, L.flow, f, ts, pal);
 }
 
 // Linten van bron (zon, net) naar bestemming (huis, auto, terug naar net); dikte = vermogen.
-function linten(g, q, f, ts) {
+function linten(g, q, f, ts, pal) {
   const v = verdeling(f), net = v.nh + v.na, zon = Math.max(f.pv, v.zh + v.za + v.zn), tot = zon + net;
-  const T = clamp(20 + 13 * Math.sqrt(tot), 22, q.max) / Math.max(tot, 0.001);
+  const T = clamp(8 + 9 * Math.sqrt(tot), 10, q.max * 0.6) / Math.max(tot, 0.001);
   const lo = [0, 0], ro = [0, 0, 0], ls = [zon, net].map((w) => w * T), rs = [f.hu, f.car, v.zn].map((w) => w * T);
   const bz = (k, a, b, c, d) => { const m = 1 - k; return m * m * m * a + 3 * m * m * k * b + 3 * m * k * k * c + k * k * k * d; };
   [[0, 0, v.zh], [0, 1, v.za], [0, 2, v.zn], [1, 0, v.nh], [1, 1, v.na]].filter((l) => l[2] > 0.004).forEach(([a, b, w0], n) => {
     const w = Math.max(2.5, w0 * T), y0 = q.l[a] - ls[a] / 2 + lo[a] + w / 2, y1 = q.r[b] - rs[b] / 2 + ro[b] + w / 2, m = (q.x0 + q.x1) / 2;
     lo[a] += w; ro[b] += w;
-    g.strokeStyle = rgb(hx(a ? NET : ZON), a ? 0.62 : 0.9); g.lineWidth = w; g.lineCap = "butt"; g.beginPath(); g.moveTo(q.x0, y0); g.bezierCurveTo(m, y0, m, y1, q.x1, y1); g.stroke();
+    const kl = hx([pal.zon, pal.net][a]), doel = hx([pal.huis, pal.auto, pal.net][b]), baan = () => { g.beginPath(); g.moveTo(q.x0, y0); g.bezierCurveTo(m, y0, m, y1, q.x1, y1); g.stroke(); };
+    g.lineCap = "round";
+    [[w + 18, 0.04], [w + 12, 0.06], [w + 6, 0.1], [w, 0.95]].forEach(([d, o]) => { const s = g.createLinearGradient(q.x0, 0, q.x1, 0); s.addColorStop(0, rgb(kl, o)); s.addColorStop(1, rgb(doel, o)); g.strokeStyle = s; g.lineWidth = d; baan(); });
     if (ts) for (let i = 0; i < 4; i++) {
       const k = (ts / (2600 - Math.min(1400, w0 * 180)) + i / 4 + n * 0.13) % 1;
       g.fillStyle = `rgba(255,255,255,${0.9 * Math.sin(k * Math.PI)})`; g.beginPath(); g.arc(bz(k, q.x0, m, m, q.x1), bz(k, y0, y0, y1, y1), Math.min(2.4, w / 2), 0, 7); g.fill();
     }
-  });
-  [[q.x0 - 5, q.l[0], ls[0], ZON], [q.x0 - 5, q.l[1], ls[1], NET], [q.x1, q.r[0], rs[0], HUIS], [q.x1, q.r[1], rs[1], AUTO], [q.x1, q.r[2], rs[2], NET]].filter((k) => k[2] > 0.05).forEach(([px, y, h, c]) => {
-    const h2 = Math.max(h, 6); g.fillStyle = rgb(hx(c)); g.fillRect(px, y - h2 / 2, 5, h2);
   });
 }
