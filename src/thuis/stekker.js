@@ -15,7 +15,7 @@ const zet = (n) => { stand = { ...stand, ...n }; subs.forEach((f) => f(stand)); 
 
 // Zonder inlog en Home Assistant (demo): een verzonnen voorbeeld, overal als voorbeeld gelabeld.
 const voorbeeld = (now) => [
-  { id: "v1", naam: "Vriezer bijkeuken", start: now - 2.4 * DAG, begin: 11.42, eind: null, stand: 13.1, op: now },
+  { id: "v1", naam: "Vriezer garage", start: now - 2.4 * DAG, begin: 11.42, eind: null, stand: 13.1, op: now },
   { id: "v2", naam: "Quooker", start: now - 9.4 * DAG, begin: 5.1, eind: now - 2.4 * DAG, stand: 11.42, op: now - 2.4 * DAG },
 ];
 

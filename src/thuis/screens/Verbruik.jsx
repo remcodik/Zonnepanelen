@@ -50,7 +50,7 @@ export function useBreakdown(d) {
     if (inStekker) parts.push({ id: "stekker", name: inStekker, w: Math.round(stekkerW), c: "#5FE0A0", how: "gemeten" });
     const gemeten = (inStekker || "").toLowerCase();
     for (const a of APPLIANCES) {
-      if (a.name.toLowerCase().split(" en ").some((n) => gemeten.startsWith(n)) && !/garage|bijkeuken/.test(gemeten)) continue;
+      if (a.name.toLowerCase().split(" en ").some((n) => gemeten.startsWith(n)) && !gemeten.includes("garage")) continue;
       const m = d.meters?.[a.id];
       if (m != null) parts.push({ id: a.id, name: a.name, w: m, c: a.c, how: "gemeten" });
       else if (a.est) parts.push({ id: a.id, name: a.name, w: a.est, c: a.c, how: "geschat" });

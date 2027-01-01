@@ -13,7 +13,7 @@ import { requireRead, requireControl, loginRequired } from '../auth.js';
 import { haConfigured, haFetch } from '../ha.js';
 import { STEKKER } from '../thuis-config.js';
 import { getMap, toActual } from '../entitymap.js';
-import { leesMeting, loopt, naamNu, overlapt, waarde, MAX_METINGEN } from '../stekker.js';
+import { leesMeting, loopt, overlapt, waarde, MAX_METINGEN } from '../stekker.js';
 
 const KEY = 'thuis:stekker', LAATST = 'thuis:stekker:laatst';
 const ID = /^[\w-]{1,40}$/;
@@ -23,7 +23,7 @@ const TERUG = 6 * 3600000; // zo ver terug zoeken we de laatste stand, voor als 
 async function alle() {
   const flat = (await redis(['HGETALL', KEY])) || [], uit = [];
   for (let i = 1; i < flat.length; i += 2) {
-    try { const m = JSON.parse(flat[i]); uit.push({ ...m, naam: naamNu(m.naam) }); } catch { /* kapotte regel overslaan */ }
+    try { uit.push(JSON.parse(flat[i])); } catch { /* kapotte regel overslaan */ }
   }
   return uit.sort((a, b) => b.start - a.start);
 }

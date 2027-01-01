@@ -8,14 +8,11 @@ export const MAX_NAAM = 30, MAX_METINGEN = 300;
 // altijd = staat dag en nacht aan; afEnToe = staat meestal uit, dus telt niet mee in de verdeling van een gewone dag.
 // Ventilatie (Perilex) en inductie passen niet op een gewone stekker en staan er daarom niet bij.
 export const LIJST = [
-  { naam: 'Vriezer bijkeuken', altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true },
+  { naam: 'Vriezer garage', winter: true, altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true },
   { naam: 'Wasmachine' }, { naam: 'Vaatwasser' }, { naam: 'Tv-hoek' }, { naam: 'Laptop en 2 schermen' }, { naam: 'Koffiemachine' },
   { naam: 'Magnetron' }, { naam: 'Droger' }, { naam: 'Koelkast garage', winter: true, afEnToe: true },
 ];
 export const sleutel = (naam) => String(naam ?? '').trim().toLowerCase();
-// Andere naam gekregen: metingen onder de oude naam tellen gewoon door onder de nieuwe.
-const HERNOEMD = { 'vriezer garage': 'Vriezer bijkeuken' };
-export const naamNu = (naam) => HERNOEMD[sleutel(naam)] || naam;
 export const inWinter = (naam) => LIJST.some((x) => x.winter && sleutel(x.naam) === sleutel(naam));
 
 const kent = (k) => (naam) => LIJST.some((x) => x[k] && sleutel(x.naam) === sleutel(naam));
@@ -40,7 +37,7 @@ export function getal(x) {
 // meting: { id, naam, start, begin, eind, stand, op }; begin/stand = kWh-teller, op = wanneer stand is afgelezen, eind = null zolang hij loopt.
 export function leesMeting(x, now = Date.now()) {
   const nee = (fout) => ({ ok: false, fout });
-  const naam = naamNu(String(x?.naam ?? '').replace(/\s+/g, ' ').trim()), num = (v) => (v == null || v === '' ? null : Number(v));
+  const naam = String(x?.naam ?? '').replace(/\s+/g, ' ').trim(), num = (v) => (v == null || v === '' ? null : Number(v));
   const start = Math.round(Number(x?.start)), eind = num(x?.eind), begin = num(x?.begin), stand = num(x?.stand), op = num(x?.op);
   if (!naam) return nee('Kies een apparaat');
   if (naam.length > MAX_NAAM) return nee(`Houd de naam onder ${MAX_NAAM} tekens`);

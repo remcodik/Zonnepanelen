@@ -381,7 +381,7 @@ Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens too
 `#huis/stekker`, te openen vanaf Dag (de knop met het stekkertje), Huis > Apparaten en Inzicht > Stroom.
 - De stekker weet niet wat eraan hangt: Remco kiest het apparaat. "Volgend apparaat" sluit het vorige af met dezelfde tijd en stand.
 - Verbruik = kWh-teller min de stand bij het begin. Per jaar = gemiddelde per dag x 365 x stroomtarief, pas na 1 dag; "voorlopig" tot 7 dagen. Twee keer gemeten telt samen.
-- De lijst staat in `LIJST` (`api/_lib/stekker.js`), iets anders typen kan ook. Krijgt een apparaat een andere naam, zet de oude dan in `HERNOEMD`: de opgeslagen metingen tellen door onder de nieuwe. Ventilatie (Perilex) en inductie passen niet op een gewone stekker.
+- De lijst staat in `LIJST` (`api/_lib/stekker.js`), iets anders typen kan ook. Ventilatie (Perilex) en inductie passen niet op een gewone stekker.
 - Met Home Assistant (HomeWizard Energy Socket): `vindStekker` koppelt vermogen en teller vanzelf als er precies één stekker is; anders bij Instellingen > Aansluiten. Is de stekker al uit het stopcontact, dan telt de laatste stand van de 6 uur ervoor. HomeWizard geeft bij teller 0 "onbekend" door: dan vraagt de app de stand.
 - HomeWizard geeft het vermogen dubbel door ("Vermogen" en "Vermogen fase 1"). `discoverDevices` slaat een fase over als het totaal er ook is, anders staat het apparaat twee keer bij "Nu in huis". Het totaal daar is altijd de slimme meter, niet de som van de regels.
 - Zonder Home Assistant vul je de stand met de hand in. Beide gaan door elkaar, zolang het dezelfde teller is.
