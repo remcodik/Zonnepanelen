@@ -143,7 +143,7 @@ export function buildDay(d, ctx, log, offset, now) {
   const autoPlek = plekAuto(d, lg);
   // Aantal lampen dat nu brandt (echt of voorbeeld); voor de ramen van het huisje.
   const lampenAan = Array.isArray(d.lamps) ? d.lamps.reduce((n, l) => n + (l.off ? 0 : l.onCount || 0), 0) : null;
-  return { offset, date, nu, alt, sun, pv, hu, car, echt, gat, at, autoPlek, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, perUur }) };
+  return { offset, date, nu, alt, sun, pv, hu, car, echt, gat, at, autoPlek, elders: offset === 0 && autoPlek === "weg" && d.car?.laadBron === "elders" && !d.stil, lampenAan, cloud, laad, events: events(d, ctx, { date, offset, sun, laad, perUur }) };
 }
 export { STAP, N };
 
