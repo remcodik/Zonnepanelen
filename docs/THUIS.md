@@ -295,21 +295,29 @@ Huis = gemiddelde van de laatste 7 hele dagen, altijd aan = mediaan van 14 nacht
 Gas hangt aan het weer, dus `gasPrognose` (`api/_lib/doelen.js`) deelt het gemeten gas door het deel van een normaal jaar dat bij die
 dagen hoort (gewogen graaddagen, 2.847 in een normaal jaar, 20% warm water als aanname). Vanaf 7 hele dagen met temperatuur.
 
-Verloop (29 dec): elk doel heeft een grafiek (`Verloop.jsx`, cijfers uit `verloop` in `verbruik.js`): stip = losse dag, dikke lijn =
-het cijfer dat toen bovenaan stond, hooguit 60 dagen. In de staven van Stroom en Gas en bij Altijd aan per nacht staat je doel als
-doorgetrokken lijn en het gemiddelde van een huishouden van één persoon als stippellijn (niet bij altijd aan: daar is geen cijfer van).
-Per week en maand tellen alleen gemeten dagen mee; bij gas gaan beide lijnen mee met het weer van die dag.
+Elk doel is een balk met een streepje op je doel (1 jan; daarvoor een grafiek). Eronder staat bij Stroom wat het was voor de wijziging aan
+de pomp, anders het verschil met een week eerder (`verloop` in `verbruik.js`). In de staven per dag en bij Altijd aan per nacht is je doel
+één streepjeslijn met de naam ernaast; per week, per maand en bij gas verschilt het doel per staaf. Het gemiddelde van een huishouden van
+één persoon staat in de tekst na een tik op een staaf (niet bij altijd aan: daar is geen cijfer van).
+Per week en maand tellen alleen gemeten dagen mee; bij gas gaan doel en gemiddelde mee met het weer van die dag.
 Stroom gaat sinds 31 dec mee met het seizoen (`stroomOpDag` in `api/_lib/gemiddelde.js`): het jaarcijfer verdeeld met het
 standaardprofiel E1A zonder teruglevering (AZI) van de netbeheerders, per maand. Over een heel jaar blijft het totaal gelijk. Je doel blijft vlak.
 Het gemiddelde komt uit CBS StatLine 85140NED (2025, cv-ketel, zonder zonnepanelen), tabel in `api/_lib/gemiddelde.js`. Soort woning
 en bouwjaar kies je bij Doel wijzigen en staan bij de doelen in Redis, dus niet in de code.
 
 Voor en na de pomp (1 jan): staat er een notitie met "pomp" erin, dan rekent `voorNaStroom` (`verbruik.js`) uit de eigen metingen
-het gemiddelde van voor die dag: huis per dag (hele dagen) en altijd aan (nachten), hooguit 28. Dat is de streepjeslijn in de staven van
+het gemiddelde van voor die dag: huis per dag (hele dagen) en altijd aan (nachten), hooguit 28. Dat staat als kopje boven de staven van
 Stroom en bij Altijd aan per nacht, daar ook met het verschil in W en euro. De dag zelf telt niet mee. Niet in het voorbeeld.
-Vanaf 3 hele dagen erna komt er een dichte lijn bij: het gemiddelde erna (`trapje`). Die begint bij de wijziging, de lijn van ervoor stopt daar.
-Zijn de dagen van ervoor uit beeld, dan loopt die lijn over alles door. De cijfers bovenaan, bij Mijn doelen en bij Waar het in zit tellen dan
+Vanaf 3 hele dagen erna staat het gemiddelde erna ernaast. De cijfers bovenaan, bij Mijn doelen en bij Waar het in zit tellen dan
 ook alleen dagen van erna (`v.vanaf`). De widget kent de notities niet en rekent nog over de laatste 7 dagen en 14 nachten.
+
+Per uur (1 jan): de bodem is wat die nacht altijd aan stond, de bergen wat je aanzet, de stippellijn je gemiddelde op dat uur.
+Een uur zonder meting is een gat. Tik, sleep of gebruik de pijltjes om een uur te kiezen.
+
+Waar het in zit (1 jan, `waarHetInZit` in `verbruik.js`): de gemiddelde dag van het huis verdeeld in apparaten die de meetstekker minstens
+een dag mat, "Altijd aan, onbekend" (het laagste nachtuur min de gemeten apparaten die altijd aan staan, `altijd` in `LIJST` van
+`api/_lib/stekker.js`) en "Wat je aanzet" (de rest). De garagekoelkast (`afEnToe`) telt niet mee, die staat meestal uit. Een apparaat dat niet
+in de lijst staat, telt bij wat je aanzet. Meten gebeurt op andere dagen dan het gemiddelde, dus het is een benadering. Dagdelen staan ingeklapt.
 
 ## Gas (27 dec)
 
@@ -332,7 +340,7 @@ Voor en na (`VoorNa.jsx`, rekenwerk in `api/_lib/voorna.js`): gas per dag voor e
 kan met `#inzicht/gas/<base64url van {"periodes":[{"van","tot","vanaf","m3"}]}>`.
 
 Gas en buitentemperatuur tekent met dezelfde uitkomst (`useVoorNa`, `lijnBij`) de lijn van voor de gekozen notitie, en na 14 hele dagen die
-van erna. Zonder notitie of met te weinig dagen ervoor staat er één lijn door alle stookdagen (`stooklijn`).
+van erna. Het gekleurde vlak onder de oude lijn is zuiniger dan voor die dag, bij hetzelfde weer. Zonder notitie of met te weinig dagen ervoor staat er één lijn door alle stookdagen (`stooklijn`).
 
 ## Herinneringen op Dag (24 dec)
 
