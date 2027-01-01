@@ -1,8 +1,8 @@
 // Inzicht > Gas: gas per dag voor en na een wijziging, omgerekend naar hetzelfde weer. Het rekenwerk staat in api/_lib/voorna.js.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { nf, euro } from "../format.js";
-import { voorNa, IJK_GRAAD, NA_MIN } from "../../../api/_lib/voorna.js";
-import { useGasPeriodes, periodesUitLink } from "../gasperiodes.js";
+import { IJK_GRAAD, NA_MIN } from "../../../api/_lib/voorna.js";
+import { periodesUitLink } from "../gasperiodes.js";
 import { linkWeg } from "../notities.js";
 import { Voorstel } from "./Notities.jsx";
 import Uitklap from "./Uitklap.jsx";
@@ -42,10 +42,8 @@ function Grafiek({ r, op }) {
 
 const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
 
-export default function VoorNa({ g, notities, prijs }) {
-  const gp = useGasPeriodes(), [voorstel, setVoorstel] = useState(periodesUitLink), [kies, setKies] = useState(null), [weg, setWeg] = useState(null), [fout, setFout] = useState(null);
-  const data = [...new Set(notities.map((n) => n.date))].sort(), op = data.includes(kies) ? kies : data.at(-1);
-  const r = useMemo(() => (op ? voorNa(g.dagen, gp.lijst, op) : null), [g, gp.lijst, op]);
+export default function VoorNa({ vn, notities, prijs }) {
+  const { gp, data, op, setKies, r } = vn, [voorstel, setVoorstel] = useState(periodesUitLink), [weg, setWeg] = useState(null), [fout, setFout] = useState(null);
   if (!op && !voorstel) return null;
   const klaar = r?.pct != null, pct = klaar ? Math.round(r.pct) : null;
   const sub = !op ? "Nog geen notitie" : klaar ? (pct === 0 ? "Geen verschil" : `${Math.abs(pct)}% ${pct < 0 ? "minder" : "meer"} gas bij hetzelfde weer`) : r.voorKort ? "Te weinig gemeten van ervoor" : `Nog ${dagen(r.nodig)} meten`;

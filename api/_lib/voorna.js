@@ -32,7 +32,7 @@ function rest(p, vol) {
   const open = dagenVan(p).filter((d) => !vol.has(d)), m3 = p.m3 - som(dagenVan(p), (d) => vol.get(d) ?? 0);
   if (!open.length || m3 <= 0 || open.some((d) => p.temps?.[d] == null)) return null;
   const tijd = (d) => { if (d !== p.van || !p.vanaf) return 1; const [u, m] = p.vanaf.split(':').map(Number); return 1 - (u + m / 60) / 24; };
-  return { van: open[0], tot: open.at(-1), m3, deel: som(open, (d) => jaardeel(d, p.temps[d]) * tijd(d)), n: som(open, tijd) };
+  return { van: open[0], tot: open.at(-1), m3, temp: som(open, (d) => p.temps[d] * tijd(d)) / som(open, tijd), deel: som(open, (d) => jaardeel(d, p.temps[d]) * tijd(d)), n: som(open, tijd) };
 }
 
 // dagen: [{ date, m3, temp, vol }], eerder: periodes met temps, op: dag van de wijziging (telt zelf niet mee).
@@ -55,3 +55,6 @@ export function voorNa(dagen, eerder, op) {
   const pct = ((na.m3 - voor.m3) / voor.m3) * 100;
   return { ...uit, pct, zeker: Math.abs(na.m3 - voor.m3) > 2 * sd * Math.sqrt(1 / voor.n + 1 / na.n), perJaar: (na.m3 - voor.m3) / IJK };
 }
+
+// Hetzelfde gemiddelde als lijn tegen de buitentemperatuur: zoveel gas hoort er per dag bij t graden. perDag = m³ bij IJK_GRAAD.
+export const lijnBij = (perDag) => (t) => (perDag / IJK) * jaardeel('2026-01-01', t);
