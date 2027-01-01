@@ -368,7 +368,8 @@ Huis > Recepten (`#recepten`): eigen recepten met tags, opmerkingen, omrekenen n
 ## Auto op Dag
 
 De auto staat vandaag altijd in beeld (`plekAuto` in `src/thuis/horizon/model.js`): thuis naast het huis, "onbekend"
-vaag en iets verder ervandaan, "weg" vaag en helemaal aan de rand van het scherm. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
+vaag en iets verder ervandaan, "weg" vaag en helemaal aan de rand van het scherm. Laadt hij ergens
+anders (`laadBron` "elders"), dan staat rond nu het bliksembolletje erboven en is hij niet vaag. Thuis = locatie `home` in Home Assistant, laden aan de eigen meter, of kabel erin
 terwijl de locatie ontbreekt of terwijl hij
 vandaag al aan de eigen meter laadde. De live-verdeling telt 7% laadverlies bij het vermogen dat de auto meldt. Staat de zone Thuis
 in Home Assistant verkeerd, dan leert de app de plek zelf (`api/_lib/autothuis.js`): waar de auto stond terwijl hij

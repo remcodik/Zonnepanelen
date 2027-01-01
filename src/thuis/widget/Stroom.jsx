@@ -158,7 +158,7 @@ export default function Stroom({ data, h }) {
           {e && <>
             <Tekst pal={pal} x={34} anker="start" naam={levert ? "Terug naar net" : "Van het net"} waarde={net == null ? "–" : pw(levert || haalt)} kleur={levert ? pal.terug : pal.net} />
             <Tekst pal={pal} x={265} naam="Huis" waarde={huis == null ? "–" : ca + pw(huis)} />
-            <Tekst pal={pal} x={486} anker="end" naam={!c || c.soc == null ? "Auto" : c.home === false ? "Auto, weg" : laadt ? `Auto laadt, ${nf(c.soc)}%` : `Auto, ${st.kort}`} waarde={laadt ? pw(laadt) : c?.soc != null ? `${nf(c.soc)}%` : "–"} kleur={laadt ? pal.auto : null} />
+            <Tekst pal={pal} x={486} anker="end" naam={!c || c.soc == null ? "Auto" : c.laadBron === "elders" ? "Auto laadt elders" : c.home === false ? "Auto, weg" : laadt ? `Auto laadt, ${nf(c.soc)}%` : `Auto, ${st.kort}`} waarde={laadt ? pw(laadt) : c?.soc != null ? `${nf(c.soc)}%` : "–"} kleur={laadt ? pal.auto : null} />
           </>}
           {uren.some((x) => x != null) && <>
             {uren.map((x, i) => { const hh = x == null ? 2 : Math.max(3, (x / max) * 34); return <rect key={i} x={34 + i * 18.9} y={442 - hh} width="15.5" height={hh} rx="2" fill={pal.staaf} opacity={x == null ? 0.2 : x === max ? 1 : 0.55} />; })}
