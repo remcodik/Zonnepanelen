@@ -13,6 +13,7 @@ import VoorNa from "./VoorNa.jsx";
 import { useNotities } from "../notities.js";
 import { useVoorNa } from "../gasperiodes.js";
 import { lijnBij, NA_MIN } from "../../../api/_lib/voorna.js";
+import { hoortBij } from "../../../api/_lib/notities.js";
 import Uitklap from "./Uitklap.jsx";
 
 const SOORT = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"]];
@@ -110,8 +111,7 @@ function Wanneer({ g, demo }) {
 }
 
 const GEEN = [];
-function Overzicht({ g, tariffs, lijn, demo, nt, vn }) {
-  const lijst = nt.lijst || GEEN;
+function Overzicht({ g, tariffs, lijn, demo, nt, lijst, vn }) {
   const [soort, setSoort] = useState("dag");
   const [kies, setKies] = useState(null);
   const { doel, gem: cbs } = useDoelen();
@@ -131,7 +131,7 @@ function Overzicht({ g, tariffs, lijn, demo, nt, vn }) {
       if (x) { setSoort(s); setKies(x.k); return; }
     }
   };
-  const blok = <><Notities nt={nt} toon={toon} />{!demo && <VoorNa vn={vn} notities={lijst} prijs={prijs} />}</>;
+  const blok = <><Notities nt={nt} toon={toon} soort="gas" />{!demo && <VoorNa vn={vn} notities={lijst} prijs={prijs} />}</>;
   if (!sel) return <><section className="card va">{knop}<p className="note">In deze periode is geen gas gemeten.</p></section>{blok}</>;
 
   // Een dag tegen wat bij dit weer hoort (anders tegen het gemiddelde), een week of maand tegen de vorige. Alleen hele dagen.
@@ -176,7 +176,7 @@ function Overzicht({ g, tariffs, lijn, demo, nt, vn }) {
 
 export default function Gas({ d, vb }) {
   const { v, demo, fout } = vb, g = v?.gas, tariffs = d.settings?.tariffs;
-  const nt = useNotities(), vn = useVoorNa(g, nt.lijst);
+  const nt = useNotities(), lijst = useMemo(() => nt.lijst?.filter((n) => hoortBij(n, "gas")) ?? null, [nt.lijst]), vn = useVoorNa(g, lijst);
   const lijn = useMemo(() => (g ? stooklijn(g.dagen.filter((x) => x.vol && x.temp != null).slice(-180).map((x) => ({ t: x.temp, g: x.m3 }))) : null), [g]);
   if (!v) return <div className={`banner${fout ? " err" : ""}`}>{fout ? `Gas komt nu niet binnen: ${fout}` : "Gas laden…"}</div>;
   if (!g?.dagen.length) return (
@@ -190,7 +190,7 @@ export default function Gas({ d, vb }) {
     <>
       {demo && <div className="banner">Voorbeeld, geen eigen metingen. Het wordt echt zodra Home Assistant meet.</div>}
       {oud && <div className="banner err">Gas is voor het laatst gemeten tot {sinds(g.tot)}.</div>}
-      <Overzicht g={g} tariffs={tariffs} lijn={lijn} demo={demo} nt={nt} vn={vn} />
+      <Overzicht g={g} tariffs={tariffs} lijn={lijn} demo={demo} nt={nt} lijst={lijst || GEEN} vn={vn} />
       <Doelen v={v} demo={demo} tariffs={tariffs} velden={["gas"]} />
       <Wanneer g={g} demo={demo} />
       <Weer g={g} lijn={lijn} demo={demo} vn={demo ? null : vn} />

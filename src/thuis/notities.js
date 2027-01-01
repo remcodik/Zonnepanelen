@@ -1,4 +1,4 @@
-// Notities bij de gasgrafiek: ophalen, bewaren, verwijderen. De server geeft steeds de hele lijst terug.
+// Notities bij de grafieken van stroom en gas: ophalen, bewaren, verwijderen. De server geeft steeds de hele lijst terug.
 import { useEffect, useState } from "react";
 import { getJson, postJson, delJson } from "./api.js";
 import { leesNotitie } from "../../api/_lib/notities.js";
@@ -17,7 +17,7 @@ export function useNotities() {
   };
 }
 
-// Klaargezet in een link: #inzicht/gas/<base64url van {notities: [{date, tijd, tekst}]}>. Alleen geldige notities komen
+// Klaargezet in een link: #inzicht/gas/ of #inzicht/zuinig/ met <base64url van {notities: [{date, tijd, tekst, bij}]}>. Alleen geldige notities komen
 // erdoor en er wordt niets opgeslagen tot je op Opslaan tikt. uitLink geeft de ruwe lijst onder die naam, of [].
 export function uitLink(naam) {
   try {

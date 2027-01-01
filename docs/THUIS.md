@@ -317,9 +317,10 @@ Euro = m³ x `gas`-tarief van die dag, zonder vaste kosten. Het streepje "normaa
 de eigen stookdagen (onder 15 °C) en verschijnt vanaf 8 zulke dagen. Verwarming en warm water zijn niet los te meten.
 Na een storing van de Pi klopt het dagtotaal nog (de teller liep door); de uren zelf staan op "niet gemeten".
 
-Notities ("Wat je hebt veranderd", `/api/thuis/notities`): dag, eventueel een tijd, en een korte tekst. Elke notitie is een staande
-lijn in de gasgrafiek, in het vak van die dag, week of maand. Opgeslagen in Redis (`thuis:notities`), alleen ingelogd te lezen; nooit
-in de code zetten. Een link `#inzicht/gas/<base64url van {"notities":[{"date","tijd","tekst"}]}>` zet ze klaar, opslaan doe je zelf.
+Notities ("Wat je hebt veranderd", `/api/thuis/notities`): dag, eventueel een tijd, een korte tekst en `bij`: stroom, gas of beide
+(ontbreekt dat, dan raadt `bijVan` het uit de tekst). De hele lijst staat onder Stroom en onder Gas; een staande lijn komt alleen in de
+grafiek waar de notitie bij hoort, in het vak van die dag, week of maand. Bij Altijd aan per nacht staat hij bij de eerste nacht erna. Opgeslagen in Redis (`thuis:notities`), alleen ingelogd te lezen; nooit
+in de code zetten. Een link `#inzicht/gas/` of `#inzicht/zuinig/` met `<base64url van {"notities":[{"date","tijd","tekst","bij"}]}>` zet ze klaar, opslaan doe je zelf.
 
 Voor en na (`VoorNa.jsx`, rekenwerk in `api/_lib/voorna.js`): gas per dag voor en na een dag met een notitie, omgerekend naar een dag van
 5 °C met dezelfde graaddagen als het gasdoel. De dag van de wijziging telt niet mee. Pas na 14 hele dagen staat er een verschil, en

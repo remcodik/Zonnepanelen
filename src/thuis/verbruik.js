@@ -138,7 +138,7 @@ export function voorNaStroom(dagen, notitie) {
   const vol = dagen.filter((d) => d.vol && d.date !== op), nacht = dagen.filter((d) => d.sluip != null && (d.date !== op || nachtOud));
   const deel = (l, f, na) => { const voor = gem(l.filter((d) => !na(d)).slice(-28), f); return voor && { voor, na: gem(l.filter(na).slice(-28), f) }; };
   const huis = deel(vol, (d) => d.huis, (d) => d.date > op), sluip = deel(nacht, (d) => d.sluip, (d) => d.date > op);
-  return huis || sluip ? { op, kort: kort(op, { day: "numeric", month: "short" }).replace(".", ""), nachtNa: nachtOud ? addDays(op, 1) : op, huis, sluip } : null;
+  return huis || sluip ? { op, kort: kort(op, { day: "numeric", month: "short" }).replace(".", ""), huis, sluip } : null;
 }
 
 // Waarde van een kWh die je straks minder gebruikt: na het salderen telt het volle stroomtarief.
