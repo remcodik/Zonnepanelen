@@ -6,7 +6,7 @@ import { tariffFor } from "../../calc.js";
 import { periodes, som, stooklijn, gasBijWeer, gasKosten, gasPerVak } from "../verbruik.js";
 import { DeltaChip } from "../viz.jsx";
 import { useDoelen } from "../doelen.js";
-import { Lijnen, Staven, Tegen } from "./HuisAuto.jsx";
+import { Cijfer, Lijnen, Staven, Tegen, zonderLeegBegin } from "./HuisAuto.jsx";
 import Doelen from "./Doelen.jsx";
 import Notities, { Notitie } from "./Notities.jsx";
 import VoorNa from "./VoorNa.jsx";
@@ -22,8 +22,6 @@ const DELEN = [["Nacht", "23 tot 6 uur", (h) => h >= 23 || h < 6], ["Ochtend", "
 const m3 = (v, dec = 1) => `${nf(v, dec)} m³`;
 const graad = (t) => `${nf(t, Math.abs(t) < 10 ? 1 : 0)} °C`;
 
-const Cijfer = ({ naam, v, eenheid, sub }) => <div><span>{naam}</span><b className="num">{v}<small> {eenheid}</small></b><small>{sub}</small></div>;
-
 function PerUur({ g, dag, prijs, notities }) {
   const [uur, setUur] = useState(null);
   const vakken = useMemo(() => {
@@ -36,7 +34,7 @@ function PerUur({ g, dag, prijs, notities }) {
   const fmt = (x) => `${hh(x.k)} tot ${hh(x.k + 1)} uur: ${wat(x)}${x.norm ? `, normaal ${nf(x.norm, 2)}` : ""}`;
   return (
     <div className="va-uur">
-      <div className="va-regel"><span>{hh(s.k)} tot {hh(s.k + 1)} uur{uur == null ? ", het meest" : ""}</span><b className="num">{wat(s)}</b>{prijs != null && !s.leeg && <small>{euro(s.huis * prijs)}</small>}</div>
+      <div className="va-regel"><span>{uur == null ? "Piek, " : ""}{hh(s.k)} tot {hh(s.k + 1)} uur</span><b className="num">{wat(s)}</b>{prijs != null && !s.leeg && <small>{euro(s.huis * prijs)}</small>}</div>
       <div className="gas-staven"><Staven vakken={vakken} sel={s.k} onKies={setUur} hoogte={128} dicht groep="Gas per uur" fmt={fmt} eenheid="m³" /></div>
     </div>
   );
@@ -56,6 +54,8 @@ function Weer({ g, lijn, demo, vn }) {
   const voor = r && !r.voorKort ? lijnBij(r.voor.m3) : null, na = voor && r.pct != null ? lijnBij(r.na.m3) : null;
   // Alleen het stuk dat binnen de grafiek valt.
   const pad = (f) => Array.from({ length: 101 }, (_, i) => t0 + ((t1 - t0) * i) / 100).filter((t) => f(t) >= 0 && f(t) <= gm).map((t, i) => `${i ? "L" : "M"}${X(t)} ${Y(f(t))}`).join("");
+  // Het vlak onder de oude lijn: elke dag daarin is zuiniger dan eerst bij hetzelfde weer.
+  const vlak = voor && `M${X(t0)} 150${Array.from({ length: 101 }, (_, i) => t0 + ((t1 - t0) * i) / 100).map((t) => `L${X(t)} ${Y(Math.min(gm, voor(t)))}`).join("")}V150Z`;
   const erna = voor ? pts.filter((p) => p.date > op && p.t < 15) : [], onder = erna.filter((p) => p.g < voor(p.t)).length;
   const graden = lijn ? `Elke graad kouder kost ${m3(-lijn.a, 2)} per dag` : null, pct = na ? Math.round(r.pct) : null;
   const sub = na ? (pct === 0 ? `Lijn ligt even hoog als vóór ${sinds}` : `Lijn ligt ${Math.abs(pct)}% ${pct < 0 ? "lager" : "hoger"} dan vóór ${sinds}${r.zeker ? "" : ", kan toeval zijn"}`)
@@ -68,7 +68,7 @@ function Weer({ g, lijn, demo, vn }) {
           <path d="M28 150 H316 M28 8 V150" fill="none" style={{ stroke: "var(--line)" }} />
           {pts.map((p) => <circle key={p.date} className={voor && p.date <= op ? "oud" : ""} cx={X(p.t)} cy={Y(p.g)} r="4"><title>{`${p.date}: ${graad(p.t)}, ${m3(p.g)}`}</title></circle>)}
           {blok.map((p) => <circle key={p.van} className="blok" cx={X(p.t)} cy={Y(p.g)} r="5"><title>{`${kortDag(p.van)} t/m ${kortDag(p.tot)}: gemiddeld ${graad(p.t)}, ${m3(p.g)} per dag`}</title></circle>)}
-          {voor ? <path className="voor" d={pad(voor)} /> : lijn && <path className="alles" d={pad((t) => lijn.a * t + lijn.b)} />}
+          {voor ? <><path className="vlak" d={vlak} /><path className="voor" d={pad(voor)} /><text className="nm" x="36" y="142">zuiniger dan vóór {sinds}</text></> : lijn && <path className="alles" d={pad((t) => lijn.a * t + lijn.b)} />}
           {na && <path className="na" d={pad(na)} />}
           <g fontSize="11" style={{ fill: "var(--mute)" }}>
             <text x="24" y="16" textAnchor="end">{nf(gm)}</text><text x="24" y="153" textAnchor="end">0</text>
@@ -76,11 +76,11 @@ function Weer({ g, lijn, demo, vn }) {
           </g>
         </svg>
       )}
-      {voor && <div className="va-lijnen"><span><s className="voor" />jij vóór {sinds}</span>{na && <span><s className="gas" />jij na {sinds}</span>}<span><i className="gw-stip oud" />dag ervoor</span><span><i className="gw-stip" />dag erna</span></div>}
+      {voor && <div className="va-lijnen"><span><i className="gw-stip oud" />dag vóór {sinds}</span><span><i className="gw-stip" />dag sinds {sinds}</span>{na && <span><s className="gas" />gemiddeld sinds {sinds}</span>}</div>}
       <details className="va-uitleg"><summary>Uitleg</summary>
         <p className="note">Elke stip is een hele dag: omhoog is meer gas in m³, naar rechts is warmer buiten. {blok.length > 0 && "Een open rondje is het gemiddelde van meerdere dagen uit een andere app. "}De temperatuur komt van Open-Meteo.</p>
         {voor ? <>
-          <p className="note">De streepjeslijn is wat je vóór {sinds} bij elke temperatuur gebruikte. Die blijft staan. Liggen de nieuwe stippen er meestal onder, dan stook je zuiniger, los van het weer. Eén dag zegt weinig. De dag van de wijziging is grijs en telt niet mee.</p>
+          <p className="note">De streepjeslijn is wat je vóór {sinds} bij elke temperatuur gebruikte. Die blijft staan. Liggen de nieuwe stippen er meestal onder, in het gekleurde vlak, dan stook je zuiniger, los van het weer. Eén dag zegt weinig. De dag van de wijziging is grijs en telt niet mee.</p>
           <p className="note">{na ? "De dichte lijn is je verbruik erna. " : `Na ${NA_MIN} hele dagen komt er een dichte lijn bij: je verbruik erna. `}De lijnen rekenen net als Voor en na, ook met wat je uit een andere app overnam. Daar kies je ook de dag van de wijziging.</p>
         </> : <p className="note">{op ? `Er zijn nog te weinig dagen van vóór ${sinds} om te laten zien of je lijn zakt.` : "De lijn is je gemiddelde over alle dagen. Zet je bij Wat je hebt veranderd een notitie, dan zie je hier het verschil met ervoor."}</p>}
       </details>
@@ -115,7 +115,7 @@ function Overzicht({ g, tariffs, lijn, demo, nt, lijst, vn }) {
   const [soort, setSoort] = useState("dag");
   const [kies, setKies] = useState(null);
   const { doel, gem: cbs } = useDoelen();
-  const vakken = useMemo(() => periodes(g.dagen.map((d) => ({ ...d, huis: d.m3, auto: 0 })), soort)
+  const vakken = useMemo(() => zonderLeegBegin(periodes(g.dagen.map((d) => ({ ...d, huis: d.m3, auto: 0 })), soort))
     .map((x) => ({ ...x, notities: lijst.filter((n) => n.date >= x.van && n.date <= x.tot) }))
     .map((x) => ({ ...x, merk: x.notities.length > 0, norm: soort === "dag" && x.list[0]?.vol ? gasBijWeer(lijn, x.list[0]) : null, doel: gasPerVak(x, soort, doel?.gas), gem: gasPerVak(x, soort, cbs?.gas) })), [g, soort, lijn, doel, cbs, lijst]);
   const met = vakken.filter((x) => x.dagen), vandaag = nlDate();
@@ -146,14 +146,17 @@ function Overzicht({ g, tariffs, lijn, demo, nt, lijst, vn }) {
   return (
     <>
     <section className="card va">
-      <div className="va-cijfers">
-        {nu && <Cijfer naam="Vandaag" v={nf(nu.m3, 1)} eenheid="m³" sub={prijs == null ? "tarief ontbreekt" : euro(nu.m3 * prijs)} />}
-        {n > 0 && <Cijfer naam="Per dag" v={nf(gem, 1)} eenheid="m³" sub={kost == null ? "tarief ontbreekt" : euro(kost / n)} />}
-        {prijs != null && <Cijfer naam="Prijs" v={euro(prijs)} eenheid="" sub="per m³" />}
+      <div className="va-kop">
+        {n > 0 ? <Cijfer naam="Per dag" v={nf(gem, 1)} eenheid="m³" sub={kost == null ? "tarief ontbreekt" : euro(kost / n)} />
+          : nu && <Cijfer naam="Vandaag" v={nf(nu.m3, 1)} eenheid="m³" sub={prijs == null ? "tarief ontbreekt" : euro(nu.m3 * prijs)} />}
+        <div className="va-naast">
+          {n > 0 && nu && <p><span>Vandaag</span><b className="num">{m3(nu.m3)}</b><small>{prijs == null ? "" : euro(nu.m3 * prijs)}</small></p>}
+          {prijs != null && <p><span>Prijs</span><b className="num">{euro(prijs)}</b><small>per m³</small></p>}
+        </div>
       </div>
       {knop}
       <div className="gas-staven"><Staven vakken={doel?.gas ? vakken.map((x) => ({ ...x, norm: null })) : vakken} sel={sel.k} onKies={setKies} hoogte={190} groep={`Gas per ${soort}`} fmt={fmt} eenheid="m³" /></div>
-      <Lijnen doel={doel?.gas} gem={cbs?.gas} fmt={(x) => `${nf(x)} per jaar`} />
+      <Lijnen doel={doel?.gas} fmt={(x) => `${nf(x)} per jaar`} />
       <div className="va-keus">
         <div className="va-regel"><span className="va-naam">{sel.naam}{stand}</span><b className="num groot">{m3(sel.huis)}</b><small>{selKost == null ? "" : euro(selKost)}</small></div>
         {(pct != null || dag?.temp != null) && <div className="va-verschil">{pct != null && (pct === 0 ? <span>Evenveel {waarmee.replace("dan", "als")}</span> : <><DeltaChip pct={pct} /><span>{waarmee}</span></>)}{dag?.temp != null && <span style={{ marginLeft: "auto" }}>{graad(dag.temp)} buiten</span>}</div>}
@@ -164,7 +167,7 @@ function Overzicht({ g, tariffs, lijn, demo, nt, lijst, vn }) {
       <details className="va-uitleg">
         <summary>Uitleg</summary>
         <p className="note">Per dag is het gemiddelde over de laatste {n === 1 ? "hele dag" : `${n || 7} hele dagen`}. De bedragen zijn m³ keer je gastarief, zonder vaste kosten.</p>
-        {cbs && <p className="note">De lijnen gaan mee met het weer: op een koude dag mag er meer gas door dan op een zachte. Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.gas)} m³ per jaar bij normaal weer (CBS, 2025). Je woning kies je bij Doel wijzigen.</p>}
+        {cbs && <p className="note">Doel en gemiddelde gaan mee met het weer: op een koude dag mag er meer gas door dan op een zachte. Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.gas)} m³ per jaar bij normaal weer (CBS, 2025). Je woning kies je bij Doel wijzigen.</p>}
         <p className="note">{doel?.gas ? "" : lijn ? "Het streepje op een dag is wat je bij die buitentemperatuur normaal gebruikt, uit je eigen stookdagen. " : "Na ongeveer 8 koude dagen met verschil in temperatuur komt er een streepje bij: wat je normaal gebruikt bij dat weer. "}Per uur is het streepje je gemiddelde op dat uur.</p>
         {lijst.length > 0 && <p className="note">Een staande lijn met een bolletje is een notitie: vanaf daar is er iets veranderd. De dag zelf is half oud, half nieuw. Bij twee wijzigingen kort na elkaar zie je alleen wat ze samen doen.</p>}
       </details>

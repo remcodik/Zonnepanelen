@@ -6,6 +6,7 @@ import { demoHours } from "../../api/_lib/dynamisch.js";
 import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
 import { gasPrognose, jaardeel } from "../../api/_lib/doelen.js";
 import { stroomOpDag } from "../../api/_lib/gemiddelde.js";
+import { afEnToe, staatAltijdAan } from "../../api/_lib/stekker.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { addDays, nlDate, nlHour } from "./format.js";
 
@@ -125,8 +126,16 @@ export function maandenTegenVorigJaar(dagen, f, jaar = nlDate().slice(0, 4)) {
   });
 }
 
+// De laatste n dagen. Is er op dag `op` iets veranderd (v.vanaf) en zijn er sindsdien minstens 3 dagen, dan alleen die van erna:
+// anders mengt een gemiddelde oud en nieuw.
+export const NA_DAGEN = 3;
+export function laatste(list, n, op) {
+  const l = list.slice(-n), na = op ? l.filter((d) => d.date > op) : l;
+  return na.length >= NA_DAGEN ? na : l;
+}
+
 // Wat altijd aan staat: mediaan van het laagste nachtuur, laatste 14 nachten (W).
-export const sluipNu = (dagen) => mediaan(dagen.filter((d) => d.sluip != null).slice(-14).map((d) => d.sluip));
+export const sluipNu = (dagen, op) => mediaan(laatste(dagen.filter((d) => d.sluip != null), 14, op).map((d) => d.sluip));
 
 // Stroom van voor en na de dag dat er iets aan de pomp veranderde. Die dag komt uit je eigen notities (achter de inlog), het
 // gemiddelde uit de hele gemeten dagen. De dag zelf telt niet mee: half oud, half nieuw. De nacht ervoor wel, als het overdag was.
@@ -138,7 +147,30 @@ export function voorNaStroom(dagen, notitie) {
   const vol = dagen.filter((d) => d.vol && d.date !== op), nacht = dagen.filter((d) => d.sluip != null && (d.date !== op || nachtOud));
   const deel = (l, f, na) => { const voor = gem(l.filter((d) => !na(d)).slice(-28), f); return voor && { voor, na: gem(l.filter(na).slice(-28), f) }; };
   const huis = deel(vol, (d) => d.huis, (d) => d.date > op), sluip = deel(nacht, (d) => d.sluip, (d) => d.date > op);
-  return huis || sluip ? { op, kort: kort(op, { day: "numeric", month: "short" }).replace(".", ""), huis, sluip } : null;
+  return huis || sluip ? { op, kort: kort(op, { day: "numeric", month: "short" }).replace(".", ""), nacht: nachtOud ? addDays(op, 1) : op, huis, sluip } : null;
+}
+
+// Het verbruik met de dag van de wijziging erbij. De gemiddelde dag per uur komt dan, net als de cijfers, uit de dagen van erna.
+export function naWijziging(v, op) {
+  if (!op) return v;
+  const alle = v.dagen.filter((d) => d.vol).slice(-28), na = alle.filter((d) => d.date > op);
+  if (na.length < NA_DAGEN) return v;
+  if (na.length === alle.length) return { ...v, vanaf: op };
+  const goed = new Set(na.map((d) => d.date)), by = Array.from({ length: 24 }, () => []);
+  for (const [t, huis, auto, zon] of v.uren) if (goed.has(nlDate(t))) by[nlHour(t)].push({ huis, auto, zon });
+  const gem = (l, k) => som(l, (x) => x[k]) / l.length;
+  return { ...v, vanaf: op, profiel: by.every((l) => l.length) ? by.map((l, hour) => ({ hour, n: l.length, huis: gem(l, "huis"), auto: gem(l, "auto"), zon: gem(l, "zon") })) : v.profiel };
+}
+
+// Waar het huis zijn stroom aan kwijt is, in kWh per dag. totaal = gemiddelde dag, basis = het deel dat altijd aan staat,
+// apparaten = wat de meetstekker mat. Wat een altijd-aan-apparaat boven het laagste nachtuur gebruikt (een koelkast slaat aan en af),
+// gaat af van wat je aanzet. Zo blijft de som gelijk aan de meter, tenzij de metingen samen hoger zijn dan het hele huis.
+export function waarHetInZit(totaal, basis, apparaten) {
+  const l = apparaten.filter((a) => a.genoeg && a.perDag > 0 && !afEnToe(a.naam)).map((a) => ({ naam: a.naam, kwh: a.perDag, dagen: a.dagen, vast: a.vast, soort: staatAltijdAan(a.naam) ? "altijd" : "soms" }));
+  const altijd = l.filter((x) => x.soort === "altijd").sort((a, b) => b.kwh - a.kwh), soms = l.filter((x) => x.soort === "soms").sort((a, b) => b.kwh - a.kwh);
+  const onbekend = Math.max(0, basis - som(altijd, (x) => x.kwh)), rest = Math.max(0, totaal - onbekend - som(l, (x) => x.kwh));
+  const delen = [...altijd, { naam: "Altijd aan, onbekend", soort: "onbekend", kwh: onbekend }, ...soms, { naam: soms.length ? "De rest die je aanzet" : "Wat je aanzet", soort: "rest", kwh: rest }].filter((x) => x.kwh >= 0.05);
+  return { delen, basis, totaal: Math.max(0.01, som(delen, (x) => x.kwh)) };
 }
 
 // Waarde van een kWh die je straks minder gebruikt: na het salderen telt het volle stroomtarief.
@@ -168,25 +200,23 @@ export const gasKosten = (list, tariffs) => {
 // ---- Doelen (Inzicht en de widget) ----
 // Per doel: hoe sta je ervoor. nu = null zolang er te weinig gemeten is, dan zegt `wacht` wat er nog nodig is.
 export function standen(v, tariffs) {
-  const vol = v.dagen.filter((d) => d.vol).slice(-7), stroom = besparing(tariffs), gasPrijs = tariffFor(tariffs, nlDate())?.gas;
+  const vol = laatste(v.dagen.filter((d) => d.vol), 7, v.vanaf), stroom = besparing(tariffs), gasPrijs = tariffFor(tariffs, nlDate())?.gas;
   const g = gasPrognose(v.gas?.dagen || []);
   const dagen = (n) => `${n} ${n === 1 ? "dag" : "dagen"}`;
   return {
     huis: { nu: vol.length ? som(vol, (d) => d.huis) / vol.length : null, dec: 1, eenheid: "kWh per dag", wacht: "Er is nog geen hele dag gemeten", hoe: vol.length === 1 ? "laatste hele dag" : `over ${vol.length} hele dagen`, jaar: stroom && 365 * stroom },
-    sluip: { nu: sluipNu(v.dagen), dec: 0, eenheid: "W", wacht: "Er is nog geen nacht gemeten", hoe: "normale nacht", jaar: stroom && 8.76 * stroom },
+    sluip: { nu: sluipNu(v.dagen, v.vanaf), dec: 0, eenheid: "W", wacht: "Er is nog geen nacht gemeten", hoe: "normale nacht", jaar: stroom && 8.76 * stroom },
     gas: { nu: g.jaar ?? null, dec: 0, eenheid: "m³ per jaar", circa: true, wacht: `Nog ${dagen(g.nodig)} meten`, hoe: `verwacht, uit ${dagen(g.n)}`, jaar: gasPrijs },
   };
 }
 
-// Het verloop per doel: per dag de meting (dag) en het cijfer dat toen bovenaan stond (lijn). Het laatste punt is dus het
-// cijfer van nu. Gas per dag is omgerekend naar een heel jaar; dat zegt alleen iets op dagen dat er gestookt wordt.
+// Het cijfer per doel zoals het op elke dag bovenaan stond. Het laatste punt is dus het cijfer van nu.
 export function verloop(v, n = 60) {
-  const reeks = (l, dag, lijn) => l.map((d, i) => (i < l.length - n ? null : { date: d.date, dag: dag(d), lijn: lijn(l.slice(0, i + 1)) })).filter(Boolean);
-  const vol = v.dagen.filter((d) => d.vol), nacht = v.dagen.filter((d) => d.sluip != null), gas = (v.gas?.dagen || []).filter((d) => d.vol && d.temp != null);
+  const reeks = (l, lijn) => l.map((d, i) => (i < l.length - n ? null : { date: d.date, lijn: lijn(l.slice(0, i + 1)) })).filter(Boolean);
   return {
-    huis: reeks(vol, (d) => d.huis, (l) => { const w = l.slice(-7); return som(w, (d) => d.huis) / w.length; }),
-    sluip: reeks(nacht, (d) => d.sluip, sluipNu),
-    gas: reeks(gas, (d) => (d.temp < 15 ? d.m3 / jaardeel(d.date, d.temp) : null), (l) => gasPrognose(l).jaar ?? null),
+    huis: reeks(v.dagen.filter((d) => d.vol), (l) => { const w = laatste(l, 7, v.vanaf); return som(w, (d) => d.huis) / w.length; }),
+    sluip: reeks(v.dagen.filter((d) => d.sluip != null), (l) => sluipNu(l, v.vanaf)),
+    gas: reeks((v.gas?.dagen || []).filter((d) => d.vol && d.temp != null), (l) => gasPrognose(l).jaar ?? null),
   };
 }
 

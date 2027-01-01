@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Uitklap from "./Uitklap.jsx";
 import { DeltaBar, tone } from "../viz.jsx";
 import { euro, nf } from "../format.js";
-import { vergelijk, maandenTegenVorigJaar, besparing, pompNotitie, voorNaStroom } from "../verbruik.js";
+import { vergelijk, maandenTegenVorigJaar, besparing, pompNotitie, voorNaStroom, naWijziging } from "../verbruik.js";
 import { useNotities } from "../notities.js";
 import HuisAuto, { Nachten, WaarInHuis } from "./HuisAuto.jsx";
 import { BeurtRij } from "./Beurten.jsx";
@@ -52,9 +52,10 @@ function Eerder({ v, demo, tariffs }) {
 }
 
 export default function Zuinig({ d, vb, go }) {
-  const { v, demo, fout } = vb, tariffs = d.settings?.tariffs;
+  const { v: v0, demo, fout } = vb, tariffs = d.settings?.tariffs;
   const nt = useNotities(), { lijst } = nt;
-  const pomp = useMemo(() => (v && !demo ? voorNaStroom(v.dagen, pompNotitie(lijst)) : null), [v, demo, lijst]);
+  const pomp = useMemo(() => (v0 && !demo ? voorNaStroom(v0.dagen, pompNotitie(lijst)) : null), [v0, demo, lijst]);
+  const v = useMemo(() => v0 && naWijziging(v0, pomp?.op), [v0, pomp]);
   const leeg = v && !v.dagen.length;
   return (
     <>
@@ -62,7 +63,7 @@ export default function Zuinig({ d, vb, go }) {
       {fout && !v && <div className="banner err">Verbruik per dag komt nu niet binnen: {fout}</div>}
       {!v && !fout && <div className="banner">Verbruik laden…</div>}
       {leeg && <div className="banner">Home Assistant geeft nog geen uurcijfers van de meter en de zonnepanelen door. Kijk bij Instellingen, Aansluiten, of Energie gekoppeld is.</div>}
-      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} pomp={pomp} nt={nt} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} /><WaarInHuis v={v} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} pomp={pomp} nt={nt} /></>}
+      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} pomp={pomp} nt={nt} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} pomp={pomp} /><WaarInHuis v={v} d={d} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} pomp={pomp} nt={nt} /></>}
       <Verbruik d={d} sluip={v && !demo ? v : null} />
       <BeurtRij d={d} go={go} />
       <StekkerRij d={d} go={go} />

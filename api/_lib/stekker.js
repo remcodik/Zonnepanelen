@@ -5,14 +5,18 @@ export const WEEK = 7; // zo lang meten geeft een eerlijk beeld (advies)
 export const MAX_NAAM = 30, MAX_METINGEN = 300;
 
 // Wat Remco langs wil gaan. winter = staat in de koude garage, gebruikt in de zomer meer.
+// altijd = staat dag en nacht aan; afEnToe = staat meestal uit, dus telt niet mee in de verdeling van een gewone dag.
 // Ventilatie (Perilex) en inductie passen niet op een gewone stekker en staan er daarom niet bij.
 export const LIJST = [
-  { naam: 'Vriezer garage', winter: true }, { naam: 'Koelkast en vriezer keuken' }, { naam: 'Quooker' }, { naam: 'Pompen vloerverwarming' },
+  { naam: 'Vriezer garage', winter: true, altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true },
   { naam: 'Wasmachine' }, { naam: 'Vaatwasser' }, { naam: 'Tv-hoek' }, { naam: 'Laptop en 2 schermen' }, { naam: 'Koffiemachine' },
-  { naam: 'Magnetron' }, { naam: 'Droger' }, { naam: 'Koelkast garage', winter: true },
+  { naam: 'Magnetron' }, { naam: 'Droger' }, { naam: 'Koelkast garage', winter: true, afEnToe: true },
 ];
 export const sleutel = (naam) => String(naam ?? '').trim().toLowerCase();
 export const inWinter = (naam) => LIJST.some((x) => x.winter && sleutel(x.naam) === sleutel(naam));
+
+const kent = (k) => (naam) => LIJST.some((x) => x[k] && sleutel(x.naam) === sleutel(naam));
+export const staatAltijdAan = kent('altijd'), afEnToe = kent('afEnToe');
 
 // Meetwaarde uit Home Assistant naar kWh of W; null als hij er niet is.
 export function waarde(s) {
