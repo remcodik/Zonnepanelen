@@ -203,6 +203,10 @@ Instellingen > Tarieven, per ingangsdatum: stroom, terugleververgoeding, terugle
 (`vast`, `net`, `gasVast`, `gasNet` per maand, `korting` = vermindering energiebelasting per jaar). `api/_lib/zonprijs.js` rekent:
 - Terugleverkosten gelden voor elke teruggeleverde kWh, ook tijdens salderen. Teruggeleverd is dus tot 2027 stroom min kosten waard, daarna vergoeding min kosten.
 - Waarde van de opwek (Dag, Inzicht, widget): 30% direct zelf gebruikt tegen het stroomtarief (schatting), de rest teruggeleverd.
+- Waarde per maand (Inzicht > Zon, `Maanden.jsx`): 2026 met salderen (doffer geel) naast 2027 zonder (fel geel). Maanden van 2027
+  die nog niet voorbij zijn, krijgen de zon van dezelfde maand in 2026. Is de jaarafrekening 2026 ingevuld (`/api/thuis/jaarnota`,
+  Redis `thuis:jaarnota`, alleen ingelogd), dan telt het echte eigen deel (1 − teruglevering ÷ zon) in plaats van 30%, en rekent
+  "Zonder salderen" bij Prijzen met die kWh. Klaarzetten met een link: `#inzicht/zon/<base64url van {af, terug}>`.
 - Tarieven klaarzetten met een link: `#instellingen/tarieven/<base64url van [{from, stroom, ...}]>` vult het scherm in. Opslaan kan alleen ingelogd.
 
 ## Vast of dynamisch (schaduwberekening)

@@ -1,9 +1,8 @@
-// Zon in jaren en maanden: alle jaren naast elkaar tot en met vandaag, en per maand
-// de opbrengst met de waarde in euro. Plus de waarschuwing als de opbrengst niet klopt.
+// Zon in jaren: alle jaren naast elkaar tot en met vandaag. Plus de waarschuwing als de opbrengst niet klopt.
 import { useState } from "react";
 import Uitklap from "./Uitklap.jsx";
-import { zonJaren, zonMaanden } from "../derive.js";
-import { kwh, euro } from "../format.js";
+import { zonJaren } from "../derive.js";
+import { kwh } from "../format.js";
 
 const MAAND = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 const maand = (ym) => MAAND[Number(ym.slice(5, 7)) - 1];
@@ -46,32 +45,6 @@ export function Jaren({ s }) {
           );
         })}
       </div>
-    </Uitklap>
-  );
-}
-
-export function Maanden({ s, tariffs }) {
-  const r = zonMaanden(s, tariffs);
-  if (!r.length) return null;
-  const max = Math.max(1, ...r.map((x) => x.wh));
-  const eur = r.reduce((a, x) => a + (x.eur || 0), 0), met = r.filter((x) => x.eur != null).length;
-  const deels = r.some((x) => x.deels);
-  return (
-    <Uitklap titel="Waarde per maand" sub={met ? `≈ ${euro(eur, 0)} aan zonnestroom in ${met} ${met === 1 ? "maand" : "maanden"}` : "kWh en euro"}>
-      <div>
-        {r.map((x) => (
-          <div key={x.ym} className="zj-rij mnd">
-            <span>{maand(x.ym)} <span className="mute">{x.ym.slice(0, 4)}</span></span>
-            <span className="zj-balk"><i style={{ width: `${(x.wh / max) * 100}%`, opacity: x.ym === s.today.slice(0, 7) ? 0.6 : 1 }} /></span>
-            <span className="num">{kwh(x.wh, 0)} kWh</span>
-            <b className="num">{x.eur == null ? "–" : `${euro(x.eur, 0)}${x.deels ? "*" : ""}`}</b>
-          </div>
-        ))}
-      </div>
-      <p className="note">
-        {met ? "Geschat: 30% gebruik je direct zelf (dat bespaart inkoop), de rest lever je terug, na aftrek van terugleverkosten." : "Vul je stroomtarief in bij Instellingen, dan zie je hier ook euro's."}
-        {deels && " * Niet elke dag van die maand heeft een tarief."}
-      </p>
     </Uitklap>
   );
 }

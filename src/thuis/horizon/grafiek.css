@@ -56,6 +56,9 @@
 .gf-staven .oud i{opacity:var(--gl-dof)}
 .gf-staven button[aria-pressed=true]{color:var(--ink);font-weight:700}
 .gf-staven button[aria-pressed=true] i{opacity:1;box-shadow:0 0 18px color-mix(in srgb,var(--a) var(--gl-gloed),transparent)}
+/* Waarde per maand: twee vlakke tinten geel, 2026 dof en 2027 fel */
+.mnd2{display:flex;flex-direction:column;gap:14px}
+.mnd2 .gf-staven i:not(.vorig),.mnd2 .legend .nieuw{background:var(--b);opacity:1}
 .gf-staven s{position:absolute;left:0;right:0;height:2px;margin-bottom:-1px;border-radius:1px;background:var(--ink);opacity:.6}
 .gf-staven s.doel{left:-2px;right:-2px;opacity:.45}
 .gf-staven .merk{position:absolute;left:-3px;top:0;bottom:0;width:2px;border-radius:1px;background:color-mix(in srgb,var(--ink) 55%,transparent);pointer-events:none}

@@ -9,12 +9,15 @@ const daysIn = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).g
 
 // Wat het einde van salderen per jaar kost: { laag, hoog } in euro's, of null zonder tarief vanaf 2027.
 // Terugleverkosten betaal je met en zonder salderen, dus die vallen weg.
-export function saldeerKosten(data) {
+// Met een ingevulde jaarafrekening telt die, in plaats van de schatting: het kleinste van afname en teruglevering.
+export function saldeerKosten(data, nota) {
   const s = data?.saldeer, t = data?.tariff2027;
   if (!s || !(t?.from >= SALDERING_END) || t.stroom == null || t.terug == null) return null;
+  const echt = nota?.af != null && nota?.terug != null ? Math.min(nota.af, nota.terug) : null;
   const heel = s.gemeten >= s.dagen - 5; // (bijna) alles gemeten: geen schatting meer
-  const rond = (kwh) => { const stap = heel ? 10 : 50; return Math.round((kwh * (t.stroom - t.terug)) / stap) * stap; };
-  return { laag: rond(s.laag), hoog: rond(s.hoog), heel, gemeten: s.gemeten, dagen: s.dagen, perKwh: t.stroom - t.terug };
+  const rond = (kwh) => { const stap = heel || echt != null ? 10 : 50; return Math.round((kwh * (t.stroom - t.terug)) / stap) * stap; };
+  const kwhLaag = echt ?? s.laag, kwhHoog = echt ?? s.hoog;
+  return { laag: rond(kwhLaag), hoog: rond(kwhHoog), kwhLaag, kwhHoog, nota: echt != null, heel, gemeten: s.gemeten, dagen: s.dagen, perKwh: t.stroom - t.terug };
 }
 
 // scenario "met" = zoals nu (saldering, tarieven en belasting van die maand)

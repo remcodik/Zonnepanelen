@@ -87,14 +87,21 @@ export function zonJaren(s, bereik) {
     .sort((a, b) => (a.year < b.year ? 1 : -1));
 }
 
-// Laatste 12 maanden, nieuwste eerst, met de waarde in euro (null zonder tarief).
-export function zonMaanden(s, tariffs) {
-  const by = {};
-  for (const x of s.all) (by[x.date.slice(0, 7)] ||= []).push(x);
-  return Object.keys(by).sort().reverse().slice(0, 12).map((ym) => {
-    const v = euroValue(by[ym], tariffs || []);
-    return { ym, wh: by[ym].reduce((a, x) => a + x.wh, 0), eur: v.covered ? v.eur : null, deels: v.covered > 0 && v.covered < v.total };
-  });
+// Per maand de waarde van de zon in 2026 (met salderen) en in 2027 (zonder), in euro; null zonder tarief.
+// geschat: die maand van 2027 is nog niet voorbij, dus telt de zon van dezelfde maand in 2026.
+export function saldeerMaanden(s, tariffs, deel) {
+  const van = (ym) => s.all.filter((x) => x.date.startsWith(ym));
+  const waarde = (days) => { const v = euroValue(days, tariffs || [], deel); return v.covered && v.covered === v.total ? v.eur : null; };
+  const wh = (days) => days.reduce((a, x) => a + x.wh, 0);
+  return MONTHS_NL.map((kort, i) => {
+    const mm = String(i + 1).padStart(2, "0"), d26 = van(`2026-${mm}`), d27 = van(`2027-${mm}`);
+    const geschat = s.today.slice(0, 7) <= `2027-${mm}` || !d27.length;
+    const naam = new Date(Date.UTC(2026, i, 1)).toLocaleDateString("nl-NL", { month: "long", timeZone: "UTC" });
+    return {
+      ym: `2026-${mm}`, kort, naam: naam[0].toUpperCase() + naam.slice(1), geschat, wh26: wh(d26), wh27: geschat ? null : wh(d27), met: waarde(d26),
+      zonder: waarde(geschat ? d26.map((x) => ({ ...x, date: `2027${x.date.slice(4)}` })) : d27), leeg: !d26.length,
+    };
+  }).filter((x) => !x.leeg);
 }
 
 export function expectation(d) {

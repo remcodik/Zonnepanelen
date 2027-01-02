@@ -197,7 +197,6 @@
 .zj-rij{display:grid;grid-template-columns:44px minmax(0,1fr) 110px;gap:2px 12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
 .zj-rij>.mute{grid-column:2;white-space:nowrap;font-size:14px}
 .zj-pct{white-space:nowrap;grid-column:3;font-size:14px;font-weight:600;text-align:right}
-.zj-rij.mnd{grid-template-columns:118px minmax(0,1fr) 72px 58px;padding:8px 0}
 .zj-rij>.num{text-align:right}
 .zj-balk{height:10px;border-radius:5px;background:var(--chip);overflow:hidden}
 .zj-balk i{display:block;height:100%;border-radius:5px}
