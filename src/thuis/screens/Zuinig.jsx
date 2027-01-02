@@ -10,6 +10,7 @@ import HuisAuto, { Nachten, WaarInHuis } from "./HuisAuto.jsx";
 import { BeurtRij } from "./Beurten.jsx";
 import { StekkerRij } from "./Stekker.jsx";
 import Doelen from "./Doelen.jsx";
+import Bespaard from "./Bespaard.jsx";
 import Verbruik from "./Verbruik.jsx";
 
 const ML = "JFMAMJJASOND".split("");
@@ -63,7 +64,7 @@ export default function Zuinig({ d, vb, go }) {
       {fout && !v && <div className="banner err">Verbruik per dag komt nu niet binnen: {fout}</div>}
       {!v && !fout && <div className="banner">Verbruik laden…</div>}
       {leeg && <div className="banner">Home Assistant geeft nog geen uurcijfers van de meter en de zonnepanelen door. Kijk bij Instellingen, Aansluiten, of Energie gekoppeld is.</div>}
-      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} pomp={pomp} nt={nt} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} pomp={pomp} /><WaarInHuis v={v} d={d} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} pomp={pomp} nt={nt} /></>}
+      {v && !leeg && <><HuisAuto v={v} demo={demo} tariffs={tariffs} nuW={demo ? null : d.energy.huis} pomp={pomp} nt={nt} /><Doelen v={v} demo={demo} tariffs={tariffs} velden={["huis", "sluip"]} pomp={pomp} />{!demo && <Bespaard v={v0} d={d} tariffs={tariffs} nt={nt} />}<WaarInHuis v={v} d={d} demo={demo} tariffs={tariffs} /><Nachten v={v} demo={demo} tariffs={tariffs} pomp={pomp} nt={nt} /></>}
       <Verbruik d={d} sluip={v && !demo ? v : null} />
       <BeurtRij d={d} go={go} />
       <StekkerRij d={d} go={go} />

@@ -11,6 +11,7 @@ import { APPLIANCES, LAMP_W } from "../../../api/_lib/thuis-config.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../../calc.js";
 import { nf, euro, nlDate } from "../format.js";
 import { useStekker } from "../stekker.js";
+import { kleuren } from "../apparaatkleur.js";
 import { wisselt } from "../../../api/_lib/stekker.js";
 import { sluipNu } from "../verbruik.js";
 import { Q } from "../viz.jsx";
@@ -33,6 +34,8 @@ function useLeren(live) {
 export function useBreakdown(d) {
   const leer = useLeren(d.energy.live);
   const st = useStekker(d), stekkerW = st.w, inStekker = stekkerW != null ? st.nu?.naam || "Meetstekker" : null;
+  // Per jaar: het gemiddelde van de meting, nooit het vermogen van dit moment (een vriezer of pomp slaat aan en af).
+  const inStekkerJaar = inStekker && !wisselt(inStekker) && st.app?.perJaar != null ? Math.round(st.app.perJaar) : null;
   // Staat altijd aan en is eerder gemeten (vriezer garage, of een eigen naam): blijft staan met zijn gemiddelde, ook als de stekker nu ergens anders zit.
   const eerder = JSON.stringify(st.demo && d.energy.live ? [] : [stekkerW == null && st.app, ...st.klaar].filter((a) => a && a.genoeg && a.perDag > 0 && a.altijd).map((a) => ({ naam: a.naam, w: Math.round((a.perDag * 1000) / 24), dagen: a.dagen })));
   return useMemo(() => {
@@ -48,32 +51,33 @@ export function useBreakdown(d) {
       ? lampDevs.map((x) => ({ id: x.id, name: x.name, w: x.w, how: x.how }))
       : d.lamps.map((l) => ({ id: l.id, name: l.name, w: Math.round(lampW(l)), how: "geschat" }));
     const lw = lampKids.reduce((a, k) => a + k.w, 0);
-    parts.push({ id: "lampen", name: `Lampen (${lampKids.length})`, w: lw, c: "#7FD6F5", how: lampKids.some((k) => k.how === "gemeten") ? "gemeten" : "geschat", kids: lampKids.sort((a, b) => b.w - a.w) });
+    parts.push({ id: "lampen", name: `Lampen (${lampKids.length})`, w: lw, how: lampKids.some((k) => k.how === "gemeten") ? "gemeten" : "geschat", kids: lampKids.sort((a, b) => b.w - a.w) });
     // De meetstekker meet dit apparaat echt: de schatting ervan telt dan niet nog eens mee.
-    if (inStekker) parts.push({ id: "stekker", name: inStekker, w: Math.round(stekkerW), c: "#1D86B8", how: "gemeten" });
+    if (inStekker) parts.push({ id: "stekker", name: inStekker, w: Math.round(stekkerW), how: "gemeten", gemJaar: inStekkerJaar, sub: wisselt(inStekker) ? "draait niet steeds, dus geen bedrag per jaar" : null });
     const vaste = JSON.parse(eerder);
-    vaste.forEach((a, i) => parts.push({ id: `eerder-${a.naam}`, name: a.naam, w: a.w, c: ["#3FA9DE", "#B9A6FF", "#6FA0C8", "#7C7BFF", "#2F9FB8"][i % 5], how: "geschat", ongeveer: true, sub: `gemiddeld, uit ${nf(a.dagen, 1)} dagen meten${wisselt(a.naam) ? "; draait niet steeds" : ""}` }));
+    vaste.forEach((a) => parts.push({ id: `eerder-${a.naam}`, name: a.naam, w: a.w, how: "geschat", gemJaar: wisselt(a.naam) ? null : undefined, sub: `gemiddeld, uit ${nf(a.dagen, 1)} dagen meten${wisselt(a.naam) ? "; draait niet steeds, dus geen bedrag per jaar" : ""}` }));
     const gemeten = (inStekker || "").toLowerCase(), namen = [gemeten, ...vaste.map((a) => a.naam.toLowerCase())].filter((n) => !n.includes("garage"));
     for (const a of APPLIANCES) {
       if (a.name.toLowerCase().split(" en ").some((n) => namen.some((g) => g.startsWith(n)))) continue;
       const m = d.meters?.[a.id];
-      if (m != null) parts.push({ id: a.id, name: a.name, w: m, c: a.c, how: "gemeten" });
-      else if (a.est) parts.push({ id: a.id, name: a.name, w: a.est, c: a.c, how: "geschat" });
+      if (m != null) parts.push({ id: a.id, name: a.name, w: m, how: "gemeten" });
+      else if (a.est) parts.push({ id: a.id, name: a.name, w: a.est, how: "geschat" });
     }
-    const PAL = ["#5E9BFF", "#A98CFF", "#35B8D6", "#6C63E8", "#C79BF2", "#2F7DD1", "#8FB8E8", "#8793B8"];
-    devs.filter((x) => !x.lamp && !(x.kind && gemeten.startsWith(x.kind))).forEach((x, i) => {
+    devs.filter((x) => !x.lamp && !(x.kind && gemeten.startsWith(x.kind))).forEach((x) => {
       const g = leer?.[x.id];
       const learned = g?.ok && x.w > 0; // aan, en we hebben een betrouwbare sprong geleerd
-      parts.push({ id: x.id, name: x.name, w: learned ? g.w : x.w, c: PAL[i % PAL.length], how: learned ? "afgeleid" : x.how, auto: !!x.kind, weg: x.weg, kwh: g?.ok ? g.kwhPerRun : x.demoKwh,
+      parts.push({ id: x.id, name: x.name.replace(/\s*\([A-Z0-9-]{8,}\)$/, ""), w: learned ? g.w : x.w, how: learned ? "afgeleid" : x.how, auto: !!x.kind, weg: x.weg, kwh: g?.ok ? g.kwhPerRun : x.demoKwh,
         sub: g?.ok ? `geleerd uit ${g.runs}× aan · ~${nf(g.w)} W, ${nf(g.kwhPerRun, 1)} kWh per keer` : g?.runs ? `${g.runs}× aan gezien, te klein om uit de meter te halen` : x.demoSub || null });
     });
     const known = parts.reduce((a, p) => a + p.w, 0);
     const overig = Math.max(0, huis - known);
     parts.push({ id: "overig", name: "Overig", w: overig, c: "var(--bar)", how: "berekend" });
     // Zonder Home Assistant is alles een voorbeeld: zeg dat dan ook.
+    const eigen = parts.filter((p) => !p.c), tint = kleuren(eigen.map((p) => p.name));
+    eigen.forEach((p, i) => { p.c = tint[i]; p.ongeveer = p.how === "geschat"; });
     const out = e.live ? parts : parts.map((p) => ({ ...p, how: "demo" }));
     return { huis: Math.max(huis, known), parts: out, live: e.live };
-  }, [d.energy, d.lamps, d.meters, d.verbruikers, leer, stekkerW, inStekker, eerder]);
+  }, [d.energy, d.lamps, d.meters, d.verbruikers, leer, stekkerW, inStekker, inStekkerJaar, eerder]);
 }
 
 export default function Verbruik({ d, sluip }) {
@@ -82,7 +86,7 @@ export default function Verbruik({ d, sluip }) {
   const t = tariffFor(d.settings?.tariffs, nlDate());
   const perJaar = (w) => (t?.stroom != null ? (w / 1000) * 8760 * t.stroom : null);
   const auto = b.parts.find((p) => p.id === "auto");
-  const thuis = b.parts.filter((p) => p.id !== "auto");
+  const thuis = b.parts.filter((p) => p.id !== "auto").sort((x, y) => (x.id === "overig") - (y.id === "overig") || y.w - x.w); // balk en lijst in dezelfde volgorde
   const total = Math.max(1, thuis.reduce((a, p) => a + p.w, 0));
   const meter = b.live ? d.energy.huis : total, teveel = Math.round(total - Math.max(1, meter ?? 0)); // de meter is het echte totaal; schattingen kunnen er samen boven uitkomen
   const meest = thuis.filter((p) => p.id !== "overig").reduce((m, p) => (!m || p.w > m.w ? p : m), null);
@@ -113,7 +117,7 @@ export default function Verbruik({ d, sluip }) {
           ))}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {[...thuis].sort((x, y) => (x.id === "overig") - (y.id === "overig") || y.w - x.w).map((p) => (
+          {thuis.map((p) => (
             <div key={p.id}>
               <div className="row" style={{ padding: "9px 0", gap: 10, opacity: p.w > 0 || p.id === "overig" ? 1 : 0.55, cursor: p.kids ? "pointer" : undefined }} onClick={p.kids ? () => setOpenLamp(!openLamp) : undefined}>
                 <span style={{ width: 11, height: 11, borderRadius: 4, background: p.c, flex: "none" }} />
@@ -121,7 +125,7 @@ export default function Verbruik({ d, sluip }) {
                   <span className={`qd q-${p.how}`} title={p.how} style={{ marginRight: 6, verticalAlign: "middle" }} />{p.name}{p.kids && <span className="mute" style={{ fontSize: 12 }}> {openLamp ? "▴" : "▾"}</span>}
                 </span>
                 <span className="num" style={{ fontSize: 16, minWidth: 64, textAlign: "right" }}>{p.w > 0 || p.id === "overig" ? `${p.ongeveer ? "±" : ""}${nf(p.w)} W` : p.weg ? "onbekend" : "uit"}</span>
-                <span className="num mute" style={{ fontSize: 14, width: 70, textAlign: "right" }}>{p.auto ? (p.kwh != null && t?.stroom != null ? `${euro(p.kwh * t.stroom)}/keer` : "") : p.w > 0 && perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
+                <span className="num mute" style={{ fontSize: 14, width: 70, textAlign: "right" }}>{p.auto ? (p.kwh != null && t?.stroom != null ? `${euro(p.kwh * t.stroom)}/keer` : "") : p.gemJaar !== undefined ? (p.gemJaar != null && t?.stroom != null ? `${euro(p.gemJaar * t.stroom, 0)}/jr` : "") : p.w > 0 && perJaar(p.w) != null ? `${euro(perJaar(p.w), 0)}/jr` : ""}</span>
               </div>
               {p.weg && <div className="mute" style={{ fontSize: 11.5, margin: "-6px 0 6px 20px" }}>geen verbinding met Home Assistant, dus niet te zien of hij aan staat</div>}
               {p.sub && <div className="mute" style={{ fontSize: 11.5, margin: "-6px 0 6px 20px" }}>{p.sub}</div>}
@@ -130,7 +134,7 @@ export default function Verbruik({ d, sluip }) {
                   {p.kids.map((k) => (
                     <div key={k.id} className="row" style={{ padding: "4px 0", gap: 10, fontSize: 13, opacity: k.w > 0 ? 1 : 0.5 }}>
                       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span className={`qd q-${b.live ? k.how : "demo"}`} style={{ marginRight: 6, verticalAlign: "middle" }} />{k.name}</span>
-                      <span className="num" style={{ width: 64, textAlign: "right" }}>{k.w > 0 ? `${nf(k.w)} W` : "uit"}</span>
+                      <span className="num" style={{ width: 64, textAlign: "right" }}>{k.w > 0 ? `${k.how === "geschat" ? "±" : ""}${nf(k.w)} W` : "uit"}</span>
                       <span style={{ width: 70 }} />
                     </div>
                   ))}
@@ -144,7 +148,7 @@ export default function Verbruik({ d, sluip }) {
         <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", ...(d.live ? [] : ["demo"])].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
         <details className="va-uitleg">
           <summary>Hoe weet de app dit?</summary>
-          <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. Wat altijd aan staat en eerder aan de meetstekker hing, telt mee met zijn gemiddelde (±); een vriezer of pomp slaat aan en af, dus op dit moment kan het meer of minder zijn. De rest is Overig. "/jr" is wat het kost als het een jaar zo zou blijven.</p>
+          <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. Wat altijd aan staat en eerder aan de meetstekker hing, telt mee met zijn gemiddelde (±); een vriezer of pomp slaat aan en af, dus op dit moment kan het meer of minder zijn. De rest is Overig. "/jr" is wat het kost als het een jaar zo zou blijven; bij de meetstekker is dat het gemiddelde van de meting, vanaf 1 dag.</p>
         </details>
       </Uitklap>
 
