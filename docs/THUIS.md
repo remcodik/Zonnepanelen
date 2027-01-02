@@ -336,6 +336,10 @@ Notities ("Wat je hebt veranderd", `/api/thuis/notities`): dag, eventueel een ti
 grafiek waar de notitie bij hoort, in het vak van die dag, week of maand. Bij Altijd aan per nacht staat hij bij de eerste nacht erna. Opgeslagen in Redis (`thuis:notities`), alleen ingelogd te lezen; nooit
 in de code zetten. Een link `#inzicht/gas/` of `#inzicht/zuinig/` met `<base64url van {"notities":[{"date","tijd","tekst","bij"}]}>` zet ze klaar, opslaan doe je zelf.
 
+Nu in huis, "Altijd aan, geschat" (2 jan 2027, `src/thuis/altijdaan.js`, bronnen staan daar): opgezochte watts voor wat altijd aan staat en niet gemeten is, één uitklapbare regel met daarin elk apparaat.
+Samen nooit meer dan wat de meter na de bekende regels overlaat (dan gaan ze naar verhouding omlaag); wat daarna over is, is Overig. De regel Lampen telt wat brandt (vermogen × helderheid, `LAMP_W`) plus 0,35 W stand-by per bereikbare lamp die uit staat; een lamp zonder verbinding heet "onbekend", niet "uit".
+Zit iets in de meetstekker of is het als altijd-aan gemeten, dan heeft het een eigen regel en vervalt de schatting. "Tv, laptop, schermen en Pi" blijft na meten in de groep staan, met het gemeten gemiddelde.
+
 Wat je bespaart (2 jan 2027, `Bespaard.jsx` bij Inzicht > Stroom, rekenwerk in `src/thuis/bespaard.js`): per notitie wat het scheelt, plus het totaal tot nu toe en per jaar.
 Stroom = het laagste nachtuur voor en na (minstens 3 nachten aan elke kant) keer 24 uur, dus alleen wat altijd aan staat; gas = `voorNa`, pas na 14 hele dagen.
 De meter ziet alleen de som: wijzigingen van dezelfde dag, of met minder dan 3 nachten ertussen, staan als één regel. Is een uitgezet apparaat ooit met de meetstekker gemeten, dan gaat dat deel eraf en staan ze los.
