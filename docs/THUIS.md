@@ -469,5 +469,8 @@ Auto > Laden, onder het laadadvies (`screens/Bereik.jsx`): hoe ver je komt bij w
 - Begint als schatting (`src/thuis/bereik.js`): Enyaq 85, 77 kWh, snelweg 110 km/u volgens ev-database.org, 237 Wh/km bij -10 °C en 186 Wh/km bij 23 °C, daartussen een rechte lijn.
 - Eigen metingen (`api/_lib/bereik.js`, `/api/thuis/bereik`): alles tussen twee laadbeurten is één meting, met gereden km, verbruikte accu en de temperatuur van de uren waarin de km-stand opliep. Minstens 25 km en 8%, anders is het met hele procenten te onnauwkeurig. Na een gat van 6 uur in de metingen begint een nieuw stuk.
 - De lijn is een gewogen rechte lijn (verbruik tegen temperatuur) door de eigen ritten en vier steunpunten van de schatting, samen goed voor 600 km. Daarna wegen de eigen ritten zwaarder.
+- Accustand: de Škoda-koppeling van Home Assistant 2026.12 maakt daar geen uurstatistiek van. De app haalt hem daarom uit de geschiedenis (10 dagen) en bewaart hem per uur in Redis (`accuHistorie` in `_lib/uren.js`). De splitsing van huis en auto gebruikt dezelfde stand.
 - De km-stand per uur staat in de uurmetingen (`kmStand` in `uren:v1:*`). Temperatuur: Open-Meteo bij de woonplaats, bewaard per rit in Redis (`bereik:temp:v1`).
+- Alles in de kaart geldt voor de laadlimiet (80% bijvoorbeeld), ook de grafiek; het bereik bij 100% staat er klein onder.
+- De km-stand mag tijdens het laden nakomen: die telt dan nog bij de rit ervoor. Zonder bruikbare rit zegt de kaart hoeveel km er gemeten is en wat het langste stuk was (`stand`).
 - De accubalk bovenaan blijft het bereik gebruiken dat de auto zelf meldt.

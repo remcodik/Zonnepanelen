@@ -1,6 +1,6 @@
 // GET /api/thuis/bereik — wat de auto echt haalde per % accu, met de buitentemperatuur erbij, plus de
 // temperatuur nu en de komende twee dagen. De lijn en de schatting staan in src/thuis/bereik.js.
-// Geeft { mode, ritten: [{ start, end, km, pct, temp }], temp: { nu, uren: [[t, °C]] } | null }.
+// Geeft { mode, ritten: [{ start, end, km, pct, temp }], stand (wat er gemeten is, zie _lib/bereik.js), temp: { nu, uren: [[t, °C]] } | null }.
 import { getJson, setJson, sendError } from '../enphase.js';
 import { requireRead, loginRequired } from '../auth.js';
 import { haConfigured } from '../ha.js';
@@ -40,7 +40,7 @@ export default async function bereik(req, res) {
     const graad = (t) => { const c = w?.c[Math.floor((t - w.van) / HOUR)]; return Number.isFinite(c) ? c : null; };
     const temp = w && graad(now) != null ? { nu: graad(now), uren: Array.from({ length: 48 }, (_, i) => Math.floor(now / HOUR) * HOUR + i * HOUR).flatMap((t) => (graad(t) == null ? [] : [[t, graad(t)]])) } : null;
     if (!haConfigured() || !loginRequired()) return res.status(200).json({ mode: 'demo', ritten: [], temp });
-    const ritten = naarRitten(await haUren(MAANDEN, now), graad);
+    const { ritten, stand } = naarRitten(await haUren(MAANDEN, now), graad);
     // De temperatuur van een oude rit blijft bewaard, ook als de weerdienst zo ver niet meer teruggaat.
     const bekend = (await getJson(RITTEN)) || {};
     let nieuw = false;
@@ -49,7 +49,7 @@ export default async function bereik(req, res) {
       else if (bekend[r.start] !== r.temp) { bekend[r.start] = r.temp; nieuw = true; }
     }
     if (nieuw) await setJson(RITTEN, bekend);
-    return res.status(200).json({ mode: 'live', ritten: ritten.filter((r) => r.temp != null), temp });
+    return res.status(200).json({ mode: 'live', ritten: ritten.filter((r) => r.temp != null), stand, temp });
   } catch (err) {
     return sendError(res, err);
   }
