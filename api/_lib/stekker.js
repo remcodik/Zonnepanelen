@@ -8,7 +8,7 @@ export const MAX_NAAM = 30, MAX_METINGEN = 300;
 // altijd = staat dag en nacht aan; wisselt = altijd in het stopcontact, maar draait niet steeds; afEnToe = staat meestal uit, dus telt niet mee in de verdeling van een gewone dag.
 // Ventilatie (Perilex) en inductie passen niet op een gewone stekker en staan er daarom niet bij.
 export const LIJST = [
-  { naam: 'Vriezer garage', winter: true, altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true, wisselt: true },
+  { naam: 'Vriezer garage', winter: true, altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true, wisselt: true }, { naam: 'Cv-ketel', altijd: true, wisselt: true },
   { naam: 'Wasmachine' }, { naam: 'Vaatwasser' }, { naam: 'Tv, laptop, schermen en Pi' }, { naam: 'Tv-hoek' }, { naam: 'Laptop en 2 schermen' }, { naam: 'Koffiemachine' },
   { naam: 'Magnetron' }, { naam: 'Droger' }, { naam: 'Koelkast garage', winter: true, afEnToe: true },
 ];

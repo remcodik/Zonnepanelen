@@ -41,7 +41,7 @@ const DELEN = {
   laden: [["laden", "Laden", ["laden"]], ["week", "Werkweek en wekker", ["laden", "week"]], ["opbrengst", "Opbrengst", ["laden", "opbrengst"]]],
   huis: [["knoppen", "Knoppen", ["huis"]], ["apparaten", "Apparaten", ["huis", "apparaten"]], ["rond", "Rond het huis", ["huis", "rond"]], ["boodschappen", "Boodschappen", ["huis", "boodschappen"]], ["recepten", "Recepten", ["recepten"]]],
 };
-const APPARAAT = ["apparaten", "auto", "licht", "tv", "roomba", "vaat", "meten"]; // #huis/tv opent de regel van de tv
+const APPARAAT = ["apparaten", "auto", "licht", "tv", "roomba", "ketel", "vaat", "meten"]; // #huis/tv opent de regel van de tv
 function deelVan(scherm, sub) {
   if (scherm === "laden") return sub === "sessies" ? null : ["week", "opbrengst"].includes(sub) ? sub : "laden";
   if (scherm === "recepten") return receptNaam(sub) === "Recepten" ? "recepten" : null;
