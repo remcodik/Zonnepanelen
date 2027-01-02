@@ -120,3 +120,16 @@ export function receptTokenValid(t) {
   const want = receptToken();
   return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
 }
+
+// Eigen sleutel voor de iPhone-automatisering die de boodschappenlijst gelijkzet met Herinneringen.
+// Kan alleen die ene lijst lezen en wijzigen.
+export function lijstToken() {
+  if (!loginRequired()) return null;
+  return crypto.createHmac('sha256', secret()).update('boodschappen').digest('base64url').slice(0, 24);
+}
+export function lijstTokenValid(t) {
+  const want = lijstToken();
+  return Boolean(want && typeof t === 'string' && t.length === want.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(want)));
+}
+// Onleesbare vingerafdruk van een tekst: genoeg om hem later te herkennen, zonder hem te bewaren.
+export const afdruk = (tekst) => crypto.createHmac('sha256', secret()).update(`lijst:${tekst}`).digest('base64url').slice(0, 16);

@@ -560,6 +560,9 @@
 .rc-tekst summary::after{content:"▾";margin-left:8px}
 .rc-tekst[open] summary::after{content:"▴"}
 .rc-tekst .note{margin:0 0 8px}
+.bs-iphone[open]{display:flex;flex-direction:column;gap:14px}
+.bs-iphone .pill{align-self:flex-start}
+.bs-iphone::details-content{display:contents}
 .rc-fout{font-size:16px;line-height:23px;color:var(--bad);font-weight:600}
 .rc .rc-bron{align-self:flex-start;text-decoration:none}
 .rc label:not(.rc-kop){display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mute)}

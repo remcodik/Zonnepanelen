@@ -2,9 +2,41 @@
 import { useEffect, useRef, useState } from "react";
 import { useBoodschappen } from "../boodschappen.js";
 import { Icon, P } from "../icons.jsx";
+import { Steps } from "./Wekker.jsx";
 
 const EERDER = 8; // zoveel eerder gekochte dingen staan er klaar; typen zoekt in alle
 const TERUG = 8000; // zo lang kun je iets terugzetten; daarna verdwijnt de balk
+
+// Voor Apple Intelligence in Opdrachten. Twee rondes: de tweede meldt terug wat de eerste deed.
+const promptLijst = (url) => `Maak een automatisering die elke keer als ik de app Herinneringen open of sluit direct wordt uitgevoerd, zonder te vragen en zonder melding.
+Herhaal alles hieronder 2 keer:
+1. Zoek alle herinneringen in de lijst Boodschappenlijst die niet voltooid zijn. Voeg de titels samen tot één tekst, elke titel op een nieuwe regel.
+2. Zoek alle herinneringen in de lijst Boodschappenlijst die voltooid zijn en in de laatste 7 dagen zijn voltooid. Voeg ook die titels samen tot één tekst, elke titel op een nieuwe regel.
+3. Haal de inhoud op van deze URL met methode POST en een JSON-verzoek met twee tekstvelden: "open" met de tekst van stap 1 en "klaar" met de tekst van stap 2:
+${url}
+4. Haal uit het antwoord de waarde van "erbij". Dat is een lijst. Voeg voor elk onderdeel een herinnering met die titel toe aan de lijst Boodschappenlijst.
+5. Haal uit het antwoord de waarde van "af". Dat is een lijst. Zoek voor elk onderdeel de niet voltooide herinnering met precies die titel in de lijst Boodschappenlijst en markeer die als voltooid.
+Doe stap 3 ook als er geen herinneringen zijn. Laat het tekstveld dan leeg.`;
+const STAPPEN = [
+  ["Kopieer de prompt", "Gebruik de knop hieronder."],
+  ["Maak de automatisering", "Open Opdrachten, kies Automatisering, tik op + en plak de prompt."],
+  ["Probeer hem", "Zet hier iets op de lijst en open Herinneringen. Vraagt je iPhone om toestemming, kies dan Sta altijd toe."],
+];
+const wanneer = (at) => new Date(at).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+function MetIphone({ iphone, say }) {
+  if (!iphone) return null;
+  const l = iphone.laatst;
+  const kopieer = () => navigator.clipboard?.writeText(promptLijst(iphone.url)).then(() => say("Prompt gekopieerd"), () => say("Kopiëren lukt niet"));
+  return (
+    <details className="rc-tekst bs-iphone"><summary>Gelijk met Herinneringen</summary>
+      <p className={l && !l.ok ? "rc-fout" : "note"}>{l ? `Laatst van je iPhone, ${wanneer(l.at)}: ${l.melding}` : "Nog niet ingesteld. Met een automatisering lopen de lijsten gelijk zodra je Herinneringen opent of sluit, zonder de Home Assistant-app."}</p>
+      <Steps steps={STAPPEN} />
+      <button className="pill" onClick={kopieer}>Kopieer de prompt</button>
+      <p className="note">In de prompt staat je eigen sleutel. Daarmee kan iemand deze lijst lezen en wijzigen, verder niets. Deel hem met niemand.</p>
+    </details>
+  );
+}
 
 function Rij({ x, af, b, haalWeg }) {
   const [t, setT] = useState(null); // tekst tijdens het wijzigen
@@ -80,7 +112,8 @@ export default function Boodschappen({ d, go }) {
         {b.klaar.length > 0 && <section aria-label="Afgevinkt"><h4>Afgevinkt</h4><ul>{b.klaar.map((x) => <Rij key={x.uid} x={x} af b={b} haalWeg={haalWeg} />)}</ul></section>}
       </div>
       {!z && vaak}
-      <details className="rc-tekst"><summary>Hoe werkt dit?</summary><p className="note">Dit is dezelfde lijst als Boodschappenlijst op je iPhone. Wat je hier wijzigt, staat daar zodra de Home Assistant-app op je iPhone bijwerkt. Dat gaat niet altijd meteen; die app openen helpt. Tik op een regel om hem af te vinken, op het potlood om hem te wijzigen, op × om hem te verwijderen. Bij Eerder gekocht staat wat je al eens afvinkte, het vaakst bovenaan.</p></details>
+      <MetIphone iphone={b.iphone} say={d.say} />
+      <details className="rc-tekst"><summary>Hoe werkt dit?</summary><p className="note">Dit is dezelfde lijst als Boodschappenlijst op je iPhone. Wat je hier wijzigt, staat daar zodra je Herinneringen opent, als je dat bij Gelijk met Herinneringen hebt ingesteld. Anders pas als je de Home Assistant-app opent. Tik op een regel om hem af te vinken, op het potlood om hem te wijzigen, op × om hem te verwijderen. Bij Eerder gekocht staat wat je al eens afvinkte, het vaakst bovenaan.</p></details>
     </div>
   );
 }
