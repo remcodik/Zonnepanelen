@@ -8,10 +8,17 @@
 .dark .g-gas{--a:#12C2AE;--b:#8CFBDD;--e:#0B7F78}
 .dark .g-zon{--gl-rust:.78;--a:#FF9A2E;--b:#FFE789;--e:#C9661A}
 .dark .g-auto{--a:#FF4F7B;--b:#FFAE86;--e:#B92C58}
+/* Ander jaar of ander contract: een fletsere tint van dezelfde kleur, nooit de kleur van een andere soort. */
+:root.hz,.g-stroom,.g-gas,.g-zon,.g-auto{--gl-oud:color-mix(in srgb,var(--b) 48%,#fff)}
+:root.hz.dark,.dark .g-stroom,.dark .g-gas,.dark .g-zon,.dark .g-auto{--gl-oud:color-mix(in srgb,var(--a) 46%,#10162F)}
+:root.hz.dark .g-zon{--gl-oud:#A88338}
+/* Beursprijs: goedkoop, gemiddeld en duur als tinten van stroom */
+:root.hz{--p1:#62B6F2;--p2:#B3B8E4;--p3:#36349E}
+:root.hz.dark{--p1:#8FE9FF;--p2:#454C8C;--p3:#7C7BFF}
 :root.hz{--deel1:#35B8D6;--deel2:#1D86B8;--deel3:#8E5BD0;--deel-onbekend:#B4B6CC;--deel-soms:#B98BEA;--deel-rest:#5250E0}
 :root.hz.dark{--deel1:#8FE9FF;--deel2:#3FA9DE;--deel3:#E3B5FF;--deel-onbekend:#4A5590;--deel-soms:#B98BFF;--deel-rest:#7C7BFF}
-:root.hz{--gl-kaart:#FFFFFF;--gl-zweem:9%;--gl-gloed:0%;--gl-leeg:#E9E6DC;--gl-oud:#B9BCCF;--gl-rust:.72;--gl-dof:.38}
-:root.hz.dark{--gl-kaart:#10162F;--gl-zweem:20%;--gl-gloed:60%;--gl-leeg:#1E2750;--gl-oud:#4B578F;--gl-rust:.62;--gl-dof:.34}
+:root.hz{--gl-kaart:#FFFFFF;--gl-zweem:9%;--gl-gloed:0%;--gl-leeg:#E9E6DC;--gl-rust:.72;--gl-dof:.38}
+:root.hz.dark{--gl-kaart:#10162F;--gl-zweem:20%;--gl-gloed:60%;--gl-leeg:#1E2750;--gl-rust:.62;--gl-dof:.34}
 
 /* Blok per onderwerp, met een zweem van de eigen kleur */
 .hz-main.gl{padding-left:14px;padding-right:14px}

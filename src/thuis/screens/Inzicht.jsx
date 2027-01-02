@@ -114,7 +114,7 @@ function PriceBars({ pr, height = 130 }) {
       <div className="pb" style={{ height }}>
         <div className="pb-vak" style={{ top: 0, bottom: `${pct(-laag)}%` }}><Maatlijn max={hoog} fmt={(v) => `${Math.round(v * 100)} cent`} /></div>
         {pr.hours.map((x, i) => {
-          const k = x.price <= pr.lo + third ? "var(--good)" : x.price >= pr.hi - third ? "var(--sunf)" : "var(--bar)";
+          const k = x.price <= pr.lo + third ? "var(--p1)" : x.price >= pr.hi - third ? "var(--p3)" : "var(--p2)";
           return (
             <button key={x.t} aria-label={`${x.tomorrow ? "Morgen" : "Vandaag"} ${hh(x.hour)} uur, ${euro(x.price, 3)}`} aria-pressed={x === h} onClick={() => setSel(x.t)}
               style={{ marginLeft: x.tomorrow && !pr.hours[i - 1]?.tomorrow ? 8 : 0 }}>
@@ -166,9 +166,9 @@ function Prijzen({ d }) {
           <>
             <PriceBars pr={pr} />
             <div className="legend">
-              <span><i style={{ background: "var(--good)" }} />goedkoop</span>
-              <span><i style={{ background: "var(--bar)" }} />gemiddeld</span>
-              <span><i style={{ background: "var(--sunf)" }} />duur</span>
+              <span><i style={{ background: "var(--p1)" }} />goedkoop</span>
+              <span><i style={{ background: "var(--p2)" }} />gemiddeld</span>
+              <span><i style={{ background: "var(--p3)" }} />duur</span>
             </div>
             <div>
               <div className="ob-som"><span>Goedkoopst</span><b className="num">{uur(pr.min)}</b></div>

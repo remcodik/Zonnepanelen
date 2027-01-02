@@ -189,7 +189,7 @@ export function WaarInHuis({ v, d, demo, tariffs }) {
           <div key={x.naam}>
             <i style={{ background: x.kleur }} />
             <span>{x.naam}<small>{x.soort === "onbekend" ? "nog te meten met de stekker" : x.soort === "rest" ? "koken, wassen, licht" : x.vast ? "gemeten" : `voorlopig, ${nf(x.dagen, 1)} dagen gemeten`}</small></span>
-            <b className="num">{x.pct}%<small>{k1(x.kwh)} kWh{stroom != null && ` · ${euro(x.kwh * 365 * stroom, 0)}/jr`}</small></b>
+            <b className="num">{x.pct}%<small>{x.soort === "altijd" ? "±" : ""}{k1(x.kwh)} kWh{stroom != null && ` · ${euro(x.kwh * 365 * stroom, 0)}/jr`}</small></b>
           </div>
         ))}
       </div>

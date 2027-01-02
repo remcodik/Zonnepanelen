@@ -1,9 +1,9 @@
 // /api/thuis/stekker — welk apparaat zit in de meetstekker, en wat gebruikte het. Alleen ingelogd.
 //   GET                                       { mode, metingen, gekoppeld, kwh, fout? } gekoppeld = stekker zit in Home Assistant
-//   POST { naam, start, begin? }              nieuw apparaat in de stekker. Wat er nog in zat, stopt op die tijd met dezelfde stand
+//   POST { naam, start, begin?, altijd? }     nieuw apparaat in de stekker. Wat er nog in zat, stopt op die tijd met dezelfde stand
 //   POST { id, stand }                        stand van nu, met de hand afgelezen
 //   POST { id, stop: true, stand? }           stekker is eruit
-//   POST { id, wijzig: { naam, start, begin, eind, stand } }
+//   POST { id, wijzig: { naam, start, begin, eind, stand, altijd? } }   altijd = staat altijd aan, alleen bij een eigen naam
 //   DELETE ?id=
 // Zonder stand leest de server hem uit Home Assistant, ook van een eerder moment. Kan dat niet, dan vraagt hij erom.
 // Opslag: Redis-hash per meting; de laatst gelezen stand apart, zodat verversen nooit een wijziging overschrijft.
@@ -96,7 +96,7 @@ export default async function stekker(req, res) {
       const m = metingen.find((x) => x.id === body.id);
       if (!m) throw new HttpError(404, 'Deze meting bestaat niet meer');
       if (body.wijzig) {
-        const w = body.wijzig, begin = { id: m.id, naam: w.naam, start: w.start, begin: w.begin };
+        const w = body.wijzig, begin = { id: m.id, naam: w.naam, start: w.start, begin: w.begin, altijd: w.altijd ?? m.altijd };
         // Klaar: de stand hoort bij het einde. Loopt nog: de laatst ingevulde stand blijft staan, als die na het begin is.
         if (m.eind != null) nieuw.push(goed({ ...begin, eind: w.eind, stand: w.stand, op: w.eind }, now));
         else nieuw.push(goed({ ...begin, eind: null, ...(m.op > Number(w.start) ? { stand: m.stand, op: m.op } : {}) }, now));
@@ -113,7 +113,7 @@ export default async function stekker(req, res) {
         if (start <= oud.start) throw new HttpError(409, `${oud.naam} zat er toen nog niet in. Kies een latere tijd`);
         nieuw.push(goed({ ...oud, eind: start, stand: begin, op: start }, now));
       }
-      nieuw.push(goed({ id: crypto.randomUUID(), naam: body.naam, start, begin }, now));
+      nieuw.push(goed({ id: crypto.randomUUID(), naam: body.naam, start, begin, altijd: body.altijd }, now));
     }
     const samen = [...metingen.filter((x) => !nieuw.some((n) => n.id === x.id)), ...nieuw];
     for (const n of nieuw) {

@@ -5,10 +5,10 @@ export const WEEK = 7; // zo lang meten geeft een eerlijk beeld (advies)
 export const MAX_NAAM = 30, MAX_METINGEN = 300;
 
 // Wat Remco langs wil gaan. winter = staat in de koude garage, gebruikt in de zomer meer.
-// altijd = staat dag en nacht aan; afEnToe = staat meestal uit, dus telt niet mee in de verdeling van een gewone dag.
+// altijd = staat dag en nacht aan; wisselt = altijd in het stopcontact, maar draait niet steeds; afEnToe = staat meestal uit, dus telt niet mee in de verdeling van een gewone dag.
 // Ventilatie (Perilex) en inductie passen niet op een gewone stekker en staan er daarom niet bij.
 export const LIJST = [
-  { naam: 'Vriezer garage', winter: true, altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true },
+  { naam: 'Vriezer garage', winter: true, altijd: true }, { naam: 'Koelkast en vriezer keuken', altijd: true }, { naam: 'Quooker', altijd: true }, { naam: 'Pompen vloerverwarming', altijd: true, wisselt: true },
   { naam: 'Wasmachine' }, { naam: 'Vaatwasser' }, { naam: 'Tv-hoek' }, { naam: 'Laptop en 2 schermen' }, { naam: 'Koffiemachine' },
   { naam: 'Magnetron' }, { naam: 'Droger' }, { naam: 'Koelkast garage', winter: true, afEnToe: true },
 ];
@@ -16,7 +16,9 @@ export const sleutel = (naam) => String(naam ?? '').trim().toLowerCase();
 export const inWinter = (naam) => LIJST.some((x) => x.winter && sleutel(x.naam) === sleutel(naam));
 
 const kent = (k) => (naam) => LIJST.some((x) => x[k] && sleutel(x.naam) === sleutel(naam));
-export const staatAltijdAan = kent('altijd'), afEnToe = kent('afEnToe');
+export const staatAltijdAan = kent('altijd'), afEnToe = kent('afEnToe'), wisselt = kent('wisselt');
+// Een eigen naam kent de lijst niet: dan zegt Remco zelf of het altijd aan staat (altijd bij de meting).
+export const inLijst = (naam) => LIJST.some((x) => sleutel(x.naam) === sleutel(naam));
 
 // Meetwaarde uit Home Assistant naar kWh of W; null als hij er niet is.
 export function waarde(s) {
@@ -34,11 +36,11 @@ export function getal(x) {
   return Number.isFinite(v) ? v : null;
 }
 
-// meting: { id, naam, start, begin, eind, stand, op }; begin/stand = kWh-teller, op = wanneer stand is afgelezen, eind = null zolang hij loopt.
+// meting: { id, naam, start, begin, eind, stand, op, altijd? }; begin/stand = kWh-teller, op = wanneer stand is afgelezen, eind = null zolang hij loopt.
 export function leesMeting(x, now = Date.now()) {
   const nee = (fout) => ({ ok: false, fout });
   const naam = String(x?.naam ?? '').replace(/\s+/g, ' ').trim(), num = (v) => (v == null || v === '' ? null : Number(v));
-  const start = Math.round(Number(x?.start)), eind = num(x?.eind), begin = num(x?.begin), stand = num(x?.stand), op = num(x?.op);
+  const start = Math.round(Number(x?.start)), eind = num(x?.eind), begin = num(x?.begin), stand = num(x?.stand), op = num(x?.op), altijd = typeof x?.altijd === 'boolean' && !inLijst(naam) ? { altijd: x.altijd } : {};
   if (!naam) return nee('Kies een apparaat');
   if (naam.length > MAX_NAAM) return nee(`Houd de naam onder ${MAX_NAAM} tekens`);
   if (!Number.isFinite(start) || start < now - 400 * DAG) return nee('De begintijd klopt niet');
@@ -49,7 +51,7 @@ export function leesMeting(x, now = Date.now()) {
   if (stand != null && !(stand < 1e6)) return nee('De stand klopt niet');
   if (stand != null && stand < begin) return nee('De stand is lager dan bij het begin');
   if (op != null && !(op > start && op <= now + 60000)) return nee('De stand is van voor het begin');
-  return { ok: true, v: { naam, start, begin, eind, stand, op } };
+  return { ok: true, v: { naam, start, begin, eind, stand, op, ...altijd } };
 }
 
 export const loopt = (metingen) => (metingen || []).find((m) => m.eind == null) || null;
@@ -68,10 +70,11 @@ export function uitkomst(m, nu = null, now = Date.now()) {
 export function perApparaat(metingen, nu = null, now = Date.now()) {
   const by = new Map();
   for (const m of [...metingen].sort((a, b) => a.start - b.start)) {
-    const k = sleutel(m.naam), a = by.get(k) || { naam: m.naam, kwh: 0, dagen: 0, loopt: false, metingen: [] };
+    const k = sleutel(m.naam), a = by.get(k) || { naam: m.naam, kwh: 0, dagen: 0, loopt: false, altijd: staatAltijdAan(m.naam), metingen: [] };
     const u = uitkomst(m, nu, now);
     if (u && !u.lager) { a.kwh += u.kwh; a.dagen += u.dagen; }
     a.loopt ||= m.eind == null;
+    if (typeof m.altijd === 'boolean' && !inLijst(m.naam)) a.altijd = m.altijd; // de nieuwste meting telt
     a.metingen.push(m);
     by.set(k, a);
   }
