@@ -45,8 +45,8 @@ function Zon({ d }) {
         <Bars bars={series.bars} maat={(v) => `${kwh(v, 0)} kWh`} fmt={(v) => (v == null ? "–" : `${kwh(v, period === "dag" ? 1 : 0)} kWh`)} />
         {series.bars.some((b) => b.prev != null) && (
           <div className="legend">
-            <span><i style={{ background: "var(--bar)" }} />vorig jaar</span>
-            <span><i style={{ background: "var(--sunf)" }} />nu</span>
+            <span><i className="gf-vorig" />vorig jaar</span>
+            <span><i className="gf-k" />nu</span>
           </div>
         )}
         {s.outages.length > 0 && (
@@ -114,11 +114,11 @@ function PriceBars({ pr, height = 130 }) {
       <div className="pb" style={{ height }}>
         <div className="pb-vak" style={{ top: 0, bottom: `${pct(-laag)}%` }}><Maatlijn max={hoog} fmt={(v) => `${Math.round(v * 100)} cent`} /></div>
         {pr.hours.map((x, i) => {
-          const col = x.price <= pr.lo + third ? "var(--good)" : x.price >= pr.hi - third ? "var(--sunf)" : "var(--bar)";
+          const k = x.price <= pr.lo + third ? "var(--good)" : x.price >= pr.hi - third ? "var(--sunf)" : "var(--bar)";
           return (
             <button key={x.t} aria-label={`${x.tomorrow ? "Morgen" : "Vandaag"} ${hh(x.hour)} uur, ${euro(x.price, 3)}`} aria-pressed={x === h} onClick={() => setSel(x.t)}
               style={{ marginLeft: x.tomorrow && !pr.hours[i - 1]?.tomorrow ? 8 : 0 }}>
-              <i style={{ height: `${Math.max(1, Math.abs(pct(x.price)))}%`, bottom: `${pct(Math.min(0, x.price) - laag)}%`, background: col, opacity: pr.idx >= 0 && i < pr.idx && x !== h ? 0.45 : 1 }} />
+              <i style={{ height: `${Math.max(1, Math.abs(pct(x.price)))}%`, bottom: `${pct(Math.min(0, x.price) - laag)}%`, "--k": k, opacity: pr.idx >= 0 && i < pr.idx && x !== h ? 0.45 : 1 }} />
             </button>
           );
         })}

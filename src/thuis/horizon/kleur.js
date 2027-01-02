@@ -9,14 +9,14 @@ export const FONT = '"Familjen Grotesk",Geist,system-ui,sans-serif';
 
 // Alles op Dag dat met licht of donker meegaat. In licht zijn de tinten op de grond dieper, anders vallen ze weg.
 export const PALET = {
-  donker: { zon: ZON, huis: HUIS, auto: AUTO, net: NET, ink: [255, 255, 255], zacht: [226, 232, 250], nacht: [[10, 13, 32], [6, 8, 22]], dag: [[31, 45, 58], [15, 24, 34]] },
+  donker: { zon: ZON, huis: HUIS, auto: AUTO, net: NET, ink: [255, 255, 255], zacht: [226, 232, 250], nacht: [[10, 13, 32], [6, 8, 22]], dag: [[15, 22, 48], [8, 12, 30]] },
   licht: { zon: "#c77700", huis: "#2f86a3", auto: "#c23a5c", net: "#55619c", ink: [15, 20, 48], zacht: [62, 69, 100], nacht: [[232, 230, 232], [239, 237, 232]], dag: [[238, 234, 222], [243, 241, 234]] },
 };
 
 // Lucht: [zonshoogte in graden, boven, midden, onder]. De zon loopt in beide gelijk op; in licht blijft de avond licht, in donker de middag donker.
 const LUCHT = {
   licht: [[-18, "#bcc6e4", "#d0d6ec", "#e6e3ef"], [-8, "#bac5e6", "#d5d3ea", "#f0dbe0"], [-1, "#b4c4e4", "#dccfe2", "#fbcdae"], [4, "#a9c6de", "#cfdbe2", "#ffdcae"], [15, "#a3c4d8", "#c6dae2", "#eee6d2"], [62, "#7fbbe0", "#b3daec", "#e6f3f2"]],
-  donker: [[-18, "#070a1c", "#0d1230", "#1b2350"], [-8, "#101840", "#26305f", "#5b4f80"], [-1, "#1e2a58", "#464a7c", "#b4684f"], [4, "#1d3560", "#3b5680", "#a47a58"], [15, "#1b3f6b", "#2c5a83", "#5f7f92"], [62, "#1a4a7c", "#2a6694", "#4d89a8"]],
+  donker: [[-18, "#070a1c", "#0d1230", "#1b2350"], [-8, "#101840", "#26305f", "#5b4f80"], [-1, "#1e2a58", "#464a7c", "#b4684f"], [4, "#111d45", "#24376a", "#8a6658"], [15, "#10234e", "#1d3f70", "#4b6c8c"], [62, "#103161", "#1d4f80", "#3c7a9e"]],
 };
 export function lucht(alt, bewolkt, donker) {
   const L = LUCHT[donker ? "donker" : "licht"];

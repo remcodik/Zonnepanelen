@@ -77,7 +77,7 @@ export default function Notities({ nt, toon, soort }) {
       {voorstel ? <Voorstel lijst={voorstel} bewaar={bewaar} sluit={sluitVoorstel} uitleg="Aanpassen kan daarna." rij={(n) => <Notitie n={n} metBij />} /> : lijst && <>
         {lijst.map((n) => (open === n.id ? <Formulier key={n.id} soort={soort} begin={n} bewaar={bewaar} weg={weg} sluit={sluit} /> : (
           <div className="nt-rij" key={n.id}>
-            <button className="nt-toon" onClick={() => { toon(n); document.querySelector(".va-staven")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><Notitie n={n} metBij /></button>
+            <button className="nt-toon" onClick={() => { toon(n); document.querySelector(".gf-staven")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><Notitie n={n} metBij /></button>
             <button className="nt-wijzig" aria-label={`Wijzig ${n.tekst}`} onClick={() => setOpen(n.id)}>Wijzig</button>
           </div>
         )))}

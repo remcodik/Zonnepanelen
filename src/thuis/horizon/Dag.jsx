@@ -86,7 +86,7 @@ export default function Dag({ d, ctx: plan, now, go, knoppen, melding, morgen })
       const y = (el) => { const b = el.getBoundingClientRect(); return b.top - r.top + b.height / 2; };
       const gap = q.querySelector(".hz-lint").getBoundingClientRect();
       const l = [...q.querySelectorAll(".hz-punt:not(.r)")].map(y), rr = [...q.querySelectorAll(".hz-punt.r")].map(y);
-      maat.current = { W: r.width, H: r.height, pad: r.width > 700 ? 28 : 12, huis: r.width > 700 ? 26 : 18, mid: { y: m.top - r.top, h: m.height }, flow: { x0: gap.left - r.left + 5, x1: gap.right - r.left - 5, l, r: rr, max: clamp((rr[1] - rr[0]) * 0.9, 24, 56) } };
+      maat.current = { W: r.width, H: r.height, pad: r.width > 700 ? 28 : 12, huis: r.width > 700 ? 36 : 25, mid: { y: m.top - r.top, h: m.height }, flow: { x0: gap.left - r.left + 5, x1: gap.right - r.left - 5, l, r: rr, max: clamp((rr[1] - rr[0]) * 0.9, 24, 56) } };
       teken(0);
     };
     const ro = new ResizeObserver(meet);

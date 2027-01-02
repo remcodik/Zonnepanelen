@@ -4,11 +4,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { nf, addDays } from "../format.js";
 import { mooi } from "../viz.jsx";
-import { FONT, ZON, scherp } from "./kleur.js";
+import { FONT, scherp } from "./kleur.js";
 
 const MND = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const LANG = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
-const OUD = "#6f7cc0";
+// Capsule met kleurverloop; de gekozen staaf gloeit in donker.
+function capsule(g, x, y, w, h, [boven, onder], gloed) {
+  if (h <= 0) return;
+  const v = g.createLinearGradient(0, y, 0, y + h);
+  v.addColorStop(0, boven); v.addColorStop(1, onder);
+  g.save(); g.fillStyle = v;
+  if (gloed) { g.shadowColor = onder; g.shadowBlur = 16; }
+  g.beginPath(); g.roundRect(x, y, w, h, Math.min(w, h) / 2); g.fill(); g.restore();
+}
 const dagen = (y) => { const out = []; for (let x = `${y}-01-01`; x.startsWith(y); x = addDays(x, 1)) if (!x.endsWith("02-29")) out.push(x); return out; };
 const DAG = dagen("2001"); // de 365 dagen van een gewoon jaar
 
@@ -30,14 +38,13 @@ function staven(g, W, H, M, sel, k) {
   for (let v = stap; v <= mx; v += stap) { g.globalAlpha = 0.28; g.beginPath(); g.moveTo(0, Math.round(Y(v)) + 0.5); g.lineTo(W, Math.round(Y(v)) + 0.5); g.stroke(); g.globalAlpha = 1; g.fillStyle = k.zacht; if (Y(v) > 12) g.fillText(`${nf(v)}${v + stap > mx ? " kWh" : ""}`, 0, Y(v) - 4); }
   g.textAlign = "center";
   M.forEach((m, i) => {
-    const x = i * w, bw = (w - 6) / 2;
+    const x = i * w, bw = Math.min(11, (w - 5) / 2), mid = x + w / 2;
     if (i === sel) { g.fillStyle = k.vlak; g.beginPath(); g.roundRect(x, 2, w, H - 2, 8); g.fill(); }
-    if (m.oud != null) { g.fillStyle = OUD; g.fillRect(x + 3, Y(m.oud), bw - 0.5, b - Y(m.oud)); }
-    if (m.nu != null) { g.fillStyle = ZON; g.fillRect(x + 3 + bw + 0.5, Y(m.nu), bw - 0.5, b - Y(m.nu)); }
+    if (m.oud != null) capsule(g, mid - bw - 1, Y(m.oud), bw, b - Y(m.oud), k.oud);
+    if (m.nu != null) capsule(g, mid + 1, Y(m.nu), bw, b - Y(m.nu), k.zon, k.gloed && i === sel);
     g.fillStyle = i === sel ? k.ink : k.zacht; g.fillText(MND[i], x + w / 2, b + 17);
     if (m.oud > 0 && m.nu != null) { const p = Math.round(((m.nu - m.oud) / m.oud) * 100); g.fillStyle = p < 0 ? k.min : k.plus; g.fillText(`${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}${w > 40 ? "%" : ""}`, x + w / 2, b + 34); }
   });
-  g.fillStyle = k.zacht; g.globalAlpha = 0.5; g.fillRect(0, b, W, 1); g.globalAlpha = 1;
 }
 
 // Opgeteld verschil per dag vanaf de eerste maand die in beide jaren gemeten is, zodat de lijn
@@ -72,8 +79,9 @@ function verloop(g, W, H, V, sel, gat, k) {
   if (n0 >= 0) [[0, Y(0), k.plus], [Y(0), H, k.min]].forEach(([y0, y1, c]) => {
     g.save(); g.beginPath(); g.rect(0, y0, W, y1 - y0); g.clip();
     g.beginPath(); for (let n = n0; n <= n1; n++) g.lineTo(X(n), Y(V[n]));
-    g.strokeStyle = c; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
-    g.lineTo(X(n1), Y(0)); g.lineTo(X(n0), Y(0)); g.closePath(); g.globalAlpha = 0.16; g.fillStyle = c; g.fill();
+    g.strokeStyle = c; g.lineWidth = 3; g.lineJoin = "round"; if (k.gloed) { g.shadowColor = c; g.shadowBlur = 14; } g.stroke(); g.shadowBlur = 0;
+    const v = g.createLinearGradient(0, Y(y0 ? laag : hoog), 0, Y(0)); v.addColorStop(0, c); v.addColorStop(1, `${c}00`);
+    g.lineTo(X(n1), Y(0)); g.lineTo(X(n0), Y(0)); g.closePath(); g.globalAlpha = 0.3; g.fillStyle = v; g.fill();
     g.restore();
   });
   if (gat) {
@@ -86,17 +94,16 @@ function verloop(g, W, H, V, sel, gat, k) {
 }
 
 function dagstaven(g, W, H, D, sel, mx, k) {
-  const w = W / D.length, b = H - 20, Y = (v) => b - (v / mx) * (b - 6), bw = Math.min(12, (w - 3) / 2), y = Math.round(Y(mooi(mx))) + 0.5;
+  const w = W / D.length, b = H - 20, Y = (v) => b - (v / mx) * (b - 6), bw = Math.min(8, (w - 3) / 2), y = Math.round(Y(mooi(mx))) + 0.5;
   g.font = `500 12px ${FONT}`; g.lineWidth = 1;
   D.forEach(([oud, nu], i) => {
     const x = i * w, mid = x + w / 2;
     if (i === sel) { g.fillStyle = k.vlak; g.beginPath(); g.roundRect(x, 2, w, H - 2, 5); g.fill(); }
-    if (oud > 0) { g.fillStyle = OUD; g.fillRect(mid - bw - 0.5, Y(oud), bw, b - Y(oud)); }
-    if (nu > 0) { g.fillStyle = ZON; g.fillRect(mid + 0.5, Y(nu), bw, b - Y(nu)); }
+    if (oud > 0) capsule(g, mid - bw - 0.5, Y(oud), bw, b - Y(oud), k.oud);
+    if (nu > 0) capsule(g, mid + 0.5, Y(nu), bw, b - Y(nu), k.zon, k.gloed && i === sel);
     if (i === sel || ((i + 1) % 5 === 0 && Math.abs(i - sel) > 1) || (i === 0 && sel > 1)) { g.textAlign = "center"; g.fillStyle = i === sel ? k.ink : k.zacht; g.fillText(i + 1, mid, b + 15); }
   });
   g.strokeStyle = k.zacht; g.globalAlpha = 0.4; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
-  g.fillStyle = k.zacht; g.globalAlpha = 0.5; g.fillRect(0, b, W, 1); g.globalAlpha = 1;
 }
 
 // Tekenvlak dat zijn eigen breedte meet; tik, veeg of pijltjestoets geeft de plek door.
@@ -155,7 +162,7 @@ export default function Vergelijk({ s, dark }) {
     const kwijt = Math.round((V[a - 1] ?? 0) - V[b]);
     return { a, b, tekst: `${kortDag(o.from)} t/m ${kortDag(o.to)} geen opbrengst${kwijt > 0 ? `: −${nf(kwijt)} kWh` : ""}` };
   }, [s, V]);
-  const k = useMemo(() => (dark ? { ink: "#fff", zacht: "#cfd6ee", vlak: "rgba(255,255,255,.12)", min: "#ff9f8c", plus: "#7be3b4", grond: "#080c1e" } : { ink: "#0f1430", zacht: "#4b5270", vlak: "rgba(15,20,48,.09)", min: "#b3341c", plus: "#0f7147", grond: "#fff" }), [dark]);
+  const k = useMemo(() => (dark ? { ink: "#fff", zacht: "#cfd6ee", vlak: "rgba(255,255,255,.07)", min: "#ff9f8c", plus: "#7be3b4", grond: "#10162f", zon: ["#ffe789", "#ff9a2e"], oud: ["#5f6db0", "#3b467c"], gloed: true } : { ink: "#0f1430", zacht: "#4b5270", vlak: "rgba(15,20,48,.06)", min: "#b3341c", plus: "#0f7147", grond: "#ffffff", zon: ["#ffc543", "#e4760c"], oud: ["#c3c6d8", "#a4a8c2"] }), [dark]);
   const tMaand = useCallback((g, W, H) => staven(g, W, H, M, mnd, k), [M, mnd, k]);
   const tLijn = useCallback((g, W, H) => verloop(g, W, H, V, n, gat, k), [V, n, gat, k]);
   const tDag = useCallback((g, W, H) => dagstaven(g, W, H, D, dn, top, k), [D, dn, top, k]);
@@ -173,8 +180,8 @@ export default function Vergelijk({ s, dark }) {
   const cijfers = (
     <div className="hz-uitleg" aria-live="polite">
       <b>{perMaand ? `${LANG[mnd]}${M[mnd].lopend ? `, eerste ${Number(s.today.slice(8))} dagen` : ""}` : `${dn + 1} ${LANG[dm]}`}</b>
-      <span><i style={{ background: OUD }} />{vs}: {w(oud)}</span>
-      <span><i style={{ background: ZON }} />{s.year}: {w(nieuw)}</span>
+      <span><i style={{ background: k.oud[0] }} />{vs}: {w(oud)}</span>
+      <span><i style={{ background: k.zon[1] }} />{s.year}: {w(nieuw)}</span>
       {verschil && <em>{verschil}</em>}
       {!perMaand && stand != null && <span className="hz-stand">Opgeteld tot en met die dag: {stand === 0 ? "gelijk" : `${nf(Math.abs(stand))} kWh ${stand < 0 ? "achter" : "voor"}`}</span>}
     </div>
@@ -200,7 +207,7 @@ export default function Vergelijk({ s, dark }) {
           <h3 className="hz-vk">Hoeveel {s.year} voor- of achterloopt</h3>
           <Doek key="lijn" h={170} teken={tLijn} label={`Opgeteld verschil tussen ${s.year} en ${vs} door het jaar heen`} pak={(f) => kies(Math.floor(f * 365))} stap={(d) => kies(n + d)} />
           {cijfers}
-          <h3 className="hz-vk">Elke dag in {LANG[dm]} <small>streep = {nf(mooi(top))} kWh</small></h3>
+          <h3 className="hz-vk">Elke dag in {LANG[dm]} <small>lijn = {nf(mooi(top))} kWh</small></h3>
           <Doek key="dagen" h={130} teken={tDag} label={`Opbrengst per dag in ${LANG[dm]}, ${s.year} naast ${vs}`} pak={(f) => kies(d0 + Math.floor(f * D.length))} stap={(d) => kies(n + d)} />
         </>
       )}

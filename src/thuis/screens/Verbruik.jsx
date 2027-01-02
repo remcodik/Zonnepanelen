@@ -102,16 +102,16 @@ export default function Verbruik({ d, sluip }) {
   return (
     <>
       <Uitklap titel="Nu in huis" sub={`${nf(meter)} W${meest?.w > 0 ? `, het meest: ${meest.name.replace(/ \(.*/, "").toLowerCase()}` : ""}${b.live ? "" : " · voorbeeld"}`}>
-        <div style={{ display: "flex", height: 22, borderRadius: 11, overflow: "hidden", background: "var(--chip)" }} role="img" aria-label="Verbruik per soort apparaat">
+        <div className="vs" role="img" aria-label="Verbruik per soort apparaat">
           {thuis.filter((p) => p.w > 0).map((p) => (
-            <span key={p.id} title={`${p.name}: ${nf(p.w)} W`} style={{ width: `${(p.w / total) * 100}%`, background: p.c, borderRight: "2px solid var(--card)" }} />
+            <span key={p.id} title={`${p.name}: ${nf(p.w)} W`} style={{ flex: `${p.w} 1 0`, "--k": p.c }} />
           ))}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           {[...thuis].sort((x, y) => (x.id === "overig") - (y.id === "overig") || y.w - x.w).map((p) => (
             <div key={p.id}>
               <div className="row" style={{ padding: "9px 0", gap: 10, opacity: p.w > 0 || p.id === "overig" ? 1 : 0.55, cursor: p.kids ? "pointer" : undefined }} onClick={p.kids ? () => setOpenLamp(!openLamp) : undefined}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: p.c, flex: "none" }} />
+                <span style={{ width: 11, height: 11, borderRadius: 4, background: p.c, flex: "none" }} />
                 <span style={{ flex: 1, fontSize: 16, fontWeight: 500, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   <span className={`qd q-${p.how}`} title={p.how} style={{ marginRight: 6, verticalAlign: "middle" }} />{p.name}{p.kids && <span className="mute" style={{ fontSize: 12 }}> {openLamp ? "▴" : "▾"}</span>}
                 </span>

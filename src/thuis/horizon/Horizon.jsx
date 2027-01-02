@@ -2,6 +2,7 @@
 //   Dag = nu · Licht = lampen · Auto = laden · Inzicht · Huis = knoppen, apparaten, rond het huis, boodschappen en recepten · tandwiel = instellingen
 import { useEffect, useRef } from "react";
 import "./horizon.css";
+import "./grafiek.css";
 import { Icon, P } from "../icons.jsx";
 import { nlDate, sinds } from "../format.js";
 import { tariffFor } from "../../calc.js";
@@ -153,6 +154,8 @@ export default function Horizon({ d, now, route, go, auth, dark, ipad, dwars }) 
   // Terug = naar waar je vandaan kwam (binnen de app), anders naar Dag.
   const naar = (sc, sub) => () => (sessionStorage.getItem("thuis:intern") ? history.back() : go(sc, sub));
   const terug = scherm === "nu" || scherm === "acties" ? naar("nu") : scherm === "laden" && route.sub === "sessies" ? naar("laden", "opbrengst") : beurt ? naar("huis", "apparaten") : scherm === "recepten" && !deel ? naar("recepten") : null;
+  // Schermen met grafieken: een blok per onderwerp, in de kleur van de energiesoort (grafiek.css).
+  const kleur = scherm === "laden" ? " gl g-auto" : scherm === "inzicht" ? ` gl g-${{ gas: "gas", zon: "zon" }[route.sub] || "stroom"}` : "";
   const kolommen = ipad && !beurt && deel !== "boodschappen" && ["inzicht", "huis", "acties", "nu", "instellingen"].includes(scherm);
   return (
     <div className={`hz-app${soort}`}>
@@ -161,7 +164,7 @@ export default function Horizon({ d, now, route, go, auth, dark, ipad, dwars }) 
         <h1>{naam}</h1>
         {knoppen}
       </header>
-      <main className="hz-main">
+      <main className={`hz-main${kleur}`}>
         {scherm !== "recepten" && stil && <div className="banner err">{stil}</div>}
         {scherm !== "recepten" && fouten.map((e) => <div key={e} className="banner err">{e}</div>)}
         {scherm === "inzicht" && (

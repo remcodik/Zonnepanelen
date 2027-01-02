@@ -1,12 +1,13 @@
 // Inzicht > Stroom, bovenaan: wat het huis gebruikt, los van de auto, en waar dat in zit.
 // Op de auto valt niet te besparen (wordt vergoed), dus staaf, conclusie en kosten gaan over het huis.
 // Elke staaf is gesplitst in wat altijd aan staat en de rest: het eerste is waar blijvend besparen zit.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { nf, euro, hh, nlDate, nlHour, dayLabel, addDays } from "../format.js";
 import { tariffFor } from "../../calc.js";
 import { periodes, kostenVan, som, sluipNu, perVak, gemPerVak, laatste, waarHetInZit, NA_DAGEN } from "../verbruik.js";
 import { stroomOpDag } from "../../../api/_lib/gemiddelde.js";
-import { DeltaChip, Maatlijn, Q, mooi } from "../viz.jsx";
+import { DeltaChip, Q } from "../viz.jsx";
+import { Ring, Staven, Uren } from "../grafiek.jsx";
 import { useDoelen } from "../doelen.js";
 import { useStekker } from "../stekker.js";
 import { hoortBij } from "../../../api/_lib/notities.js";
@@ -16,38 +17,6 @@ import Uitklap from "./Uitklap.jsx";
 const k1 = (v) => nf(v, 1);
 const SOORT = [["dag", "Dag"], ["week", "Week"], ["maand", "Maand"]];
 const TOEN = { week: "dan de week ervoor", maand: "dan de maand ervoor" };
-
-// Staven huis, met de auto er bovenop als dat aan staat. Een stip onder de staaf = toen laadde de auto.
-// vast = deel dat altijd aan staat (de bodem, donker); norm = streepje op wat normaal is.
-// merk = hier is iets veranderd: een streepje aan de linkerkant van het vak, met een bolletje bovenaan.
-// doel = streepjeslijn. Is die voor elk vak gelijk en is er een doelNaam, dan één lijn met die naam rechts ernaast.
-export function Staven({ vakken, metAuto, sel, onKies, hoogte = 150, dicht = false, groep, fmt, eenheid = "kWh", maat = true, doelNaam }) {
-  const max = Math.max(0.1, ...vakken.map((x) => Math.max(x.norm || 0, (x.doel || 0) * 1.04, x.huis + (metAuto ? x.auto : 0)))) * (vakken.some((x) => x.merk) ? 1.12 : 1); // ruimte voor het bolletje
-  const h = (v) => `${(v / max) * 100}%`, doel = doelNaam && vakken[0]?.doel > 0 ? vakken[0].doel : null;
-  return (
-    <div className={`va-staven${dicht ? " dicht" : ""}${!dicht && vakken.length > 10 ? " krap" : ""}${doel ? " naam" : ""}`} role="group" aria-label={groep} style={{ height: hoogte }}>
-      {maat && <Maatlijn max={max} eenheid={eenheid} onder={32} />}
-      {doel && <span className="va-doel" aria-hidden="true" style={{ bottom: `calc(32px + (100% - 32px) * ${(doel / max).toFixed(4)})` }}><em>{doelNaam}</em></span>}
-      {vakken.map((x) => {
-        const vast = Math.min(x.vast || 0, x.huis);
-        return (
-          <button key={x.k} aria-pressed={x.k === sel} aria-label={fmt(x)} title={fmt(x)} onClick={() => onKies(x.k)}>
-            <span>
-              {metAuto && x.auto > 0 && <i className="auto" style={{ height: h(x.auto) }} />}
-              {x.huis - vast > 0 && <i className={`huis${x.loopt ? " loopt" : ""}`} style={{ height: h(x.huis - vast) }} />}
-              {vast > 0 && <i className="vast" style={{ height: h(vast) }} />}
-              {x.merk && <b className="merk" />}
-              {x.norm > 0 && <s style={{ bottom: h(x.norm) }} />}
-              {!doel && x.doel > 0 && <s className="doel" style={{ bottom: h(x.doel) }} />}
-            </span>
-            <u className={x.auto > 0 ? "aan" : ""} />
-            <em>{x.label}</em>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // Lege vakken van voor de eerste meting weglaten, maar nooit minder dan 7 vakken over.
 export function zonderLeegBegin(vakken) {
@@ -68,7 +37,7 @@ function VoorNaKop({ vakken, pomp, naam }) {
   );
 }
 
-// Wat de streepjeslijn betekent, met het getal erbij.
+// Wat de doellijn betekent, met het getal erbij.
 export function Lijnen({ doel, fmt }) {
   return doel == null ? null : <div className="va-lijnen"><span><s className="doel" />doel <b className="num">{fmt(doel)}</b></span></div>;
 }
@@ -83,62 +52,21 @@ export function Tegen({ v, doel, gem, fmt, voor, sinds }) {
 const GEEN = [];
 const bijStroom = (lijst) => (lijst || GEEN).filter((n) => hoortBij(n, "stroom"));
 
-// Een dag als landschap: de bodem is wat altijd aan staat, de bergen wat je zelf aanzet. De stippellijn is je normale dag.
-// Tik, sleep of gebruik de pijltjes om een uur te kiezen. Een uur zonder meting is een gat.
-const BH = 156, BT = 12, BO = 132;
-function Berg({ vakken, metAuto, vast, sel, onKies, fmt }) {
-  const verloop = useId(), vlak = useRef(null), [BR, setBR] = useState(350);
-  useEffect(() => { const o = new ResizeObserver(([e]) => e.contentRect.width && setBR(Math.round(e.contentRect.width))); o.observe(vlak.current); return () => o.disconnect(); }, []);
-  const tot = (x) => x.huis + (metAuto ? x.auto : 0);
-  const max = Math.max(0.1, vast * 1.5, ...vakken.map((x) => Math.max(tot(x), x.norm || 0))) * 1.06;
-  const X = (i) => ((i + 0.5) / 24) * BR, Y = (v) => BO - (v / max) * (BO - BT), p = (n) => n.toFixed(1);
-  const stukken = vakken.reduce((l, x) => { if (x.leeg) l.push([]); else l.at(-1).push(x); return l; }, [[]]).filter((l) => l.length);
-  // Vloeiend, met vlakke raaklijnen: de lijn komt nooit boven of onder wat er gemeten is.
-  const boog = (l, f) => {
-    const punten = [[X(l[0].k - 0.5), Y(f(l[0]))], ...l.map((x) => [X(x.k), Y(f(x))]), [X(l.at(-1).k + 0.5), Y(f(l.at(-1)))]];
-    return punten.slice(1).reduce((d, [x, y], i) => { const [u, w] = punten[i], m = p((u + x) / 2); return `${d}C${m} ${p(w)} ${m} ${p(y)} ${p(x)} ${p(y)}`; }, `M${p(punten[0][0])} ${p(punten[0][1])}`);
-  };
-  const dicht = (l, f) => `${boog(l, f)}V${BO}H${p(X(l[0].k - 0.5))}Z`;
-  const bodem = (x) => Math.min(vast, x.huis), norm = vakken.every((x) => x.norm > 0), maat = mooi(max);
-  const raak = (e) => { const r = e.currentTarget.getBoundingClientRect(); onKies(Math.max(0, Math.min(23, Math.floor(((e.clientX - r.left) / r.width) * 24)))); };
-  const toets = (e) => { const n = { ArrowLeft: sel.k - 1, ArrowRight: sel.k + 1, Home: 0, End: 23 }[e.key]; if (n == null) return; e.preventDefault(); onKies(Math.max(0, Math.min(23, n))); };
-  return (
-    <svg ref={vlak} className="bg" height={BH} viewBox={`0 0 ${BR} ${BH}`} role="slider" tabIndex={0} aria-label="Stroom per uur" aria-valuemin={0} aria-valuemax={23} aria-valuenow={sel.k} aria-valuetext={fmt(sel)} onKeyDown={toets}
-      onPointerDown={raak} onPointerMove={(e) => (e.pointerType === "mouse" || e.buttons) && raak(e)}>
-      <defs><linearGradient id={verloop} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="top" /><stop offset="1" className="voet" /></linearGradient></defs>
-      <path className="maat" d={`M0 ${p(Y(maat))}H${BR}`} /><text className="nm" x="0" y={Y(maat) - 4}>{nf(maat, maat < 1 ? 1 : 0)} kWh</text>
-      {stukken.map((l) => <g key={l[0].k}>
-        {metAuto && l.some((x) => x.auto > 0) && <path className="auto" d={dicht(l, tot)} />}
-        <path d={dicht(l, (x) => x.huis)} className="leeg" />
-        <path d={dicht(l, (x) => x.huis)} fill={`url(#${verloop})`} />
-        <path className="bodem" d={dicht(l, bodem)} />
-        <path className="lijn" d={boog(l, (x) => x.huis)} />
-      </g>)}
-      {norm && <path className="norm" d={boog(vakken, (x) => x.norm)} />}
-      {vakken.filter((x) => x.merk).map((x) => <path key={x.k} className="merk" d={`M${p(X(x.k - 0.5))} 4V${BO}`} />)}
-      <path className="kies" d={`M${p(X(sel.k))} ${sel.leeg ? BT : p(Y(tot(sel)))}V${BO}`} />
-      {!sel.leeg && <circle cx={X(sel.k)} cy={Y(tot(sel))} r="5" />}
-      <path className="grond" d={`M0 ${BO}H${BR}`} />
-      {[0, 6, 12, 18, 24].map((u) => <text key={u} x={(u / 24) * BR} y={BH - 6} textAnchor={u === 0 ? "start" : u === 24 ? "end" : "middle"}>{u}</text>)}
-    </svg>
-  );
-}
-
 function PerUur({ v, dag, metAuto, vast, notities }) {
   const [uur, setUur] = useState(null);
   const vakken = useMemo(() => {
     const by = new Map(v.uren.filter(([t]) => nlDate(t) === dag).map(([t, huis, auto]) => [nlHour(t), { huis, auto }]));
-    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, huis: 0, auto: 0, norm: v.profiel?.[i]?.huis, leeg: !by.has(i), merk: notities.some((n) => n.tijd && Number(n.tijd.slice(0, 2)) === i), ...by.get(i) })) : null;
-  }, [v.uren, v.profiel, dag, notities]);
+    return by.size ? Array.from({ length: 24 }, (_, i) => ({ k: i, v: by.get(i)?.huis ?? 0, auto: by.get(i)?.auto ?? 0, extra: metAuto ? by.get(i)?.auto : 0, norm: v.profiel?.[i]?.huis, leeg: !by.has(i), merk: notities.some((n) => n.tijd && Number(n.tijd.slice(0, 2)) === i) })) : null;
+  }, [v.uren, v.profiel, dag, metAuto, notities]);
   if (!vakken) return null;
-  const top = vakken.reduce((a, b) => (b.huis > a.huis ? b : a)), s = vakken[uur] || top;
-  const wat = (x) => (x.leeg ? "niet gemeten" : `${nf(x.huis, 2)} kWh`);
+  const top = vakken.reduce((a, b) => (b.v > a.v ? b : a)), s = vakken[uur] || top;
+  const wat = (x) => (x.leeg ? "niet gemeten" : `${nf(x.v, 2)} kWh`);
   const fmt = (x) => `${hh(x.k)} tot ${hh(x.k + 1)} uur: ${wat(x)}${x.norm ? `, normaal ${nf(x.norm, 2)}` : ""}${x.auto > 0 ? `, auto ${k1(x.auto)} kWh` : ""}`;
   return (
     <div className="va-uur">
-      <div className="va-regel"><span>{uur == null ? "Piek, " : ""}{hh(s.k)} tot {hh(s.k + 1)} uur</span><b className="num">{wat(s)}</b>{s.norm > 0 && <small>normaal {nf(s.norm, 2)}</small>}</div>
-      <Berg vakken={vakken} metAuto={metAuto} vast={vast} sel={s} onKies={setUur} fmt={fmt} />
-      {s.norm > 0 && <div className="va-legenda"><span><s className="norm" />normaal op dat uur</span></div>}
+      <div className="va-regel"><span>{uur == null ? "Piek, " : ""}{hh(s.k)} tot {hh(s.k + 1)} uur</span>{s.norm > 0 && <small>normaal {nf(s.norm, 2)}</small>}</div>
+      <Uren label="Stroom per uur" vakken={vakken} vast={vast} sel={s} onKies={setUur} fmt={fmt} bel={wat} />
+      <div className="va-legenda"><span><i className="gf-k vast" />altijd aan</span>{s.norm > 0 && <span><i className="normaal-k" />normaal op dat uur</span>}</div>
     </div>
   );
 }
@@ -153,7 +81,7 @@ export default function HuisAuto({ v, demo, tariffs, nuW, pomp, nt }) {
   const [kies, setKies] = useState(null);
   const { doel, gem: cbs } = useDoelen();
   const sluip = useMemo(() => sluipNu(v.dagen, v.vanaf), [v.dagen, v.vanaf]);
-  const vakken = useMemo(() => zonderLeegBegin(periodes(v.dagen, soort)).map((x) => ({ ...x, notities: lijst.filter((n) => n.date >= x.van && n.date <= x.tot) })).map((x) => ({ ...x, merk: x.notities.length > 0, vast: som(x.list, (d) => ((d.sluip ?? sluip ?? 0) / 1000) * d.uren), doel: perVak(x, soort, doel?.huis), gem: gemPerVak(x, soort, cbs?.kwh) })), [v.dagen, soort, sluip, doel, cbs, lijst]);
+  const vakken = useMemo(() => zonderLeegBegin(periodes(v.dagen, soort)).map((x) => ({ ...x, notities: lijst.filter((n) => n.date >= x.van && n.date <= x.tot) })).map((x) => ({ ...x, merk: x.notities.length > 0, oud: x.tot < pomp?.op, vast: som(x.list, (d) => ((d.sluip ?? sluip ?? 0) / 1000) * d.uren), doel: perVak(x, soort, doel?.huis), gem: gemPerVak(x, soort, cbs?.kwh) })), [v.dagen, soort, sluip, doel, cbs, lijst, pomp?.op]);
   const met = vakken.filter((x) => x.dagen);
   const sel = met.find((x) => x.k === kies) || (soort === "dag" ? met.findLast((x) => !x.loopt && x.list[0].vol) : null) || met.at(-1);
   if (!sel) return null;
@@ -202,16 +130,16 @@ export default function HuisAuto({ v, demo, tariffs, nuW, pomp, nt }) {
       </div>
       <div className="va-blok">
         <VoorNaKop vakken={vakken} pomp={pomp} naam={doelNaam} />
-        <Staven vakken={vakken} metAuto={metAuto} sel={sel.k} onKies={setKies} hoogte={190} groep={`Verbruik per ${soort}`} fmt={fmt} maat={soort !== "dag" || !doel?.huis} doelNaam={doelNaam} />
+        <Staven vakken={vakken} metAuto={metAuto} sel={sel.k} onKies={setKies} hoogte={226} groep={`Verbruik per ${soort}`} fmt={fmt} bel={(x) => `${k1(x.huis)} kWh`} maat={soort !== "dag" || !doel?.huis} doelNaam={doelNaam} />
       </div>
       {!doelNaam && <Lijnen doel={doel?.huis} fmt={(x) => `${k1(x)} per dag`} />}
       <div className="va-legenda">
-        <span><i className="vast" />altijd aan</span>
-        <span><i style={{ background: "var(--grid)" }} />wat je aanzet</span>
-        <button className="va-auto" aria-pressed={metAuto} aria-label="Auto in de staaf" onClick={() => setMetAuto(!metAuto)}><i style={{ background: "var(--car)" }} />auto {metAuto ? "verbergen" : "tonen"}</button>
+        <span><i className="gf-k vast" />altijd aan</span>
+        <span><i className="gf-k" />wat je aanzet</span>
+        <button className="va-auto" aria-pressed={metAuto} aria-label="Auto in de staaf" onClick={() => setMetAuto(!metAuto)}><i className="gf-k g-auto" />auto {metAuto ? "verbergen" : "tonen"}</button>
       </div>
       <div className="va-keus">
-        <div className="va-regel"><span className="va-naam">{sel.naam}{stand}</span><b className="num groot">{k1(sel.huis)} kWh</b><small>{selKost == null ? "" : euro(selKost)}</small></div>
+        <div className="va-regel"><span className="va-naam">{sel.naam}{stand}</span><b className="num groot">{selKost == null ? `${k1(sel.huis)} kWh` : euro(selKost)}</b></div>
         {(pct != null || q) && <div className="va-verschil">{pct != null && (pct === 0 ? <span>Evenveel {TOEN[soort]?.replace("dan", "als") || "als je eigen gemiddelde"}</span> : <><DeltaChip pct={pct} /><span>{soort === "dag" ? `dan je eigen gemiddelde${alleenNa ? ` na ${pomp.kort}` : ""}` : `per dag ${TOEN[soort]}`}</span></>)}{q && <Q q={q} />}</div>}
         {(soort !== "dag" || (!sel.loopt && sel.list[0].vol)) && <Tegen v={sel.huis} doel={sel.doel} gem={sel.gem} voor={sel.van > pomp?.op ? perVak(sel, soort, pomp.huis?.voor.v) : null} sinds={pomp?.kort} fmt={(x) => `${k1(x)} kWh`} />}
         {sel.auto > 0 && <div className="va-regel auto"><span>Auto</span><b className="num">{k1(sel.auto)} kWh</b><small>{vergoed ? `${euro(vergoed)} vergoed` : "vergoed"}</small></div>}
@@ -224,7 +152,7 @@ export default function HuisAuto({ v, demo, tariffs, nuW, pomp, nt }) {
         {cbs && <p className="note">Gemiddeld is een huishouden van één persoon, {cbs.naam}: {nf(cbs.kwh)} kWh per jaar (CBS, 2025). Het is over het jaar verdeeld met het standaardprofiel van de netbeheerders voor huishoudens zonder zonnepanelen (2025): {k1(Math.min(...jaar))} per dag in augustus, {k1(Math.max(...jaar))} in december. Tik op een staaf om te vergelijken. Je doel blijft elke dag gelijk. Per week en maand telt het doel alleen de gemeten dagen. Je woning kies je bij Doel wijzigen.</p>}
         {pomp?.huis && <p className="note">Boven de staven staat wat je huis gemiddeld per dag gebruikte vóór de wijziging aan de pomp op {pomp.kort}, over {dagenTekst(pomp.huis.voor.n, "hele dag", "hele dagen")}. {v.vanaf ? `Sindsdien is het gemiddelde erna, tot nu over ${dagenTekst(pomp.huis.na.n, "hele dag", "hele dagen")}. De cijfers bovenaan en Waar het in zit tellen ook alleen dagen van erna, anders zou oud en nieuw door elkaar lopen. ` : ""}De dag zelf telt niet mee.</p>}
         {lijst.length > 0 && <p className="note">Een staande lijn met een bolletje is een notitie: vanaf daar is er iets veranderd. Bij twee wijzigingen kort na elkaar zie je alleen wat ze samen doen.</p>}
-        <p className="note">Altijd aan is het laagste uur van de nacht. Een rode stip onder een staaf betekent dat de auto toen laadde. De stippellijn per uur is wat je op dat uur gemiddeld gebruikt.</p>
+        <p className="note">Altijd aan is het laagste uur van de nacht. Een rode stip onder een staaf betekent dat de auto toen laadde. Doffe staven zijn van vóór de wijziging. Het zachte vlak achter de lijn per uur is wat je op dat uur gemiddeld gebruikt.</p>
         {!demo && autoQ === "geschat" && sel.auto > 0 && <p className="note">Je laadpaal wordt nog niet apart gemeten. De app gebruikt het laadvermogen dat de auto meldt en controleert dat met de slimme meter. Meldt de auto niets, dan telt het extra verbruik in uren waarin de accu opliep. Lees je je laadsessies in onder Auto, dan tellen de gemeten kWh.</p>}
       </details>
     </section>
@@ -240,7 +168,8 @@ export function WaarInHuis({ v, d, demo, tariffs }) {
   if (!v.profiel || sluip == null) return null;
   const basis = sluip / 1000, klopt = st.metingen && st.demo === demo;
   const w = waarHetInZit(som(v.profiel, (p) => p.huis), som(v.profiel, (p) => Math.min(basis, p.huis)), klopt ? [st.app, ...st.klaar].filter(Boolean) : []);
-  const delen = w.delen.map((x) => ({ ...x, pct: Math.round((x.kwh / w.totaal) * 100) })), onbekend = delen.find((x) => x.soort === "onbekend");
+  let n = 0;
+  const delen = w.delen.map((x) => ({ ...x, pct: Math.round((x.kwh / w.totaal) * 100), kleur: x.soort === "altijd" ? `var(--deel${(n++ % 3) + 1})` : `var(--deel-${x.soort})` })), onbekend = delen.find((x) => x.soort === "onbekend");
   const boven = (f) => som(v.profiel.filter((p) => f(p.hour)), (p) => Math.max(0, p.huis - basis));
   const dagdelen = [
     { k: "basis", naam: "Altijd aan", kwh: w.basis, uur: "dag en nacht" },
@@ -249,19 +178,21 @@ export function WaarInHuis({ v, d, demo, tariffs }) {
     { k: "nacht", naam: "Nacht", kwh: boven((h) => h >= 23 || h < 6), uur: "23 tot 6 uur" },
   ];
   const hoogst = Math.max(0.01, ...dagdelen.map((x) => x.kwh)), heel = Math.max(0.01, som(dagdelen, (x) => x.kwh));
-  const n = v.dagen.filter((x) => x.vol && (!v.vanaf || x.date > v.vanaf)).length;
+  const aantal = v.dagen.filter((x) => x.vol && (!v.vanaf || x.date > v.vanaf)).length;
   const sub = !klopt && !demo ? (st.fout ? "Metingen van de stekker nu niet te laden" : "Metingen van de stekker laden…") : onbekend ? `${onbekend.pct}% staat altijd aan en is nog niet gemeten` : "Alles wat altijd aan staat is gemeten";
   return (
     <Uitklap titel="Waar het in zit" open stil sub={`${sub}${demo ? " · voorbeeld" : ""}`}>
-      <div className="wz-balk" aria-hidden="true">{delen.map((x, i) => <i key={x.naam} className={`${x.soort} n${i % 3}`} style={{ flexGrow: x.kwh }} />)}</div>
+      <div className="gf-deel">
+      <Ring delen={delen} midden={k1(w.totaal)} onder="kWh per dag" />
       <div className="wz">
-        {delen.map((x, i) => (
+        {delen.map((x) => (
           <div key={x.naam}>
-            <i className={`${x.soort} n${i % 3}`} />
+            <i style={{ background: x.kleur }} />
             <span>{x.naam}<small>{x.soort === "onbekend" ? "nog te meten met de stekker" : x.soort === "rest" ? "koken, wassen, licht" : x.vast ? "gemeten" : `voorlopig, ${nf(x.dagen, 1)} dagen gemeten`}</small></span>
             <b className="num">{x.pct}%<small>{k1(x.kwh)} kWh{stroom != null && ` · ${euro(x.kwh * 365 * stroom, 0)}/jr`}</small></b>
           </div>
         ))}
+      </div>
       </div>
       <details className="va-uitleg"><summary>Per dagdeel</summary>
         <div className="va-delen">
@@ -275,7 +206,7 @@ export function WaarInHuis({ v, d, demo, tariffs }) {
         </div>
       </details>
       <details className="va-uitleg"><summary>Uitleg</summary>
-        <p className="note">kWh is per dag, zonder de auto{demo ? "" : `, gemiddeld over ${Math.min(28, n)} gemeten ${n === 1 ? "dag" : "dagen"}`}. Een apparaat staat hier zodra de meetstekker het minstens een dag heeft gemeten. Dat kan op andere dagen zijn geweest, dus het blijft een benadering.</p>
+        <p className="note">kWh is per dag, zonder de auto{demo ? "" : `, gemiddeld over ${Math.min(28, aantal)} gemeten ${aantal === 1 ? "dag" : "dagen"}`}. Een apparaat staat hier zodra de meetstekker het minstens een dag heeft gemeten. Dat kan op andere dagen zijn geweest, dus het blijft een benadering.</p>
         <p className="note">Altijd aan is het laagste uur van de nacht. Een koelkast of vriezer telt daarin met zijn gemiddelde. De bedragen gelden als het zo blijft en zijn een bovengrens: stroom van je eigen zon is minder waard dan stroom van het net.</p>
       </details>
     </Uitklap>
@@ -293,7 +224,7 @@ export function Nachten({ v, demo, tariffs, pomp, nt }) {
   const by = new Map(met.map((d) => [d.date, d.sluip]));
   const vakken = zonderLeegBegin(Array.from({ length: 14 }, (_, i) => {
     const k = addDays(vandaag, i - 13), dag = new Date(`${k}T12:00:00Z`);
-    return { k, van: k, tot: k, dagen: by.has(k) ? 1 : 0, huis: by.get(k) ?? 0, auto: 0, vast: by.get(k) ?? 0, doel: doel?.sluip, notities: lijst.filter((n) => n.nacht === k), merk: lijst.some((n) => n.nacht === k), label: dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "short" }).slice(0, 2), naam: k === vandaag ? "Vannacht" : `Nacht naar ${dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })}` };
+    return { k, van: k, tot: k, dagen: by.has(k) ? 1 : 0, huis: by.get(k) ?? 0, auto: 0, oud: k <= pomp?.op, doel: doel?.sluip, notities: lijst.filter((n) => n.nacht === k), merk: lijst.some((n) => n.nacht === k), label: dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "short" }).slice(0, 2), naam: k === vandaag ? "Vannacht" : `Nacht naar ${dag.toLocaleDateString("nl-NL", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" })}` };
   }));
   const sel = vakken.find((x) => x.k === kies) || vakken.find((x) => x.k === laatst.date) || vakken.at(-1);
   const eerder = met.filter((d) => d.date < laatst.date), normaal = eerder.length >= 3 ? sluipNu(eerder, v.vanaf) : null;
@@ -309,8 +240,8 @@ export function Nachten({ v, demo, tariffs, pomp, nt }) {
         <Cijfer naam="Erna" v={p.na ? nf(p.na.v) : "–"} eenheid={p.na ? "W" : ""} sub={p.na ? nachten(p.na.n) : "nog geen nacht"} />
         {minder != null && <Cijfer naam="Verschil" v={`${minder > 0 ? "−" : minder < 0 ? "+" : ""}${nf(Math.abs(minder))}`} eenheid="W" sub={stroom == null ? "" : `${euro(Math.abs(minder) * 8.76 * stroom, 0)} per jaar`} />}
       </div>}
-      <div className="va-regel"><span>{sel.naam}</span><b className="num">{sel.huis ? `${nf(sel.huis)} W` : "niet gemeten"}</b>{stroom != null && sel.huis > 0 && <small>{euro(sel.huis * 8.76 * stroom, 0)}/jr</small>}</div>
-      <Staven vakken={vakken} sel={sel.k} onKies={setKies} hoogte={130} groep="Altijd aan per nacht" fmt={fmt} eenheid="W" maat={doel?.sluip == null} doelNaam={doel?.sluip && `doel ${nf(doel.sluip)}`} />
+      <div className="va-regel"><span>{sel.naam}</span>{sel.huis ? stroom != null && <b className="num">{euro(sel.huis * 8.76 * stroom, 0)}/jr</b> : <b>niet gemeten</b>}</div>
+      <Staven vakken={vakken} sel={sel.k} onKies={setKies} hoogte={170} groep="Altijd aan per nacht" fmt={fmt} bel={(x) => (x.huis ? `${nf(x.huis)} W` : "–")} eenheid="W" maat={doel?.sluip == null} doelNaam={doel?.sluip && `doel ${nf(doel.sluip)}`} />
       {sel.notities.map((n) => <div className="nt-bij" key={n.id}><Notitie n={n} /></div>)}
       <details className="va-uitleg"><summary>Uitleg</summary><p className="note">Het laagste uur tussen 0 en 6 uur: koelkast, vriezer, wifi, pompen en alles op stand-by. {stroom != null && `Elke 10 W die je blijvend uitzet, scheelt ${euro(0.01 * 8760 * stroom, 0)} per jaar. `}Nachten waarin de auto lang laadde, ontbreken. Van altijd aan bestaat geen betrouwbaar gemiddelde per huishouden, dus hier staat alleen je doel.</p>{p && <p className="note">Vóór en erna zijn de gemiddelden van de nachten rond de wijziging aan de pomp. Alles wat je sindsdien nog meer uitzette of aanzette, zit ook in het verschil.</p>}{lijst.length > 0 && <p className="note">Een staande lijn met een bolletje staat bij de eerste nacht na iets dat je veranderde.</p>}</details>
     </Uitklap>

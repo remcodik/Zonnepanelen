@@ -33,7 +33,7 @@ function trend(punten, dec) {
 }
 
 function Rij({ k, naam, s, doel, punten, voor, sinds }) {
-  const { nu, dec } = s, kleur = k === "gas" ? " gas-staven" : "";
+  const { nu, dec } = s, kleur = k === "gas" ? " g-gas" : "";
   if (nu == null) return <div className={`dl${kleur}`}><div className="dl-kop"><span>{naam}</span></div><p className="dl-sub"><span>{s.wacht}</span><span>doel {nf(doel, dec)} {s.eenheid}</span></p></div>;
   // Vergelijk wat er op het scherm staat, zodat 7,0 bij een doel van 7 ook gehaald is.
   const rond = Math.round(nu * 10 ** dec) / 10 ** dec, boven = rond - doel, klaar = boven <= 0;

@@ -3,8 +3,9 @@
 // en dat staat erbij.
 import { useMemo } from "react";
 import { BeforeAfter, mooi } from "../viz.jsx";
+import { Gloei, Verloop, vloei } from "../grafiek.jsx";
 import Uitklap from "./Uitklap.jsx";
-import { nf, euro, nlDate } from "../format.js";
+import { nf, euro } from "../format.js";
 import { tariffFor, zonWaarde } from "../../calc.js";
 import { profiel } from "../../../api/_lib/verbruik.js";
 import { som, voorbeeld, huisKosten } from "../verbruik.js";
@@ -32,24 +33,23 @@ function ZonVerbruik({ v, vb }) {
   const eigen = som(dagen, (d) => d.huisZon + d.autoZon), huisZon = som(dagen, (d) => d.huisZon);
   const pct = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
   const p = x.profiel || profiel([]);
-  const top = Math.max(0.5, ...p.map((h) => Math.max(h.zon, h.huis + h.auto))) * 1.05;
-  const X = (h) => ((h / 23) * 318).toFixed(1), Y = (k) => (130 - (k / top) * 122).toFixed(1);
+  const top = Math.max(0.5, ...p.map((h) => Math.max(h.zon, h.huis, h.auto))) * 1.05;
+  const X = (h) => 3 + (h / 23) * 312, Y = (k) => 150 - (k / top) * 136;
   const lijnK = mooi(top);
-  const lijn = (f) => "M" + p.map((h) => `${X(h.hour)} ${Y(f(h))}`).join(" L");
-  const vlak = (f) => `${lijn(f)} L318 130 L0 130 Z`;
+  const lijn = (f) => vloei(p.map((h) => [X(h.hour), Y(f(h))]));
   return (
     <Blok titel="Zon tegen verbruik" kop={`Je gebruikt ${pct(eigen, zon)}% van je zon zelf`} wat={`Gemiddelde dag over de laatste ${dagen.length} dagen.`} echt={echt} nodig="Eigen cijfers na 3 hele gemeten dagen." open uitleg={<>{pct(huisZon, huis)}% van je huisverbruik komt van je eigen dak{auto > 0 ? `, bij de auto is dat ${pct(eigen - huisZon, auto)}%` : ""}.</>}>
-      <svg width="100%" viewBox="0 0 318 134" role="img" aria-label="Gemiddelde dag: zon, huis en auto per uur">
-        <path d="M0 130 H318" style={{ stroke: "var(--line)" }} />
-        <path d={vlak((h) => h.huis + h.auto)} style={{ fill: "var(--car)" }} opacity=".45" />
-        <path d={vlak((h) => h.huis)} style={{ fill: "var(--grid)" }} />
-        <path d={lijn((h) => h.zon)} fill="none" style={{ stroke: "var(--sunf)" }} strokeWidth="2.5" strokeLinejoin="round" />
-        {p.map((h) => <rect key={h.hour} x={X(h.hour) - 6} y="0" width="13" height="130" fill="transparent"><title>{`${h.hour} uur: zon ${nf(h.zon, 2)}, huis ${nf(h.huis, 2)}, auto ${nf(h.auto, 2)} kWh`}</title></rect>)}
-        <path d={`M0 ${Y(lijnK)} H318`} style={{ stroke: "var(--ink)" }} opacity=".4" strokeDasharray="2 4" />
-        <text x="2" y={Y(lijnK) - 4} fontSize="12" style={{ fill: "var(--ink)" }}>{nf(lijnK, lijnK < 1 ? 1 : 0)} kW</text>
+      <svg className="gf-svg" viewBox="0 0 318 154" role="img" aria-label="Gemiddelde dag: zon, huis en auto per uur">
+        {["zon", "stroom", "auto"].map((k) => <Verloop key={k} id={`zv-${k}`} w={318} h={150} top={14} kleur={`g-${k}`} />)}
+        <path className="maat" d={`M0 ${Y(lijnK)}H318`} /><text x="0" y={Y(lijnK) - 5}>{nf(lijnK, lijnK < 1 ? 1 : 0)} kW</text>
+        <path d={`${lijn((h) => h.zon)}V150H${X(0)}Z`} fill="url(#zv-zon-v)" />
+        {auto > 0 && <Gloei id="zv-auto" kleur="g-auto" dun d={lijn((h) => h.auto)} />}
+        <Gloei id="zv-stroom" kleur="g-stroom" dun d={lijn((h) => h.huis)} />
+        <Gloei id="zv-zon" kleur="g-zon" d={lijn((h) => h.zon)} />
+        {p.map((h) => <rect key={h.hour} x={X(h.hour) - 6} y="0" width="13" height="150" fill="transparent"><title>{`${h.hour} uur: zon ${nf(h.zon, 2)}, huis ${nf(h.huis, 2)}, auto ${nf(h.auto, 2)} kWh`}</title></rect>)}
       </svg>
       <div className="mute vb-as"><span>0 uur</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
-      <div className="legend"><span><i style={{ background: "var(--sunf)" }} />zon</span><span><i style={{ background: "var(--grid)" }} />huis</span><span><i style={{ background: "var(--car)", opacity: 0.6 }} />auto</span></div>
+      <div className="legend"><span><i className="gf-k g-zon" />zon</span><span><i className="gf-k" />huis</span>{auto > 0 && <span><i className="gf-k g-auto" />auto</span>}</div>
       <BeforeAfter a={pct(huisZon, zon)} b={pct(eigen, zon)} la="alleen huis" lb="met auto" />
     </Blok>
   );
@@ -63,7 +63,7 @@ function LadenOpZon({ v, vb }) {
   const deel = (m) => Math.round((m.zon / m.auto) * 100);
   return (
     <Uitklap titel="Auto laden op zon" sub={`${pz}% van de laadstroom kwam van je dak${echt ? "" : " · voorbeeld"}`}>
-      <div className="vb-mini hoog" role="img" aria-label="Deel zon in de auto per maand">{lm.map((m) => <span key={m.ym} title={`${maandNaam(m.ym)}: ${deel(m)}%`}><b className="num">{deel(m)}</b><i style={{ height: `${Math.max(2, deel(m) * 0.7)}%`, background: "var(--sunf)" }} /><em>{MND[+m.ym.slice(5) - 1][0]}</em></span>)}</div>
+      <div className="vb-mini hoog" role="img" aria-label="Deel zon in de auto per maand">{lm.map((m) => <span key={m.ym} title={`${maandNaam(m.ym)}: ${deel(m)}%`}><b className="num">{deel(m)}</b><i className="g-zon" style={{ height: `${Math.max(4, deel(m) * 0.7)}%` }} /><em>{MND[+m.ym.slice(5) - 1][0]}</em></span>)}</div>
       <p className="note">Procent zon per maand.</p>
     </Uitklap>
   );
@@ -96,15 +96,15 @@ function Kosten({ v, vb, tariffs }) {
         {m.map((r) => (
           <div key={r.ym} title={`${maandNaam(r.ym)}: gas ${euro(r.gas, 0)}, stroom ${euro(r.stroom, 0)} (${r.n} dagen)`}>
             <span style={{ flexGrow: hoog }}>
-              <i style={{ height: `${(r.gas / hoog) * 100}%`, background: "var(--gas)" }} />
-              <i style={{ height: `${(Math.max(0, r.stroom) / hoog) * 100}%`, background: "var(--grid)" }} />
+              <i className="g-gas" style={{ height: `${(r.gas / hoog) * 100}%` }} />
+              <i style={{ height: `${(Math.max(0, r.stroom) / hoog) * 100}%` }} />
             </span>
-            {laag > 0 && <span className="onder" style={{ flexGrow: laag }}><i style={{ height: `${(Math.max(0, -r.stroom) / laag) * 100}%`, background: "var(--good)" }} /></span>}
+            {laag > 0 && <span className="onder" style={{ flexGrow: laag }}><i style={{ height: `${(Math.max(0, -r.stroom) / laag) * 100}%` }} /></span>}
           </div>
         ))}
       </div>
       <div className="vb-kost-as" style={{ gridTemplateColumns: `repeat(${m.length},minmax(0,1fr))` }}>{m.map((r) => <span key={r.ym} className="mute">{MND[+r.ym.slice(5) - 1][0]}<b className="num">{nf(som1(r))}</b></span>)}</div>
-      <div className="legend"><span><i style={{ background: "var(--gas)" }} />gas</span><span><i style={{ background: "var(--grid)" }} />stroom</span>{laag > 0 && <span><i style={{ background: "var(--good)" }} />stroom levert geld op</span>}</div>
+      <div className="legend"><span><i className="gf-k g-gas" />gas</span><span><i className="gf-k" />stroom</span>{laag > 0 && <span><i style={{ background: "var(--good)" }} />stroom levert geld op</span>}</div>
     </Blok>
   );
 }
