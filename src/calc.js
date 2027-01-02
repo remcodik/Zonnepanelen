@@ -8,12 +8,12 @@ export function tariffFor(tariffs, date) {
   return t;
 }
 
-// Waarde van zonnestroom in euro's: 30% zelf gebruikt (schatting), de rest teruggeleverd.
-export function euroValue(days, tariffs) {
+// Waarde van zonnestroom in euro's: een deel zelf gebruikt (30% als het echte deel onbekend is), de rest teruggeleverd.
+export function euroValue(days, tariffs, deel) {
   let eur = 0;
   let covered = 0;
   for (const d of days) {
-    const w = opwekWaarde(tariffFor(tariffs, d.date), d.date);
+    const w = opwekWaarde(tariffFor(tariffs, d.date), d.date, deel);
     if (w == null) continue;
     eur += (d.wh / 1000) * w;
     covered += 1;

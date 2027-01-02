@@ -14,7 +14,7 @@ export function zonWaarde(t, date) {
 }
 
 // Gemiddelde waarde van een opgewekte kWh: het eigen deel bespaart inkoop, de rest gaat terug.
-export function opwekWaarde(t, date) {
+export function opwekWaarde(t, date, deel = EIGEN_DEEL) {
   const terug = zonWaarde(t, date);
-  return terug == null || t.stroom == null ? null : EIGEN_DEEL * t.stroom + (1 - EIGEN_DEEL) * terug;
+  return terug == null || t.stroom == null ? null : deel * t.stroom + (1 - deel) * terug;
 }
