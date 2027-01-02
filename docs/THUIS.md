@@ -15,7 +15,7 @@ De API's (`/api/enphase`, `/api/settings`, ...), de cron en de ntfy-melding zijn
 - Inzicht, Zon: alle jaren tot en met vandaag naast elkaar, euro per maand, en een waarschuwing als gisteren veel te laag was
   (zelfde regel als de ntfy-melding, `api/_lib/anomaly.js`). De waarschuwing staat ook op Dag.
 - `#nu/alles`: kerncijfers, stroomkaart met cirkels, ring van vandaag, weer, regen, afval, agenda en reistijd.
-- Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en 3,25 km per procent accu (winter, snelweg).
+- Auto rekent met de Google-afstand van de bestemming op die dag (heen en terug) en de bereiklijn van "Bereik en temperatuur" (terugval: wat de auto meldt, anders 3,25 km per procent).
 - Roomba: "Ik ga weg" slaat hem over na 3 dagen per week of als hij vandaag al zoog (`/api/thuis/roomba`, HA-historie).
   De regel in Home Assistant heeft dezelfde grens (zie Slimme regels).
 
@@ -478,4 +478,4 @@ Auto > Laden, onder het laadadvies (`screens/Bereik.jsx`): hoe ver je komt bij w
 - De km-stand per uur staat in de uurmetingen (`kmStand` in `uren:v1:*`). Temperatuur: Open-Meteo bij de woonplaats, bewaard per rit in Redis (`bereik:temp:v1`).
 - Alles in de kaart geldt voor de laadlimiet (80% bijvoorbeeld), ook de grafiek; het bereik bij 100% staat er klein onder.
 - De km-stand mag tijdens het laden nakomen: die telt dan nog bij de rit ervoor. Zonder bruikbare rit zegt de kaart hoeveel km er gemeten is en wat het langste stuk was (`stand`).
-- De accubalk bovenaan blijft het bereik gebruiken dat de auto zelf meldt.
+- De accubalk bovenaan rekent met dezelfde lijn (`useBereik.js`), bij de temperatuur van het vertrek, en zegt wat er na de eerstvolgende werkdag over is zonder te laden en met laden tot de limiet. Het bereik dat de auto zelf meldt staat er klein onder en is de terugval als de metingen of het weer ontbreken.

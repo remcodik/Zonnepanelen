@@ -1,28 +1,26 @@
 // Auto > Laden: hoe ver je komt bij welke buitentemperatuur, met de accu op je laadlimiet. Rekenwerk in ../bereik.js.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { getJson } from "../api.js";
+import { useMemo, useRef, useState } from "react";
+import { useBereik } from "../useBereik.js";
 import { nf, nlDate, addDays, dayLabel, time } from "../format.js";
-import { bereikLijn, T_MIN, T_MAX } from "../bereik.js";
+import { bereikLijn, tempBij, rond5 as tien, T_MIN, T_MAX } from "../bereik.js";
 import { Gloei, Verloop } from "../grafiek.jsx";
 import Uitklap from "./Uitklap.jsx";
 
 const B = 335, H = 214, L = 34, R = 325, O = 184, TOP = 14;
 const X = (t) => L + ((Math.max(T_MIN, Math.min(T_MAX, t)) - T_MIN) / (T_MAX - T_MIN)) * (R - L);
 const graad = (t) => `${nf(Math.round(t) || 0)} °C`;
-const tien = (km) => Math.round(km / 5) * 5;
 
 export default function Bereik({ d, ctx }) {
-  const [data, setData] = useState(null);
+  const data = useBereik();
   const [kies, setKies] = useState(null);
   const vak = useRef();
-  useEffect(() => { let weg = false; getJson("/api/thuis/bereik").then((r) => !weg && setData(r)).catch(() => !weg && setData({ ritten: [], temp: null })); return () => { weg = true; }; }, []);
   const ritten = useMemo(() => data?.ritten || [], [data]);
   const lijn = useMemo(() => bereikLijn(ritten), [ritten]);
   if (!data) return null;
 
   const nu = data.temp?.nu ?? null, limiet = d.car.target || 80;
-  const vertrek = ctx.departure && data.temp?.uren.find(([t]) => ctx.departure >= t && ctx.departure < t + 3600000);
-  const dag = vertrek && (nlDate(ctx.departure) === nlDate() ? "Vandaag" : nlDate(ctx.departure) === addDays(nlDate(), 1) ? "Morgen" : "Vertrek");
+  const vertrek = tempBij(data.temp, ctx.departure);
+  const dag = vertrek != null && (nlDate(ctx.departure) === nlDate() ? "Vandaag" : nlDate(ctx.departure) === addDays(nlDate(), 1) ? "Morgen" : "Vertrek");
   const haal = (q) => lijn.km(q, limiet); // alles in deze kaart geldt voor de laadlimiet
   const t = kies ?? nu ?? 10, ver = haal(t), minder = Math.round((1 - ver / haal(20)) * 100);
 
@@ -63,7 +61,7 @@ export default function Bereik({ d, ctx }) {
       {geen && <p className="note">{geen}</p>}
       <p className="note">{minder > 0 ? `Bij ${graad(t)} kom je ${minder}% minder ver dan bij 20 °C. ` : ""}Op {limiet}%, je laadlimiet:</p>
       <div className="hz-drie" style={{ marginTop: 0 }}>
-        {vertrek ? vakje(`${dag} ${time(ctx.departure)}`, vertrek[1]) : vakje("Zachte dag", 10)}
+        {vertrek != null ? vakje(`${dag} ${time(ctx.departure)}`, vertrek) : vakje("Zachte dag", 10)}
         {vakje("Vorst", -5)}
         {vakje("Zomer", 20)}
       </div>
