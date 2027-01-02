@@ -12,6 +12,7 @@ import { rgbToHex, hexToRgb, kelvinToHex } from "./format.js";
 import { komende } from "./agenda.js";
 import { useScenes, sceneTargets } from "./scenes.js";
 import { deurbelStand } from "./deurbel.js";
+import { ketelBrandt } from "./ketel.js";
 import { bijTerugkomst } from "./terug.js";
 import { lampCaps } from "./caps.js";
 
@@ -501,6 +502,7 @@ export function useThuis() {
     loadAgenda,
     loadHa,
     ...extra,
+    ketel: live ? (stil ? null : ketelBrandt(states)) : false, // brandt hij? null = niet te zien
     sources,
     car,
     carAction,

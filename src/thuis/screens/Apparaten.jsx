@@ -7,6 +7,7 @@ import { laadStatus } from "../laadstatus.js";
 import { nf, nlDate, time } from "../format.js";
 import { APPARATEN } from "../beurten.js";
 import { roombaStand, roombaWeek } from "../roomba.js";
+import { KETEL_BRANDT, KETEL_RUST } from "../ketel.js";
 import Vaatwasser, { vaatStand } from "./Vaatwasser.jsx";
 import { useBeurtTekst } from "./Beurten.jsx";
 import Tegel from "./Tegel.jsx";
@@ -98,6 +99,14 @@ export default function Apparaten({ d, ctx, all, go, sub, toon }) {
       <Rij id="vaat" icon={P.vaat} kleur="var(--gas)" naam="Vaatwasser" status={vaatStand(d)} open={sub === "vaat"}>
         <Vaatwasser d={d} />
         <Tegels list={bij((id) => id === "beurt-vaat")} />
+      </Rij>
+    ),
+    ketel: (
+      <Rij id="ketel" icon={P.heat} kleur="var(--gas)" naam="Cv-ketel" open={sub === "ketel"}
+        status={`${d.ketel == null ? "Niet te zien of hij brandt" : d.ketel ? `Brandt, ongeveer ${KETEL_BRANDT} W stroom` : `Brandt niet, ongeveer ${KETEL_RUST} W stroom`}${vb}`}>
+        <p className="note">Of hij brandt leidt de app af uit de gasmeter, een paar minuten later. Het stroomverbruik is geschat uit de handleiding, tot je hem met de meetstekker meet.</p>
+        <button className="act-link" onClick={() => go("inzicht", "gas")}>Gasverbruik ›</button>
+        <button className="act-link" onClick={() => go("huis", "stekker")}>Meten met de meetstekker ›</button>
       </Rij>
     ),
     meten: (
