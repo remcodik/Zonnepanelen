@@ -6,7 +6,7 @@ import { demoHours } from "../../api/_lib/dynamisch.js";
 import { splits, samenvatting, gasOverzicht, mediaan } from "../../api/_lib/verbruik.js";
 import { gasPrognose, jaardeel, warmDeel } from "../../api/_lib/doelen.js";
 import { stroomOpDag } from "../../api/_lib/gemiddelde.js";
-import { afEnToe, staatAltijdAan } from "../../api/_lib/stekker.js";
+import { afEnToe } from "../../api/_lib/stekker.js";
 import { tariffFor, zonWaarde, SALDERING_END } from "../calc.js";
 import { addDays, nlDate, nlHour } from "./format.js";
 
@@ -166,7 +166,7 @@ export function naWijziging(v, op) {
 // apparaten = wat de meetstekker mat. Wat een altijd-aan-apparaat boven het laagste nachtuur gebruikt (een koelkast slaat aan en af),
 // gaat af van wat je aanzet. Zo blijft de som gelijk aan de meter, tenzij de metingen samen hoger zijn dan het hele huis.
 export function waarHetInZit(totaal, basis, apparaten) {
-  const l = apparaten.filter((a) => a.genoeg && a.perDag > 0 && !afEnToe(a.naam)).map((a) => ({ naam: a.naam, kwh: a.perDag, dagen: a.dagen, vast: a.vast, soort: staatAltijdAan(a.naam) ? "altijd" : "soms" }));
+  const l = apparaten.filter((a) => a.genoeg && a.perDag > 0 && !afEnToe(a.naam)).map((a) => ({ naam: a.naam, kwh: a.perDag, dagen: a.dagen, vast: a.vast, soort: a.altijd ? "altijd" : "soms" }));
   const altijd = l.filter((x) => x.soort === "altijd").sort((a, b) => b.kwh - a.kwh), soms = l.filter((x) => x.soort === "soms").sort((a, b) => b.kwh - a.kwh);
   const onbekend = Math.max(0, basis - som(altijd, (x) => x.kwh)), rest = Math.max(0, totaal - onbekend - som(l, (x) => x.kwh));
   const delen = [...altijd, { naam: "Altijd aan, onbekend", soort: "onbekend", kwh: onbekend }, ...soms, { naam: soms.length ? "De rest die je aanzet" : "Wat je aanzet", soort: "rest", kwh: rest }].filter((x) => x.kwh >= 0.05);

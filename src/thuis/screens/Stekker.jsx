@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Icon, P } from "../icons.jsx";
 import { nf, euro, time, nlDate } from "../format.js";
 import { nlTs } from "../../../api/_lib/nltime.js";
-import { DAG, MAX_NAAM, WEEK, getal, inWinter, uitkomst } from "../../../api/_lib/stekker.js";
+import { DAG, MAX_NAAM, WEEK, getal, inLijst, inWinter, sleutel, uitkomst } from "../../../api/_lib/stekker.js";
 import { useStekker, begin, leesAf, stop, wijzig, verwijder } from "../stekker.js";
 import { watt } from "../aan.js";
 import { Q } from "../viz.jsx";
@@ -24,6 +24,12 @@ const Moment = ({ label, dag, tijd, zetDag, zetTijd }) => (
 );
 // Een minuut heeft geen seconden: "nu" mag niet voor een net ingevulde tijd liggen, dus alleen een echte wijziging telt.
 const ts = (dag, tijd, was) => (dag && tijd ? (was != null && dag === nlDate(was) && tijd === time(was) ? was : nlTs(dag, tijd)) : null);
+
+// Alleen bij een eigen naam: van de apparaten in de lijst weet de app het al.
+const Altijd = ({ aan, zet, uit }) => (
+  <div className="st-altijd"><span>Staat altijd aan<small>Blijft dan met een gemiddelde bij Nu in huis staan</small></span>
+    <button className="switch" aria-label="Staat altijd aan" aria-pressed={aan} disabled={uit} onClick={() => zet(!aan)}><span /></button></div>
+);
 
 function useVerstuur(klaar) {
   const [bezig, setBezig] = useState(false);
@@ -52,13 +58,15 @@ function Kies({ st, naam: naam0, klaar }) {
   const [dag, setDag] = useState(nlDate(nu0));
   const [tijd, setTijd] = useState(time(nu0));
   const [kwh, setKwh] = useState("");
+  const [altijd0, setAltijd] = useState(null); // null = niet aangeraakt: wat de app al wist
+  const eigen = naam.trim() !== "" && !inLijst(naam), altijd = altijd0 ?? [st.app, ...st.klaar].some((a) => a?.altijd && sleutel(a.naam) === sleutel(naam));
   const [zelf, setZelf] = useState(false); // stand zelf invullen, ook al leest de app hem
   const s = useVerstuur(klaar || (() => {})), leest = st.kwh != null && !zelf;
   const op = () => {
     const start = ts(dag, tijd, nu0), v = getal(kwh);
     if (!start) return s.setFout("Vul de dag en tijd in");
     if (!leest && v == null) return s.setFout("Vul de stand van de stekker in");
-    return s.doe(() => begin({ naam, start: start === nu0 ? Date.now() : start, begin: leest ? undefined : v }).catch((e) => { if (/Vul de stand/.test(e.message)) setZelf(true); throw e; }));
+    return s.doe(() => begin({ naam, start: start === nu0 ? Date.now() : start, begin: leest ? undefined : v, ...(eigen && { altijd }) }).catch((e) => { if (/Vul de stand/.test(e.message)) setZelf(true); throw e; }));
   };
   return (
     <div className="bt-form">
@@ -69,6 +77,7 @@ function Kies({ st, naam: naam0, klaar }) {
         <button aria-pressed={anders} onClick={() => { setNaam(""); setAnders(true); }}>Iets anders</button>
       </div>
       {anders && <div className="bt-tijd een"><label>Welk apparaat?<input value={naam} maxLength={MAX_NAAM} placeholder="Bijv. aquarium" onChange={(e) => setNaam(e.target.value)} /></label></div>}
+      {eigen && <Altijd aan={altijd} zet={setAltijd} />}
       <Moment label="Sinds" dag={dag} tijd={tijd} zetDag={setDag} zetTijd={setTijd} />
       {leest ? <p className="note">De app leest de stand zelf. <button className="act-link" onClick={() => setZelf(true)}>Zelf invullen ›</button></p>
         : <Kwh label="Stand van de stekker op dat moment (kWh)" v={kwh} zet={setKwh} hint={st.metingen.length ? null : "Staat in de app van de stekker. Een nieuwe stekker begint op 0."} />}
@@ -87,14 +96,15 @@ function Stand({ m, eruit, klaar }) {
 }
 
 function Wijzig({ m, klaar }) {
-  const [f, setF] = useState({ naam: m.naam, d1: nlDate(m.start), t1: time(m.start), begin: tekst(m.begin), ...(m.eind && { d2: nlDate(m.eind), t2: time(m.eind), stand: tekst(m.stand) }) });
+  const [f, setF] = useState({ naam: m.naam, altijd: m.altijd, d1: nlDate(m.start), t1: time(m.start), begin: tekst(m.begin), ...(m.eind && { d2: nlDate(m.eind), t2: time(m.eind), stand: tekst(m.stand) }) });
   const [zeker, setZeker] = useState(false);
   const s = useVerstuur(klaar), zet = (n) => (v) => setF((x) => ({ ...x, [n]: v }));
   const getalOf = (t, was) => (t === tekst(was) ? was : getal(t)); // niet aangeraakt: de precieze waarde houden
-  const op = () => s.doe(() => wijzig(m.id, { naam: f.naam, start: ts(f.d1, f.t1, m.start), begin: getalOf(f.begin, m.begin), ...(m.eind && { eind: ts(f.d2, f.t2, m.eind), stand: getalOf(f.stand, m.stand) }) }));
+  const op = () => s.doe(() => wijzig(m.id, { naam: f.naam, ...(f.altijd != null && { altijd: f.altijd }), start: ts(f.d1, f.t1, m.start), begin: getalOf(f.begin, m.begin), ...(m.eind && { eind: ts(f.d2, f.t2, m.eind), stand: getalOf(f.stand, m.stand) }) }));
   return (
     <div className="bt-form">
       <div className="bt-tijd een"><label>Apparaat<input value={f.naam} maxLength={MAX_NAAM} onChange={(e) => zet("naam")(e.target.value)} /></label></div>
+      {!m.eind && f.naam.trim() && !inLijst(f.naam) && <Altijd aan={!!f.altijd} zet={zet("altijd")} />}
       <Moment label="Begin" dag={f.d1} tijd={f.t1} zetDag={zet("d1")} zetTijd={zet("t1")} />
       <Kwh label="Stand bij het begin (kWh)" v={f.begin} zet={zet("begin")} />
       {m.eind && <><Moment label="Einde" dag={f.d2} tijd={f.t2} zetDag={zet("d2")} zetTijd={zet("t2")} /><Kwh label="Stand bij het einde (kWh)" v={f.stand} zet={zet("stand")} /></>}
@@ -138,6 +148,17 @@ function Nu({ st, kies }) {
   );
 }
 
+// Achteraf aangeven, bij de nieuwste meting van dit apparaat.
+function AltijdRij({ a }) {
+  const m = a.metingen.at(-1), [bezig, setBezig] = useState(false), [fout, setFout] = useState(null);
+  const zet = async (altijd) => {
+    setBezig(true); setFout(null);
+    try { await wijzig(m.id, { naam: m.naam, start: m.start, begin: m.begin, eind: m.eind, stand: m.stand, altijd }); } catch (e) { setFout(e.message); }
+    setBezig(false);
+  };
+  return <><Altijd aan={a.altijd} zet={zet} uit={bezig} />{fout && <p className="rc-fout" role="alert">{fout}</p>}</>;
+}
+
 function Rij({ a, demo, opnieuw }) {
   const [open, setOpen] = useState(false);
   const [wijzigt, setWijzigt] = useState(null);
@@ -151,6 +172,7 @@ function Rij({ a, demo, opnieuw }) {
       {open && <div className="bt-in">
         {demo && <Q q="demo" />}
         {a.perJaar != null && <p className="note">Dat is {nf(a.perJaar)} kWh per jaar, als het zo doorgaat.{inWinter(a.naam) ? " Hij staat in de garage: in de zomer gebruikt hij meer dan in de winter." : ""}</p>}
+        {!inLijst(a.naam) && <AltijdRij a={a} />}
         {a.metingen.map((m) => (wijzigt === m.id ? <Wijzig key={m.id} m={m} klaar={() => setWijzigt(null)} /> : (
           <div key={m.id} className="nt-rij"><span className="nt-tekst"><b>{k(m.stand - m.begin)} kWh</b><small>{dagTxt(m.start)} {time(m.start)} tot {dagTxt(m.eind)} {time(m.eind)}</small></span><button className="nt-wijzig" aria-label={`Wijzig meting van ${dagTxt(m.start)}`} onClick={() => setWijzigt(m.id)}>Wijzig</button></div>
         )))}

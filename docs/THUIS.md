@@ -319,7 +319,7 @@ Een uur zonder meting is een gat. Tik, sleep of gebruik de pijltjes om een uur t
 
 Waar het in zit (1 jan, `waarHetInZit` in `verbruik.js`): de gemiddelde dag van het huis verdeeld in apparaten die de meetstekker minstens
 een dag mat, "Altijd aan, onbekend" (het laagste nachtuur min de gemeten apparaten die altijd aan staan, `altijd` in `LIJST` van
-`api/_lib/stekker.js`) en "Wat je aanzet" (de rest). De garagekoelkast (`afEnToe`) telt niet mee, die staat meestal uit. Een apparaat dat niet
+`api/_lib/stekker.js` of zelf gekozen bij een eigen naam) en "Wat je aanzet" (de rest). De garagekoelkast (`afEnToe`) telt niet mee, die staat meestal uit. Een apparaat dat niet
 in de lijst staat, telt bij wat je aanzet. Meten gebeurt op andere dagen dan het gemiddelde, dus het is een benadering. Dagdelen staan ingeklapt.
 
 ## Gas (27 dec)
@@ -387,7 +387,7 @@ Tijdens het rijden geeft de Škoda geen locatie door. Zonder Škoda-gegevens too
 - Verbruik = kWh-teller min de stand bij het begin. Per jaar = gemiddelde per dag x 365 x stroomtarief, pas na 1 dag; "voorlopig" tot 7 dagen. Twee keer gemeten telt samen.
 - De lijst staat in `LIJST` (`api/_lib/stekker.js`), iets anders typen kan ook. Ventilatie (Perilex) en inductie passen niet op een gewone stekker.
 - Met Home Assistant (HomeWizard Energy Socket): `vindStekker` koppelt vermogen en teller vanzelf als er precies één stekker is; anders bij Instellingen > Aansluiten. Is de stekker al uit het stopcontact, dan telt de laatste stand van de 6 uur ervoor. HomeWizard geeft bij teller 0 "onbekend" door: dan vraagt de app de stand.
-- HomeWizard geeft het vermogen dubbel door ("Vermogen" en "Vermogen fase 1"). `discoverDevices` slaat een fase over als het totaal er ook is, anders staat het apparaat twee keer bij "Nu in huis". Het totaal daar is altijd de slimme meter, niet de som van de regels. Een apparaat dat altijd aan staat (`altijd` in `LIJST`) en minstens een dag gemeten is, blijft bij "Nu in huis" staan als de stekker verhuist: met zijn gemiddelde, als "geschat". Dat gaat van Overig af (2 jan).
+- HomeWizard geeft het vermogen dubbel door ("Vermogen" en "Vermogen fase 1"). `discoverDevices` slaat een fase over als het totaal er ook is, anders staat het apparaat twee keer bij "Nu in huis". Het totaal daar is altijd de slimme meter, niet de som van de regels. Een apparaat dat altijd aan staat (`altijd` in `LIJST`) en minstens een dag gemeten is, blijft bij "Nu in huis" staan als de stekker verhuist: met zijn gemiddelde en ± ervoor, als "geschat". Bij een eigen naam kiest Remco "Staat altijd aan" (`altijd` bij de meting, ook achteraf bij Al gemeten); bij namen uit de lijst geldt de lijst. De pompen (`wisselt`) krijgen "draait niet steeds" erbij. "Waar het in zit" volgt dezelfde keuze. Dat gaat van Overig af (2 jan).
 - Zonder Home Assistant vul je de stand met de hand in. Beide gaan door elkaar, zolang het dezelfde teller is.
 - De app kan de stekker niet uitzetten: er hangt een vriezer aan.
 - Opslag: Redis-hash `thuis:stekker`; de laatst gelezen stand in `thuis:stekker:laatst` (voor als de Pi weg is).
