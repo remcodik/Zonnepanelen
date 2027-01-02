@@ -23,15 +23,13 @@ const VAST = [
 // Een slimme lamp die uit is luistert nog: 0,32 tot 0,37 W gemeten (blog.didierstevens.com).
 export const LAMP_UIT = 0.35;
 
-// over = wat er na alle bekende regels van de meter overblijft: de schattingen komen daar samen nooit boven.
-// Brandt de ketel, dan heeft die zijn eigen regel (`brandt`), maar hij deelt wel mee in wat de meter overlaat.
+// Het zijn gemiddelden, dus ze blijven gelijk als de meter even minder aangeeft; het scherm zegt dat er dan bij.
+// Brandt de ketel, dan heeft die zijn eigen regel (`brandt`).
 // staatEr = namen die al een eigen regel hebben, gemeten = eerdere metingen met een gemiddelde per dag.
-export function altijdAan({ over, staatEr, gemeten, laadt, brandt }) {
+export function altijdAan({ staatEr, gemeten, laadt, brandt }) {
   const al = new Set(staatEr.map(sleutel));
-  const l = VAST.filter((x) => !(x.id === "laadpaal" && laadt) && ![x.naam, ...(x.ook || [])].some((n) => al.has(sleutel(n)))).map((x) => {
+  return VAST.filter((x) => !(x.id === "laadpaal" && laadt) && ![x.naam, ...(x.ook || [])].some((n) => al.has(sleutel(n)))).map((x) => {
     const m = gemeten.find((a) => a.genoeg && a.perDag > 0 && sleutel(a.naam) === sleutel(x.naam));
     return m ? { ...x, w: (m.perDag * 1000) / 24, meting: true } : x.id === "ketel" && brandt ? { ...x, naam: "Cv-ketel", w: KETEL_BRANDT, brandt } : x;
-  });
-  const som = l.reduce((n, x) => n + x.w, 0), past = som > 0 ? Math.min(1, Math.max(0, over) / som) : 0;
-  return { som, minder: past < 0.995, delen: l.map((x) => ({ ...x, nu: x.w * past })).sort((a, b) => b.w - a.w) };
+  }).sort((a, b) => b.w - a.w);
 }

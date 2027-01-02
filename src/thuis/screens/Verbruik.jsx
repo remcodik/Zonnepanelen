@@ -4,7 +4,7 @@
 //   auto       laadpaal (of 0)
 //   lampen     schatting uit helderheid × vermogen per lamp (zoals PowerCalc)
 //   apparaten  meetstekker als die er is, anders een gemiddelde schatting
-//   altijd aan opgezochte schatting van wat altijd aan staat (altijdaan.js), nooit meer dan de meter overlaat
+//   altijd aan opgezochte schatting van wat altijd aan staat (altijdaan.js)
 //   overig     (woning + auto) − de rest (oven, kookplaat, pc, wasmachine, ketel die brandt…)
 import { useEffect, useMemo, useState } from "react";
 import { getJson } from "../api.js";
@@ -86,12 +86,12 @@ export function useBreakdown(d) {
     });
     const known = parts.reduce((a, p) => a + p.w, 0);
     // Wat altijd aan staat en niet gemeten is: een opgezochte schatting, uit te klappen per apparaat.
-    const vast = e.huis == null ? null : altijdAan({ over: huis - known, staatEr: parts.map((p) => p.name), gemeten: JSON.parse(metingen), laadt: e.auto > 50, brandt: d.ketel === true });
-    const ketel = vast?.delen.find((x) => x.brandt), rest = vast ? vast.delen.filter((x) => x !== ketel) : [];
-    const kw = ketel?.nu ?? 0, vw = rest.reduce((a, x) => a + x.nu, 0);
+    const vast = e.huis == null ? [] : altijdAan({ staatEr: parts.map((p) => p.name), gemeten: JSON.parse(metingen), laadt: e.auto > 50, brandt: d.ketel === true });
+    const ketel = vast.find((x) => x.brandt), rest = vast.filter((x) => x !== ketel);
+    const kw = ketel?.w ?? 0, vw = rest.reduce((a, x) => a + x.w, 0);
     if (kw >= 1) parts.push({ id: "ketel", name: "Cv-ketel (brandt)", w: kw, how: "geschat", gemJaar: null, sub: "gasmeter liep net; draait niet steeds, dus geen bedrag per jaar" });
-    if (vw >= 1) parts.push({ id: "vast", name: "Altijd aan, geschat", w: vw, how: "geschat", gemJaar: rest.reduce((a, x) => a + x.w, 0) * 8.76, sub: vast.minder ? "de meter laat nu minder over, dus verlaagd" : null,
-      kids: rest.map((x) => ({ id: x.id, name: x.naam, w: x.nu, how: "geschat", jaar: x.w * 8.76, meting: x.meting })) });
+    if (vw >= 1) parts.push({ id: "vast", name: "Altijd aan, geschat", w: vw, how: "geschat", gemJaar: vw * 8.76,
+      kids: rest.map((x) => ({ id: x.id, name: x.naam, w: x.w, how: "geschat", jaar: x.w * 8.76, meting: x.meting })) });
     const overig = Math.max(0, huis - known - vw - kw);
     parts.push({ id: "overig", name: "Overig", w: overig, c: "var(--bar)", how: "berekend", sub: vw >= 1 && overig >= 1 ? d.ketel == null ? "nog onbekend, bijv. de ketel als hij brandt" : "nog onbekend" : null });
     // Zonder Home Assistant is alles een voorbeeld: zeg dat dan ook.
@@ -165,12 +165,12 @@ export default function Verbruik({ d, sluip }) {
             </div>
           ))}
         </div>
-        {teveel >= 5 && <p className="note">De regels zijn samen {nf(teveel)} W meer dan je slimme meter meet. Wat geschat is, gebruikt nu dus minder.</p>}
+        {teveel >= 5 && <p className="note">Samen {nf(teveel)} W meer dan de {nf(meter)} W die je huis nu gebruikt. ± is een gemiddelde: een koelkast of vriezer staat vaak even stil.{d.energy.zon > 20 ? " Schijnt de zon, dan kan de zonmeting ook even achterlopen en lijkt je huis te zuinig." : ""}</p>}
         {auto && <div className="va-rij"><span><i style={{ background: "var(--car)" }} />Auto laadt<small>telt niet mee, wordt vergoed</small></span><b className="num">{nf(auto.w)} W</b><Q q={b.live ? auto.how : "demo"} /></div>}
         <div className="nk-legend" style={{ justifyContent: "flex-start" }}>{["gemeten", "afgeleid", "berekend", "geschat", ...(d.live ? [] : ["demo"])].map((k) => <span key={k}><span className={`qd q-${k}`} />{k === "demo" ? "voorbeeld" : k}</span>)}</div>
         <details className="va-uitleg">
           <summary>Hoe weet de app dit?</summary>
-          <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid, plus 0,35 W voor elke slimme lamp die uit staat. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. Wat altijd aan staat en eerder aan de meetstekker hing, telt mee met zijn gemiddelde (±); een vriezer of pomp slaat aan en af, dus op dit moment kan het meer of minder zijn. "Altijd aan, geschat" is opgezocht per soort apparaat, niet bij jou gemeten. Meet je zo'n regel met de meetstekker, dan komt je eigen meting ervoor in de plaats. De schattingen zijn samen nooit meer dan wat de meter overlaat. De rest is Overig: wat de app niet kent, zoals de oven. Of de cv-ketel brandt, leidt de app af uit de gasmeter, een paar minuten later; hoeveel stroom hij dan gebruikt is geschat uit de handleiding. "/jr" is wat het kost als het een jaar zo zou blijven; bij de meetstekker is dat het gemiddelde van de meting, vanaf 1 dag.</p>
+          <p className="note">Je slimme meter ziet alleen het totaal. Lampen schat de app uit de helderheid, plus 0,35 W voor elke slimme lamp die uit staat. Tv, Roomba, vaatwasser en kookplaat schat de app uit hun stand, tot hij van een groot apparaat heeft geleerd hoeveel je huisverbruik springt als het aan gaat ("afgeleid"). Alles met een eigen vermogensmeting in Home Assistant verschijnt hier vanzelf. Wat altijd aan staat en eerder aan de meetstekker hing, telt mee met zijn gemiddelde (±); een vriezer of pomp slaat aan en af, dus op dit moment kan het meer of minder zijn. "Altijd aan, geschat" is opgezocht per soort apparaat, niet bij jou gemeten. Meet je zo'n regel met de meetstekker, dan komt je eigen meting ervoor in de plaats. De rest is Overig: wat de app niet kent, zoals de oven. Of de cv-ketel brandt, leidt de app af uit de gasmeter, een paar minuten later; hoeveel stroom hij dan gebruikt is geschat uit de handleiding. "/jr" is wat het kost als het een jaar zo zou blijven; bij de meetstekker is dat het gemiddelde van de meting, vanaf 1 dag.</p>
         </details>
       </Uitklap>
 
