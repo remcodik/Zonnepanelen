@@ -163,9 +163,9 @@ export const COMPUTED = { [POWER.huis]: 'rekent de app zelf uit' };
 // - est:   schatting in de app als er geen meter is (gemiddeld vermogen in W)
 // Lampen worden in de app geschat uit helderheid × LAMP_W (of PowerCalc in HA).
 export const APPLIANCES = [
-  { id: 'koel', name: 'Koelkast en vriezer', meter: 'sensor.koelkast_vermogen', est: 45, c: '#5BC8EE' },
-  { id: 'vaat', name: 'Vaatwasser', meter: 'sensor.vaatwasser_vermogen', est: null, c: '#5E9BFF' },
-  { id: 'tv', name: 'TV-hoek', meter: 'sensor.tv_vermogen', est: null, c: '#A98CFF' },
+  { id: 'koel', name: 'Koelkast en vriezer', meter: 'sensor.koelkast_vermogen', est: 45 },
+  { id: 'vaat', name: 'Vaatwasser', meter: 'sensor.vaatwasser_vermogen', est: null },
+  { id: 'tv', name: 'TV-hoek', meter: 'sensor.tv_vermogen', est: null },
 ];
 // Eén meetstekker die van apparaat naar apparaat gaat (Huis > Meetstekker). Welk apparaat erin zit, kiest Remco in de app.
 export const STEKKER = { kwh: 'sensor.meetstekker_energie', w: 'sensor.meetstekker_vermogen' };

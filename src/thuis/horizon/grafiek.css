@@ -15,8 +15,11 @@
 /* Beursprijs: goedkoop, gemiddeld en duur als tinten van stroom */
 :root.hz{--p1:#62B6F2;--p2:#B3B8E4;--p3:#36349E}
 :root.hz.dark{--p1:#8FE9FF;--p2:#454C8C;--p3:#7C7BFF}
-:root.hz{--deel1:#35B8D6;--deel2:#1D86B8;--deel3:#8E5BD0;--deel-onbekend:#B4B6CC;--deel-soms:#B98BEA;--deel-rest:#5250E0}
-:root.hz.dark{--deel1:#8FE9FF;--deel2:#3FA9DE;--deel3:#E3B5FF;--deel-onbekend:#4A5590;--deel-soms:#B98BFF;--deel-rest:#7C7BFF}
+/* Apparaten in huis (apparaatkleur.js): ver uit elkaar in tint en helderheid; geel, turquoise en koraal blijven van zon, gas en auto */
+:root.hz{--ap1:#1F4FE0;--ap2:#D65BEA;--ap3:#8FD3F7;--ap4:#1E8FD8;--ap5:#8A1C80;--ap6:#4C17A8;--ap7:#9F84F2;--ap8:#141B45}
+:root.hz.dark{--ap1:#2F66FF;--ap2:#F07CFF;--ap3:#B2E6FF;--ap4:#2FA8F5;--ap5:#B02FA6;--ap6:#7232E0;--ap7:#B59CFF;--ap8:#FFFFFF}
+:root.hz{--deel-onbekend:#B4B6CC;--deel-rest:#5250E0}
+:root.hz.dark{--deel-onbekend:#4A5590;--deel-rest:#7C7BFF}
 :root.hz{--gl-kaart:#FFFFFF;--gl-zweem:9%;--gl-gloed:0%;--gl-leeg:#E9E6DC;--gl-rust:.72;--gl-dof:.38}
 :root.hz.dark{--gl-kaart:#10162F;--gl-zweem:20%;--gl-gloed:60%;--gl-leeg:#1E2750;--gl-rust:.62;--gl-dof:.34}
 
@@ -171,4 +174,4 @@
 .ls i{flex:1;min-width:0;max-width:18px;margin:0 auto;border-radius:8px;background:linear-gradient(var(--b),var(--a))}
 .ls i.niet{background:var(--gl-leeg)}
 .vs{display:flex;gap:3px;height:22px}
-.vs span{min-width:5px;border-radius:8px;background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 72%,#fff))}
+.vs span{min-width:5px;border-radius:8px;background:linear-gradient(90deg,var(--k),color-mix(in srgb,var(--k) 88%,#fff))}

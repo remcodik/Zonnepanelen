@@ -10,6 +10,8 @@ import { DeltaChip, Q } from "../viz.jsx";
 import { Ring, Staven, Uren } from "../grafiek.jsx";
 import { useDoelen } from "../doelen.js";
 import { useStekker } from "../stekker.js";
+import { kleuren } from "../apparaatkleur.js";
+import { wisselt } from "../../../api/_lib/stekker.js";
 import { hoortBij } from "../../../api/_lib/notities.js";
 import Notities, { Notitie } from "./Notities.jsx";
 import Uitklap from "./Uitklap.jsx";
@@ -168,8 +170,8 @@ export function WaarInHuis({ v, d, demo, tariffs }) {
   if (!v.profiel || sluip == null) return null;
   const basis = sluip / 1000, klopt = st.metingen && st.demo === demo;
   const w = waarHetInZit(som(v.profiel, (p) => p.huis), som(v.profiel, (p) => Math.min(basis, p.huis)), klopt ? [st.app, ...st.klaar].filter(Boolean) : []);
-  let n = 0;
-  const delen = w.delen.map((x) => ({ ...x, pct: Math.round((x.kwh / w.totaal) * 100), kleur: x.soort === "altijd" ? `var(--deel${(n++ % 3) + 1})` : `var(--deel-${x.soort})` })), onbekend = delen.find((x) => x.soort === "onbekend");
+  const ap = w.delen.filter((x) => x.soort === "altijd" || x.soort === "soms").map((x) => x.naam), tint = kleuren(ap);
+  const delen = w.delen.map((x) => ({ ...x, pct: Math.round((x.kwh / w.totaal) * 100), kleur: ap.includes(x.naam) ? tint[ap.indexOf(x.naam)] : `var(--deel-${x.soort})` })), onbekend = delen.find((x) => x.soort === "onbekend");
   const boven = (f) => som(v.profiel.filter((p) => f(p.hour)), (p) => Math.max(0, p.huis - basis));
   const dagdelen = [
     { k: "basis", naam: "Altijd aan", kwh: w.basis, uur: "dag en nacht" },
@@ -189,7 +191,7 @@ export function WaarInHuis({ v, d, demo, tariffs }) {
           <div key={x.naam}>
             <i style={{ background: x.kleur }} />
             <span>{x.naam}<small>{x.soort === "onbekend" ? "nog te meten met de stekker" : x.soort === "rest" ? "koken, wassen, licht" : x.vast ? "gemeten" : `voorlopig, ${nf(x.dagen, 1)} dagen gemeten`}</small></span>
-            <b className="num">{x.pct}%<small>{x.soort === "altijd" ? "±" : ""}{k1(x.kwh)} kWh{stroom != null && ` · ${euro(x.kwh * 365 * stroom, 0)}/jr`}</small></b>
+            <b className="num">{x.pct}%<small>{x.soort === "altijd" ? "±" : ""}{k1(x.kwh)} kWh{stroom != null && !wisselt(x.naam) && ` · ${euro(x.kwh * 365 * stroom, 0)}/jr`}</small></b>
           </div>
         ))}
       </div>
