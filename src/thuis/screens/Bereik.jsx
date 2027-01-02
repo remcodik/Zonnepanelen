@@ -46,7 +46,7 @@ export default function Bereik({ d, ctx }) {
         <Verloop id="br" w={B} h={O} top={TOP} />
         {streep.map((k) => <g key={k}><path d={`M${L} ${Y(k)} H${R}`} style={{ stroke: "color-mix(in srgb,var(--ink) 11%,transparent)" }} /><text x={L - 6} y={Y(k) + 4} textAnchor="end">{k}</text></g>)}
         {[-10, 0, 10, 20].map((q) => <text key={q} x={X(q)} y={O + 20} textAnchor="middle">{q}°</text>)}
-        {punten.map((p) => <circle key={p.start} cx={X(p.temp)} cy={Y(p.vol)} r="4" style={{ fill: "var(--grid)", stroke: "var(--bg)" }} strokeWidth="1.5"><title>{`${graad(p.temp)}: ${p.km} km op ${nf(p.pct)}%`}</title></circle>)}
+        {punten.map((p) => <circle key={p.start} cx={X(p.temp)} cy={Y(p.vol)} r="4" style={{ fill: "var(--ink)", stroke: "var(--bg)" }} strokeWidth="1.5"><title>{`${graad(p.temp)}: ${p.km} km op ${nf(p.pct)}%`}</title></circle>)}
         <path d={`${pad}V${O}H${X(T_MIN)}Z`} fill="url(#br-v)" opacity=".7" />
         <g opacity={ritten.length ? 1 : 0.65}><Gloei id="br" d={pad} /></g>
         <circle className="halo" cx={X(t)} cy={Y(vol)} r="14" />

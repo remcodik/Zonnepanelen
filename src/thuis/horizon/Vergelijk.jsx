@@ -162,7 +162,7 @@ export default function Vergelijk({ s, dark }) {
     const kwijt = Math.round((V[a - 1] ?? 0) - V[b]);
     return { a, b, tekst: `${kortDag(o.from)} t/m ${kortDag(o.to)} geen opbrengst${kwijt > 0 ? `: −${nf(kwijt)} kWh` : ""}` };
   }, [s, V]);
-  const k = useMemo(() => (dark ? { ink: "#fff", zacht: "#cfd6ee", vlak: "rgba(255,255,255,.07)", min: "#ff9f8c", plus: "#7be3b4", grond: "#10162f", zon: ["#ffe789", "#ff9a2e"], oud: ["#5f6db0", "#3b467c"], gloed: true } : { ink: "#0f1430", zacht: "#4b5270", vlak: "rgba(15,20,48,.06)", min: "#b3341c", plus: "#0f7147", grond: "#ffffff", zon: ["#ffc543", "#e4760c"], oud: ["#c3c6d8", "#a4a8c2"] }), [dark]);
+  const k = useMemo(() => (dark ? { ink: "#fff", zacht: "#cfd6ee", vlak: "rgba(255,255,255,.07)", min: "#ff9f8c", plus: "#7be3b4", grond: "#10162f", zon: ["#ffe789", "#ff9a2e"], oud: ["#c29a45", "#86652a"], gloed: true } : { ink: "#0f1430", zacht: "#4b5270", vlak: "rgba(15,20,48,.06)", min: "#b3341c", plus: "#0f7147", grond: "#ffffff", zon: ["#ffc543", "#e4760c"], oud: ["#ffe7ad", "#f2cd86"] }), [dark]);
   const tMaand = useCallback((g, W, H) => staven(g, W, H, M, mnd, k), [M, mnd, k]);
   const tLijn = useCallback((g, W, H) => verloop(g, W, H, V, n, gat, k), [V, n, gat, k]);
   const tDag = useCallback((g, W, H) => dagstaven(g, W, H, D, dn, top, k), [D, dn, top, k]);

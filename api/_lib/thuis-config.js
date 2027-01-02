@@ -163,7 +163,7 @@ export const COMPUTED = { [POWER.huis]: 'rekent de app zelf uit' };
 // - est:   schatting in de app als er geen meter is (gemiddeld vermogen in W)
 // Lampen worden in de app geschat uit helderheid × LAMP_W (of PowerCalc in HA).
 export const APPLIANCES = [
-  { id: 'koel', name: 'Koelkast en vriezer', meter: 'sensor.koelkast_vermogen', est: 45, c: '#2DD4BF' },
+  { id: 'koel', name: 'Koelkast en vriezer', meter: 'sensor.koelkast_vermogen', est: 45, c: '#5BC8EE' },
   { id: 'vaat', name: 'Vaatwasser', meter: 'sensor.vaatwasser_vermogen', est: null, c: '#5E9BFF' },
   { id: 'tv', name: 'TV-hoek', meter: 'sensor.tv_vermogen', est: null, c: '#A98CFF' },
 ];
