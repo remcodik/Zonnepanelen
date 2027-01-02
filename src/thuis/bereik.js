@@ -11,6 +11,11 @@ const begrens = (t) => Math.max(T_MIN, Math.min(WARM[0], t));
 // Accu-% per km volgens de schatting.
 const schat = (t) => (KOUD[1] + ((t - KOUD[0]) / (WARM[0] - KOUD[0])) * (WARM[1] - KOUD[1])) / (KWH * 10);
 
+// Afronden op 5 km: nauwkeuriger is het niet.
+export const rond5 = (km) => Math.round(km / 5) * 5;
+// De verwachte temperatuur in het uur van vertrek, als de weersverwachting zo ver gaat.
+export const tempBij = (temp, ts) => (ts && temp?.uren.find(([t]) => ts >= t && ts < t + 3600000)?.[1]) ?? null;
+
 // ritten: [{ km, pct, temp }]. Gewogen rechte lijn door de eigen ritten en vier steunpunten van de schatting.
 export function bereikLijn(ritten = []) {
   const p = [
